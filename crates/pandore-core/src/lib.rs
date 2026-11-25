@@ -9,6 +9,7 @@
 pub mod capabilities;
 pub mod compatibility;
 pub mod l10n;
+pub mod lifecycle;
 pub mod manifest;
 pub mod storage;
 
