@@ -1,0 +1,10 @@
+# Static table of what each OS provides, shipped with each release and used for
+# the badges of the OSes that cannot be queried from the running machine
+# (docs/specs/MANIFEST.md section 3, "How a platform declares what it provides").
+#
+# No entry is verified yet: no shell exists. An OS without an entry reads
+# "unknown". Format, when an entry exists:
+#
+# [os.macos]
+# api = "0.1.0"
+# capabilities = ["storage.kv"]

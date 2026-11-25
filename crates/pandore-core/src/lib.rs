@@ -6,6 +6,7 @@
 //! Every string meant for a user is a [`UserMessage`]: a localization key plus
 //! parameters, never a sentence.
 
+pub mod capabilities;
 pub mod l10n;
 
 pub use l10n::UserMessage;
