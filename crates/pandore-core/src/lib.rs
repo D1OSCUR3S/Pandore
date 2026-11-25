@@ -8,6 +8,7 @@
 
 pub mod capabilities;
 pub mod l10n;
+pub mod manifest;
 
 pub use l10n::UserMessage;
 
