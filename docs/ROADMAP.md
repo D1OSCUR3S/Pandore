@@ -17,12 +17,14 @@ Nothing is reported as built or tested unless it was.
 Independent project, MIT license, decisions file, target architecture, reference notes,
 clean-room policy.
 
-- Status: written, awaiting review by the owner.
-- To settle: copyright holder (open question "Copyright holder").
+- Status: reviewed by the owner.
 
 ## Step 1: Specification of the manifest and capabilities
 
 Write the addon specification, from the ideas kept in DECISIONS.md.
+
+- Status: written, awaiting review by the owner
+  ([specs/MANIFEST.md](specs/MANIFEST.md)).
 
 - Manifest: fields, validation rules, versioning, how it differs between tiers.
 - Capabilities: the list the host offers, how an addon requires or optionally
