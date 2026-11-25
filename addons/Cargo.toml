@@ -1,0 +1,26 @@
+# Reference addons for the WASM tier (Step 4). Built for wasm32-unknown-unknown
+# only, by crates/pandore-testshell/build.rs. Separate from the core workspace:
+# addons import host functions and do not link for the host target.
+[workspace]
+resolver = "3"
+members = ["pandore-addon", "notes", "metrics", "ai-chat", "probe"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# Same exact versions as the core workspace (docs/core/CORE-PLAN.md section 6).
+[workspace.dependencies]
+pandore-addon = { path = "pandore-addon" }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+
+# Size matters for addon modules. The host's fuel and stack rules depend on the
+# host's own profile (opt-level 3 in the core workspace), not on this one.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
