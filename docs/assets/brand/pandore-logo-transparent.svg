@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g id="pandore-mark">
+  <rect id="pandore-bar" x="56" y="196" width="400" height="120" rx="60.0" fill="#7C8CFF"/>
+  <rect id="pandore-square" x="87" y="216.0" width="80" height="80" rx="21" fill="#FFB454"/>
+  <g id="pandore-cam"><circle cx="256" cy="256.0" r="28" fill="#FFB454"/><circle cx="256" cy="256.0" r="13" fill="#D4731A"/></g>
+  <g id="pandore-visualizer"><path d="M343.5 241.0 V271.0" stroke="#FFC873" stroke-width="11" stroke-linecap="round"/><path d="M362.5 229.0 V283.0" stroke="#FFC873" stroke-width="11" stroke-linecap="round"/><path d="M381.5 218.0 V294.0" stroke="#FFC873" stroke-width="11" stroke-linecap="round"/><path d="M400.5 231.0 V281.0" stroke="#FFC873" stroke-width="11" stroke-linecap="round"/><path d="M419.5 242.0 V270.0" stroke="#FFC873" stroke-width="11" stroke-linecap="round"/></g>
+</g></svg>
