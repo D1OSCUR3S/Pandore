@@ -23,7 +23,7 @@ clean-room policy.
 
 Write the addon specification, from the ideas kept in DECISIONS.md.
 
-- Status: written, awaiting review by the owner
+- Status: reviewed by the owner on 2026-11-25; sections 2 to 7 decided
   ([specs/MANIFEST.md](specs/MANIFEST.md)).
 
 - Manifest: fields, validation rules, versioning, how it differs between tiers.
@@ -43,8 +43,8 @@ what only the spike can answer.
 
 A Rust host, one WASM addon and a minimal macOS notch shell (open question "First spike").
 
-- Status: implemented, findings awaiting review by the owner
-  ([spikes/first-spike-findings.md](spikes/first-spike-findings.md)).
+- Status: findings reviewed by the owner on 2026-11-25, answers written in
+  DECISIONS.md ([spikes/first-spike-findings.md](spikes/first-spike-findings.md)).
 
 - Goal: find out whether the architecture holds, before the core is built for
   real.
@@ -62,6 +62,11 @@ Risk: notch window behaviour that cannot be reached with documented APIs only.
 The core as a real component: manifest handling, storage, permissions, event bus,
 lifecycle, crash guard, addon host.
 
+- Status: implemented, awaiting review by the owner
+  ([core/CORE-PLAN.md](core/CORE-PLAN.md), [core/CORE-FINDINGS.md](core/CORE-FINDINGS.md)).
+  Verified on macOS 27.0.1, arm64: clean build, `cargo test` and
+  `cargo test --release` pass, formatting and lints clean. Linux and Windows not
+  verified.
 - Needs: answers from the spike, the specification from Step 1.
 - Open: addon removal and update (open question "Addon removal and update").
 

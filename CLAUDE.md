@@ -6,8 +6,8 @@ anything.
 ## What this repository is
 
 Pandore is an independent project under the MIT license: a notch app with a Rust
-core, native shells per OS and two addon tiers. It is in the design phase. There
-is no code yet, only documentation. Notch handling was studied from
+core, native shells per OS and two addon tiers. The Rust core exists in
+`crates/` (unstable 0.x API). There is no shell yet. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see
 [docs/reference/vorssaint-notch.md](docs/reference/vorssaint-notch.md).
 
@@ -27,6 +27,8 @@ Other documents:
 
 - `docs/ARCHITECTURE.md`: target architecture.
 - `docs/ROADMAP.md`: proposed order of work.
+- `docs/specs/MANIFEST.md`: addon specification.
+- `docs/core/`: plan, open questions and findings of the core (Step 3).
 - `docs/reference/vorssaint-notch.md`: reference notes in prose.
 
 ## Clean-room policy
@@ -39,10 +41,24 @@ Other documents:
 
 ## Rules
 
-- Until a decision allows it, only documentation changes. Do not create source
-  code, build files or configs.
-- Never claim that something was built, run or tested unless it was. There is no
-  code, so nothing is.
+- Code is allowed only where a decision allows it: today the core workspace
+  (root `Cargo.toml`, `Cargo.lock`, `crates/`). `spikes/` is read-only. Do not add
+  shell code before Step 5 starts.
+- Never claim that something was built, run or tested unless it was run in the
+  same session, with the command, its output and the machine.
+- Dependencies follow the decided license list in `docs/DECISIONS.md`, pinned
+  exactly, each listed with its license in `docs/core/CORE-PLAN.md`.
+- Every string the core shows to users is a localization key plus parameters.
+
+## Commands
+
+Run from the repository root (verified on macOS 27.0.1, arm64, rustc 1.97.1):
+
+- `cargo build`
+- `cargo test`, and `cargo test --release` (the fuel limit must hold in the
+  shipping profile)
+- `cargo fmt --all --check`
+- `cargo clippy --workspace --all-targets -- -D warnings`
 - Do not use any upstream branding for Pandore: name, logo, icon, bundle
   identifier, signing identity or update feed.
 - Write in English. No em dashes: use "-" or ",".

@@ -4,8 +4,11 @@ Addon specification for Pandore: the manifest, the capabilities, the
 compatibility badges, the widget vocabulary for WASM addons, the import flow and
 the crash guard.
 
-Status: written, awaiting review by the owner. Nothing here is built, run or
-tested. There is no code.
+Status: sections 2 to 7 decided by the owner on 2026-11-25, together with TOML
+as the manifest file format (see [../DECISIONS.md](../DECISIONS.md)). In those
+sections, "proposed" now reads as decided. What is marked "to validate by spike"
+or "unverified", and the questions in section 8 other than the file format, stay
+open. Nothing here is implemented yet.
 
 ## How to read this document
 
