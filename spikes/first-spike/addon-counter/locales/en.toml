@@ -1,0 +1,4 @@
+"addon.name" = "Counter"
+"addon.description" = "Counts button presses. First spike only."
+"counter.title" = "Counter"
+"counter.increment" = "Add one"

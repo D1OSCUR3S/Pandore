@@ -1,0 +1,19 @@
+# First spike workspace. Throwaway: delete spikes/first-spike/ to remove it.
+[workspace]
+resolver = "3"
+members = ["host", "addon-counter"]
+# The addon only makes sense for wasm32-unknown-unknown, so plain `cargo build`
+# and `cargo test` cover the host only. run.sh builds the addon explicitly.
+default-members = ["host"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+publish = false
+
+[profile.release]
+opt-level = 3
+
+# Small addon module.
+[profile.release.package.addon-counter]
+opt-level = "s"
