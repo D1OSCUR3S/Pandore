@@ -6,11 +6,14 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 
 use crate::UserMessage;
-use crate::bus::AddonReceiver;
+use crate::bus::{AddonReceiver, AddonSender};
 use crate::capabilities::{CallRefused, Grants, ProvidedSet, check_call};
+use crate::host::HostLimits;
 use crate::manifest::{Manifest, Tier};
+use crate::services::Services;
 use crate::storage::KvStore;
 use crate::tree::Node;
+use crate::tree::TreeLimits;
 
 /// What an instance is given at load. The kv store is present only when
 /// `storage.kv` is declared, granted and provided.
@@ -20,6 +23,12 @@ pub struct AddonContext {
     pub grants: Arc<Grants>,
     pub provided: Arc<ProvidedSet>,
     pub kv: Option<KvStore>,
+    /// The platform services; each call is still checked against grants.
+    pub services: Services,
+    /// The instance's own queue, for HTTP progress events.
+    pub sender: AddonSender,
+    pub limits: HostLimits,
+    pub tree: TreeLimits,
 }
 
 impl AddonContext {

@@ -46,6 +46,78 @@ pub enum AddonEvent {
     Stop,
     Widget(WidgetEvent),
     GrantsChanged(Arc<Grants>),
+    /// A timer of the base API fired (W2). Made on the instance thread.
+    Timer(u32),
+    /// Progress of one `net.http` request (W3).
+    Http(HttpEvent),
+}
+
+/// One step of an HTTP response, in order: `Head`, any `Chunk`, then `End` or
+/// `Error`. Bodies are text only (W8).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HttpEvent {
+    Head {
+        request: u32,
+        status: u16,
+        headers: Vec<(String, String)>,
+    },
+    Chunk {
+        request: u32,
+        data: String,
+    },
+    End {
+        request: u32,
+    },
+    Error {
+        request: u32,
+        reason: HttpFailure,
+    },
+}
+
+impl HttpEvent {
+    pub fn request(&self) -> u32 {
+        match self {
+            HttpEvent::Head { request, .. }
+            | HttpEvent::Chunk { request, .. }
+            | HttpEvent::End { request }
+            | HttpEvent::Error { request, .. } => *request,
+        }
+    }
+
+    pub fn is_final(&self) -> bool {
+        matches!(self, HttpEvent::End { .. } | HttpEvent::Error { .. })
+    }
+}
+
+/// Why a request ended without `End`. Sent to the addon as a short code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HttpFailure {
+    /// The transport could not complete the request.
+    Network,
+    Timeout,
+    /// The response passed the size limit.
+    TooLarge,
+    /// The response was not UTF-8 text.
+    NotText,
+}
+
+impl HttpFailure {
+    pub fn code(self) -> &'static str {
+        match self {
+            HttpFailure::Network => "network",
+            HttpFailure::Timeout => "timeout",
+            HttpFailure::TooLarge => "too-large",
+            HttpFailure::NotText => "not-text",
+        }
+    }
+}
+
+/// What `recv_timeout` found.
+#[derive(Debug, PartialEq)]
+pub enum Received {
+    Event(AddonEvent),
+    Timeout,
+    Closed,
 }
 
 /// The core's end of an addon's queue.
@@ -81,6 +153,12 @@ impl AddonSender {
         self.tx.send(event).map_err(|_| SendError::Closed)
     }
 
+    /// Host events that must not be lost (HTTP progress): waits for room. Only
+    /// called from service threads, never from the core thread.
+    pub fn send_reliable(&self, event: AddonEvent) -> Result<(), SendError> {
+        self.tx.send(event).map_err(|_| SendError::Closed)
+    }
+
     /// Dropped when the queue is full.
     pub fn send_widget(&self, event: WidgetEvent) -> Result<(), SendError> {
         self.tx
@@ -96,6 +174,15 @@ impl AddonReceiver {
     /// The next event, in order. `None` once the core dropped its end.
     pub fn recv(&self) -> Option<AddonEvent> {
         self.rx.recv().ok()
+    }
+
+    /// The next event, waiting at most `wait`.
+    pub fn recv_timeout(&self, wait: std::time::Duration) -> Received {
+        match self.rx.recv_timeout(wait) {
+            Ok(e) => Received::Event(e),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Received::Timeout,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Received::Closed,
+        }
     }
 }
 

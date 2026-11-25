@@ -36,6 +36,41 @@ pub enum Weight {
     Bold,
 }
 
+/// Named text colors; the shell maps each to a system color (W6).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextColor {
+    #[default]
+    Default,
+    Secondary,
+    Error,
+}
+
+/// Limits on one tree, host settings (W10). Exceeding one is a bad tree. The
+/// encoded size is checked by the tier before decoding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TreeLimits {
+    pub max_encoded_bytes: usize,
+    pub max_nodes: usize,
+    pub max_depth: usize,
+    pub max_string_bytes: usize,
+}
+
+impl TreeLimits {
+    pub const DEFAULT: TreeLimits = TreeLimits {
+        max_encoded_bytes: 256 * 1024,
+        max_nodes: 1_000,
+        max_depth: 32,
+        max_string_bytes: 64 * 1024,
+    };
+}
+
+impl Default for TreeLimits {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
 /// A node as the addon describes it.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case", deny_unknown_fields)]
@@ -57,6 +92,8 @@ pub enum Node {
         weight: Weight,
         #[serde(default)]
         monospace: bool,
+        #[serde(default)]
+        color: TextColor,
     },
     Button {
         id: String,
@@ -101,6 +138,7 @@ pub enum ShellNode {
         size: TextSize,
         weight: Weight,
         monospace: bool,
+        color: TextColor,
     },
     Button {
         id: String,
@@ -128,19 +166,40 @@ pub struct TreeContext<'a> {
     pub chain: &'a [String],
     /// Whether `ui.text-input` is declared, granted and provided.
     pub text_input_available: bool,
+    pub limits: TreeLimits,
 }
 
 /// Checks the tree and resolves its labels. A bad tree is the addon's failure.
 pub fn resolve(node: &Node, cx: &TreeContext) -> Result<ShellNode, UserMessage> {
-    let mut ids = BTreeSet::new();
-    resolve_node(node, cx, &mut ids)
+    let mut walk = Walk {
+        ids: BTreeSet::new(),
+        nodes: 0,
+    };
+    resolve_node(node, cx, &mut walk, 1)
+}
+
+struct Walk {
+    ids: BTreeSet<String>,
+    nodes: usize,
 }
 
 fn resolve_node(
     node: &Node,
     cx: &TreeContext,
-    ids: &mut BTreeSet<String>,
+    walk: &mut Walk,
+    depth: usize,
 ) -> Result<ShellNode, UserMessage> {
+    walk.nodes += 1;
+    if walk.nodes > cx.limits.max_nodes {
+        return Err(UserMessage::new("tree.error.too-many-nodes")
+            .with("limit", cx.limits.max_nodes.to_string()));
+    }
+    if depth > cx.limits.max_depth {
+        return Err(
+            UserMessage::new("tree.error.too-deep").with("limit", cx.limits.max_depth.to_string())
+        );
+    }
+    let ids = &mut walk.ids;
     let mut id = |id: &str| {
         if id.is_empty() {
             Err(UserMessage::new("tree.error.empty-id"))
@@ -150,31 +209,33 @@ fn resolve_node(
             Ok(id.to_string())
         }
     };
-    let children = |list: &[Node], ids: &mut BTreeSet<String>| {
+    let children = |list: &[Node], walk: &mut Walk| {
         list.iter()
-            .map(|c| resolve_node(c, cx, ids))
+            .map(|c| resolve_node(c, cx, walk, depth + 1))
             .collect::<Result<Vec<_>, _>>()
     };
     Ok(match node {
         Node::Column { children: c } => ShellNode::Column {
-            children: children(c, ids)?,
+            children: children(c, walk)?,
         },
         Node::Row { children: c } => ShellNode::Row {
-            children: children(c, ids)?,
+            children: children(c, walk)?,
         },
         Node::Scroll { child } => ShellNode::Scroll {
-            child: Box::new(resolve_node(child, cx, ids)?),
+            child: Box::new(resolve_node(child, cx, walk, depth + 1)?),
         },
         Node::Text {
             text,
             size,
             weight,
             monospace,
+            color,
         } => ShellNode::Text {
             text: label(text, cx)?,
             size: *size,
             weight: *weight,
             monospace: *monospace,
+            color: *color,
         },
         Node::Button { id: i, label: l } => ShellNode::Button {
             id: id(i)?,
@@ -192,7 +253,7 @@ fn resolve_node(
             }
             ShellNode::TextInput {
                 id: id(i)?,
-                value: value.clone(),
+                value: checked(value, cx)?.to_string(),
                 placeholder: placeholder.as_ref().map(|p| label(p, cx)).transpose()?,
                 multiline: *multiline,
                 secure: *secure,
@@ -222,9 +283,36 @@ fn resolve_node(
 /// failing the addon (the spec makes it a fallback outside the default locale).
 fn label(l: &Label, cx: &TreeContext) -> Result<String, UserMessage> {
     match (&l.key, &l.value) {
-        (Some(k), None) => Ok(cx.strings.resolve(cx.chain, k).unwrap_or(k).to_string()),
-        (None, Some(v)) => Ok(v.clone()),
+        (Some(k), None) => Ok(cx
+            .strings
+            .resolve(cx.chain, checked(k, cx)?)
+            .unwrap_or(k)
+            .to_string()),
+        (None, Some(v)) => Ok(checked(v, cx)?.clone()),
         _ => Err(UserMessage::new("tree.error.label-key-or-value")),
+    }
+}
+
+fn checked<'s>(s: &'s String, cx: &TreeContext) -> Result<&'s String, UserMessage> {
+    if s.len() > cx.limits.max_string_bytes {
+        return Err(UserMessage::new("tree.error.string-too-long")
+            .with("limit", cx.limits.max_string_bytes.to_string()));
+    }
+    Ok(s)
+}
+
+impl ShellNode {
+    /// Whether a node with this `id` is in the tree, so events for stale ids
+    /// can be dropped.
+    pub fn has_id(&self, wanted: &str) -> bool {
+        match self {
+            ShellNode::Column { children } | ShellNode::Row { children } => {
+                children.iter().any(|c| c.has_id(wanted))
+            }
+            ShellNode::Scroll { child } => child.has_id(wanted),
+            ShellNode::Button { id, .. } | ShellNode::TextInput { id, .. } => id == wanted,
+            _ => false,
+        }
     }
 }
 
@@ -242,6 +330,12 @@ mod tests {
             strings,
             chain: CHAIN.get_or_init(|| vec!["en".into()]),
             text_input_available: text_input,
+            limits: TreeLimits {
+                max_encoded_bytes: 0,
+                max_nodes: 6,
+                max_depth: 3,
+                max_string_bytes: 8,
+            },
         }
     }
 
@@ -324,6 +418,65 @@ mod tests {
                 "{json}"
             );
         }
+    }
+
+    #[test]
+    fn each_tree_limit_is_enforced() {
+        let s = strings();
+        let spacers = |n: usize| vec![r#"{"type":"spacer"}"#; n].join(",");
+        let rows = [
+            (
+                format!(r#"{{"type":"column","children":[{}]}}"#, spacers(5)),
+                None,
+            ),
+            (
+                format!(r#"{{"type":"column","children":[{}]}}"#, spacers(6)),
+                Some("tree.error.too-many-nodes"),
+            ),
+            (
+                r#"{"type":"scroll","child":{"type":"scroll","child":{"type":"spacer"}}}"#.into(),
+                None,
+            ),
+            (
+                r#"{"type":"scroll","child":{"type":"scroll","child":{"type":"scroll","child":{"type":"spacer"}}}}"#.into(),
+                Some("tree.error.too-deep"),
+            ),
+            (r#"{"type":"text","text":{"value":"12345678"}}"#.into(), None),
+            (
+                r#"{"type":"text","text":{"value":"123456789"}}"#.into(),
+                Some("tree.error.string-too-long"),
+            ),
+            (
+                r#"{"type":"text","text":{"key":"123456789"}}"#.into(),
+                Some("tree.error.string-too-long"),
+            ),
+            (
+                r#"{"type":"text-input","id":"t","value":"123456789"}"#.into(),
+                Some("tree.error.string-too-long"),
+            ),
+        ];
+        for (json, key) in rows {
+            let got = resolve(&parse(&json), &cx(&s, true));
+            assert_eq!(got.err().map(|e| e.key), key.map(str::to_string), "{json}");
+        }
+    }
+
+    #[test]
+    fn color_decodes_and_ids_are_found() {
+        let s = strings();
+        let t = parse(
+            r#"{"type":"row","children":[{"type":"text","text":{"value":"x"},"color":"error"},{"type":"button","id":"go","label":{"value":"x"}}]}"#,
+        );
+        let out = resolve(&t, &cx(&s, true)).unwrap();
+        assert_eq!(
+            serde_json::to_value(&out).unwrap()["children"][0]["color"],
+            "error"
+        );
+        assert!(out.has_id("go") && !out.has_id("nope"));
+        assert!(
+            serde_json::from_str::<Node>(r#"{"type":"text","text":{"value":"x"},"color":"red"}"#)
+                .is_err()
+        );
     }
 
     #[test]

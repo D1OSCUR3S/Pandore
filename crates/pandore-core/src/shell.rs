@@ -17,12 +17,14 @@ use crate::bus::{
 use crate::capabilities::{Arch, CapabilityEntry, Catalog, Grants, Os, ProvidedSet, StaticTable};
 use crate::compatibility::{Badge, Local, badges};
 use crate::crash_guard::{QuarantinePolicy, check_markers_at_launch, record_failure};
+use crate::host::HostLimits;
 use crate::l10n::locale_chain;
 use crate::lifecycle::{AddonState, Event, next};
 use crate::manifest::{self, Manifest, Tier, Validated, host_api};
 use crate::runtime::{AddonContext, AddonInstance, AddonRuntime, Failure, Report, ReportSink};
+use crate::services::Services;
 use crate::storage::{CoreState, InstalledAddon, StorageError, Store};
-use crate::tree::{TreeContext, resolve};
+use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve};
 
 /// What the core needs from the platform. Implemented by each shell, and by a
 /// fake in tests.
@@ -39,21 +41,37 @@ pub trait Platform: Send + Sync + 'static {
     fn now_unix_secs(&self) -> u64;
     /// Called on the core thread, never on the main thread.
     fn deliver(&self, message: ShellMessage);
+    /// The services behind capabilities. None by default.
+    fn services(&self) -> Services {
+        Services::default()
+    }
 }
 
-/// Host settings. The queue size has no decided value, so it has no default.
+/// Host settings. The defaults are the Step 4 proposals (W10), not decided.
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
     pub queue_capacity: usize,
     pub quarantine: QuarantinePolicy,
+    pub tree: TreeLimits,
+    pub host: HostLimits,
 }
 
 impl Settings {
+    pub const DEFAULT_QUEUE_CAPACITY: usize = 64;
+
     pub fn new(queue_capacity: usize) -> Self {
         Self {
             queue_capacity,
             quarantine: QuarantinePolicy::default(),
+            tree: TreeLimits::DEFAULT,
+            host: HostLimits::DEFAULT,
         }
+    }
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self::new(Self::DEFAULT_QUEUE_CAPACITY)
     }
 }
 
@@ -122,6 +140,8 @@ struct Live {
     generation: u64,
     sender: AddonSender,
     instance: Box<dyn AddonInstance>,
+    /// The last tree sent to the shell.
+    tree: Option<ShellNode>,
 }
 
 struct Entry {
@@ -145,6 +165,7 @@ struct Engine {
     settings: Settings,
     local: Local,
     provided: Arc<ProvidedSet>,
+    services: Services,
     table: StaticTable,
     chain: Vec<String>,
     tx: Sender<CoreMsg>,
@@ -161,7 +182,9 @@ impl Engine {
         tx: Sender<CoreMsg>,
     ) -> Engine {
         let (os, arch) = platform.local_target();
-        let provided = ProvidedSet::local(host_api(), &platform.provided_capabilities());
+        let services = platform.services();
+        let reported = services.adjust(&platform.provided_capabilities());
+        let provided = ProvidedSet::local(host_api(), &reported);
         Engine {
             chain: platform.user_locales(),
             local: Local {
@@ -170,6 +193,7 @@ impl Engine {
                 provided: provided.clone(),
             },
             provided: Arc::new(provided),
+            services,
             table: StaticTable::builtin(),
             platform,
             store,
@@ -642,6 +666,13 @@ impl Engine {
         else {
             return;
         };
+        if !live.tree.as_ref().is_some_and(|t| t.has_id(&event.node)) {
+            eprintln!(
+                "pandore-core: {id}: event for unknown node {}, dropped",
+                event.node
+            );
+            return;
+        }
         if live.sender.send_widget(event) == Err(SendError::Full) {
             eprintln!("pandore-core: {id}: event queue full, widget event dropped");
         }
@@ -684,16 +715,20 @@ impl Engine {
         } else {
             None
         };
+        let generation = self.next_generation;
+        self.next_generation += 1;
+        let (sender, receiver) = addon_queue(self.settings.queue_capacity);
         let context = AddonContext {
             package: e.package.clone(),
             manifest: e.manifest.clone(),
             grants,
             provided: self.provided.clone(),
             kv,
+            services: self.services.clone(),
+            sender: sender.clone(),
+            limits: self.settings.host,
+            tree: self.settings.tree,
         };
-        let generation = self.next_generation;
-        self.next_generation += 1;
-        let (sender, receiver) = addon_queue(self.settings.queue_capacity);
         let sink = ReportSink {
             id: Arc::from(id),
             generation,
@@ -709,6 +744,7 @@ impl Engine {
                     generation,
                     sender,
                     instance,
+                    tree: None,
                 });
             }
             Err(err) => self.fail(id, Failure::Load(err)),
@@ -753,12 +789,20 @@ impl Engine {
                     strings: &e.validated.strings,
                     chain: &self.chain_for(e),
                     text_input_available: text_input,
+                    limits: self.settings.tree,
                 };
                 match resolve(&node, &cx) {
-                    Ok(tree) => self.platform.deliver(ShellMessage::Tree {
-                        id: id.to_string(),
-                        tree,
-                    }),
+                    Ok(tree) => {
+                        let live = self.addons.get_mut(id).unwrap().live.as_mut().unwrap();
+                        if live.tree.as_ref() == Some(&tree) {
+                            return;
+                        }
+                        live.tree = Some(tree.clone());
+                        self.platform.deliver(ShellMessage::Tree {
+                            id: id.to_string(),
+                            tree,
+                        })
+                    }
                     Err(reason) => self.fail(id, Failure::BadTree(reason)),
                 }
             }

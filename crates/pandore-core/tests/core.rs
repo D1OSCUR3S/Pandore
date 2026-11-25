@@ -149,7 +149,9 @@ fn tree(count: u64) -> Node {
     serde_json::from_value(serde_json::json!({"type":"column","children":[
         {"type":"text","text":{"key":"title"}},
         {"type":"text","text":{"value": count.to_string()}},
-        {"type":"button","id":"inc","label":{"key":"add"}}]}))
+        {"type":"button","id":"inc","label":{"key":"add"}},
+        {"type":"button","id":"trap","label":{"value":"trap"}},
+        {"type":"button","id":"bad","label":{"value":"bad"}}]}))
     .unwrap()
 }
 
@@ -198,6 +200,7 @@ impl AddonRuntime for FakeRuntime {
                     AddonEvent::GrantsChanged(_) => {
                         counters.grant_changes.fetch_add(1, Ordering::SeqCst);
                     }
+                    AddonEvent::Timer(_) | AddonEvent::Http(_) => {}
                     AddonEvent::Stop => return,
                 }
             }
