@@ -14,23 +14,34 @@
 //! - `pandore_render() -> i64`: the whole tree as JSON in addon memory,
 //!   returned as `ptr << 32 | len`.
 //!
-//! It may import from module `pandore`:
-//! - `log(ptr, len)`;
-//! - `granted(ptr, len) -> i32`: 1 when the named capability is declared,
-//!   granted and provided, else 0;
+//! It may import from module `pandore` (an unknown import fails the load):
+//! - `log(ptr, len)`; `granted(ptr, len) -> i32`: 1 when the named capability
+//!   is declared, granted and provided, else 0;
+//! - `timer_set(id, interval_ms, repeat) -> i32`, `timer_clear(id) -> i32`;
 //! - `kv_get(key_ptr, key_len, out_ptr, out_cap) -> i32`, `kv_keys(out_ptr,
-//!   out_cap) -> i32`: the length of the value (written only if it fits in
-//!   `out_cap`), or an error code;
-//! - `kv_set(key_ptr, key_len, value_ptr, value_len) -> i32`,
-//!   `kv_delete(key_ptr, key_len) -> i32`: 0, or an error code.
+//!   out_cap) -> i32`, `kv_set(key_ptr, key_len, value_ptr, value_len) -> i32`,
+//!   `kv_delete(key_ptr, key_len) -> i32`;
+//! - `clipboard_write(ptr, len) -> i32`;
+//! - `secret_get(key_ptr, key_len, out_ptr, out_cap) -> i32`,
+//!   `secret_set(key_ptr, key_len, value_ptr, value_len) -> i32`,
+//!   `secret_delete(key_ptr, key_len) -> i32`;
+//! - `metrics_read(kinds_ptr, kinds_len, out_ptr, out_cap) -> i32`;
+//! - `http_request(ptr, len) -> i32` (a request id), `http_cancel(id) -> i32`.
 //!
-//! Error codes: -1 not found, -2 not declared or not granted, -3 not provided,
-//! -4 bad pointer or text that is not UTF-8, -5 storage error.
+//! A call that writes output returns the full length and writes only when it
+//! fits in `out_cap`; the addon then grows its buffer and calls again. Other
+//! calls return 0. Error codes: -1 not found, -2 not declared or not granted,
+//! -3 not provided, -4 bad pointer or text that is not UTF-8, -5 storage
+//! error, -6 rate limited, -7 invalid argument, -8 needs a user action, -9
+//! busy, -10 platform error. A refused call never fails the addon. The rules
+//! behind each call live in `pandore_core::host`.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use pandore_core::bus::{AddonEvent, AddonReceiver};
-use pandore_core::capabilities::CallRefused;
+use std::time::Instant;
+
+use pandore_core::bus::{AddonEvent, AddonReceiver, HttpEvent, Received};
+use pandore_core::host::{AddonHost, CallError};
 use pandore_core::manifest::Tier;
 use pandore_core::runtime::{
     AddonContext, AddonInstance, AddonRuntime, Failure, Report, ReportSink,
@@ -42,14 +53,27 @@ use wasmi::{
     TrapCode, TypedFunc,
 };
 
-/// Host settings for the WASM tier. Both values are host settings with no
-/// decided default, so there is none here.
+/// Host settings for the WASM tier. The defaults are the Step 4 proposals
+/// (W10), not decided values.
 #[derive(Clone, Copy, Debug)]
 pub struct WasmSettings {
     /// Fuel given to each call into the addon.
     pub fuel_per_call: u64,
     /// Upper bound on the addon's linear memory, in bytes.
     pub memory_limit_bytes: usize,
+}
+
+impl WasmSettings {
+    pub const DEFAULT: WasmSettings = WasmSettings {
+        fuel_per_call: 10_000_000,
+        memory_limit_bytes: 32 * 1024 * 1024,
+    };
+}
+
+impl Default for WasmSettings {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
 }
 
 pub struct WasmRuntime {
@@ -109,7 +133,7 @@ impl AddonRuntime for WasmRuntime {
 }
 
 struct HostState {
-    context: AddonContext,
+    host: AddonHost,
     sink: ReportSink,
     limits: StoreLimits,
 }
@@ -133,11 +157,28 @@ fn run(
         Ok(v) => v,
         Err(failure) => return report.send(Report::Failed(failure)),
     };
-    while let Some(event) = events.recv() {
-        let stop = event == AddonEvent::Stop;
-        if let AddonEvent::GrantsChanged(grants) = &event {
-            store.data_mut().context.grants = grants.clone();
+    let mut due: Vec<AddonEvent> = Vec::new();
+    loop {
+        let event = if !due.is_empty() {
+            due.remove(0)
+        } else {
+            let received = match store.data().host.next_deadline() {
+                None => events.recv().map_or(Received::Closed, Received::Event),
+                Some(at) => events.recv_timeout(at.saturating_duration_since(Instant::now())),
+            };
+            match received {
+                Received::Event(e) => e,
+                Received::Closed => return,
+                Received::Timeout => {
+                    due = store.data_mut().host.due(Instant::now());
+                    continue;
+                }
+            }
+        };
+        if !store.data_mut().host.accept(&event) {
+            continue;
         }
+        let stop = event == AddonEvent::Stop;
         let result = deliver(&mut store, &exports, settings, &event_json(&event)).and_then(|()| {
             if stop {
                 return Ok(());
@@ -160,8 +201,41 @@ fn run(
 
 /// The JSON an event reaches the addon as. `type` always comes first:
 /// `{"type":"start"}`, `{"type":"stop"}`, `{"type":"grants-changed"}`,
-/// `{"type":"widget","node":"inc","kind":"press"}` (plus `value` for text).
+/// `{"type":"widget","node":"inc","kind":"press"}` (plus `value` for text),
+/// `{"type":"timer","timer":1}`, and for HTTP `http-head` (`request`,
+/// `status`, `headers` as an object), `http-chunk` (`request`, `data`),
+/// `http-end` (`request`), `http-error` (`request`, `reason`).
 pub fn event_json(event: &AddonEvent) -> Vec<u8> {
+    let s = |v: &str| serde_json::to_string(v).expect("text encodes");
+    let host = match event {
+        AddonEvent::Timer(id) => Some(format!(r#"{{"type":"timer","timer":{id}}}"#)),
+        AddonEvent::Http(HttpEvent::Head {
+            request,
+            status,
+            headers,
+        }) => {
+            let map: std::collections::BTreeMap<_, _> = headers.iter().cloned().collect();
+            let headers = serde_json::to_string(&map).expect("headers encode");
+            Some(format!(
+                r#"{{"type":"http-head","request":{request},"status":{status},"headers":{headers}}}"#
+            ))
+        }
+        AddonEvent::Http(HttpEvent::Chunk { request, data }) => Some(format!(
+            r#"{{"type":"http-chunk","request":{request},"data":{}}}"#,
+            s(data)
+        )),
+        AddonEvent::Http(HttpEvent::End { request }) => {
+            Some(format!(r#"{{"type":"http-end","request":{request}}}"#))
+        }
+        AddonEvent::Http(HttpEvent::Error { request, reason }) => Some(format!(
+            r#"{{"type":"http-error","request":{request},"reason":{}}}"#,
+            s(reason.code())
+        )),
+        _ => None,
+    };
+    if let Some(json) = host {
+        return json.into_bytes();
+    }
     #[derive(serde::Serialize)]
     struct Encoded<'a> {
         #[serde(rename = "type")]
@@ -186,6 +260,7 @@ pub fn event_json(event: &AddonEvent) -> Vec<u8> {
             kind: "widget",
             widget: Some(w),
         },
+        AddonEvent::Timer(_) | AddonEvent::Http(_) => unreachable!("encoded above"),
     };
     serde_json::to_vec(&encoded).expect("event encodes")
 }
@@ -211,7 +286,7 @@ fn instantiate(
     let mut store = Store::new(
         engine,
         HostState {
-            context,
+            host: AddonHost::new(context),
             sink,
             limits,
         },
@@ -277,6 +352,12 @@ fn render(store: &mut Store<HostState>, x: &Exports, s: WasmSettings) -> Result<
         .call(&mut *store, ())
         .map_err(|e| classify(&e, false))? as u64;
     let (ptr, len) = ((packed >> 32) as usize, (packed & 0xffff_ffff) as usize);
+    let limit = store.data().host.context().tree.max_encoded_bytes;
+    if len > limit {
+        return Err(Failure::BadTree(
+            pandore_core::UserMessage::new("tree.error.too-large").with("limit", limit.to_string()),
+        ));
+    }
     let data = x.memory.data(&*store);
     let bytes = ptr
         .checked_add(len)
@@ -306,12 +387,27 @@ fn classify(e: &wasmi::Error, loading: bool) -> Failure {
     }
 }
 
-const NOT_FOUND: i32 = -1;
-const NOT_GRANTED: i32 = -2;
-const NOT_PROVIDED: i32 = -3;
 const BAD_INPUT: i32 = -4;
-const STORAGE_ERROR: i32 = -5;
 const MAX_LOG: usize = 4096;
+
+fn code(e: CallError) -> i32 {
+    match e {
+        CallError::NotFound => -1,
+        CallError::NotGranted => -2,
+        CallError::NotProvided => -3,
+        CallError::BadInput => BAD_INPUT,
+        CallError::Storage => -5,
+        CallError::RateLimited => -6,
+        CallError::Invalid => -7,
+        CallError::NeedsUserAction => -8,
+        CallError::Busy => -9,
+        CallError::Platform => -10,
+    }
+}
+
+fn status(r: Result<(), CallError>) -> i32 {
+    r.map_or_else(code, |()| 0)
+}
 
 fn memory(caller: &Caller<'_, HostState>) -> Option<Memory> {
     match caller.get_export("memory") {
@@ -350,121 +446,134 @@ fn write_out(caller: &mut Caller<'_, HostState>, ptr: i32, cap: i32, bytes: &[u8
     len
 }
 
-fn kv_ready(caller: &Caller<'_, HostState>) -> Result<(), i32> {
-    let cx = &caller.data().context;
-    match cx.check("storage.kv") {
-        Ok(()) if cx.kv.is_some() => Ok(()),
-        Ok(()) | Err(CallRefused::NotProvided) => Err(NOT_PROVIDED),
-        Err(CallRefused::NotDeclared | CallRefused::NotGranted) => Err(NOT_GRANTED),
+/// Writes a call's output, or its error code.
+fn output(
+    caller: &mut Caller<'_, HostState>,
+    out: i32,
+    cap: i32,
+    r: Result<Vec<u8>, CallError>,
+) -> i32 {
+    match r {
+        Ok(bytes) => write_out(caller, out, cap, &bytes),
+        Err(e) => code(e),
     }
 }
 
+type H<'a> = Caller<'a, HostState>;
+
 fn link(linker: &mut Linker<HostState>) -> Result<(), wasmi::errors::LinkerError> {
+    const P: &str = "pandore";
+    linker.func_wrap(P, "log", |mut caller: H, ptr: i32, len: i32| {
+        if caller.data_mut().host.charge().is_err() {
+            return;
+        }
+        let mut bytes = read(&caller, ptr, len).unwrap_or_default();
+        bytes.truncate(MAX_LOG);
+        caller
+            .data()
+            .sink
+            .send(Report::Log(String::from_utf8_lossy(&bytes).into_owned()));
+    })?;
+    linker.func_wrap(P, "granted", |caller: H, ptr: i32, len: i32| -> i32 {
+        read_str(&caller, ptr, len).is_some_and(|name| caller.data().host.granted(&name)) as i32
+    })?;
     linker.func_wrap(
-        "pandore",
-        "log",
-        |caller: Caller<'_, HostState>, ptr: i32, len: i32| {
-            let mut bytes = read(&caller, ptr, len).unwrap_or_default();
-            bytes.truncate(MAX_LOG);
-            caller
-                .data()
-                .sink
-                .send(Report::Log(String::from_utf8_lossy(&bytes).into_owned()));
+        P,
+        "timer_set",
+        |mut c: H, id: i32, ms: i32, repeat: i32| -> i32 {
+            status(c.data_mut().host.timer_set(id, ms, repeat != 0))
         },
     )?;
+    linker.func_wrap(P, "timer_clear", |mut c: H, id: i32| -> i32 {
+        status(c.data_mut().host.timer_clear(id))
+    })?;
     linker.func_wrap(
-        "pandore",
-        "granted",
-        |caller: Caller<'_, HostState>, ptr: i32, len: i32| -> i32 {
-            read_str(&caller, ptr, len)
-                .is_some_and(|name| caller.data().context.check(&name).is_ok()) as i32
-        },
-    )?;
-    linker.func_wrap(
-        "pandore",
+        P,
         "kv_get",
-        |mut caller: Caller<'_, HostState>, kp: i32, kl: i32, out: i32, cap: i32| -> i32 {
-            if let Err(code) = kv_ready(&caller) {
-                return code;
-            }
-            let Some(key) = read_str(&caller, kp, kl) else {
+        |mut c: H, kp: i32, kl: i32, out: i32, cap: i32| -> i32 {
+            let Some(key) = read_str(&c, kp, kl) else {
                 return BAD_INPUT;
             };
-            let value = caller
-                .data()
-                .context
-                .kv
-                .as_ref()
-                .and_then(|kv| kv.get(&key))
-                .map(str::to_owned);
-            match value {
-                Some(v) => write_out(&mut caller, out, cap, v.as_bytes()),
-                None => NOT_FOUND,
-            }
+            let r = c.data_mut().host.kv_get(&key).map(String::into_bytes);
+            output(&mut c, out, cap, r)
         },
     )?;
     linker.func_wrap(
-        "pandore",
+        P,
         "kv_set",
-        |mut caller: Caller<'_, HostState>, kp: i32, kl: i32, vp: i32, vl: i32| -> i32 {
-            if let Err(code) = kv_ready(&caller) {
-                return code;
-            }
-            let (Some(key), Some(value)) = (read_str(&caller, kp, kl), read_str(&caller, vp, vl))
-            else {
+        |mut c: H, kp: i32, kl: i32, vp: i32, vl: i32| -> i32 {
+            let (Some(k), Some(v)) = (read_str(&c, kp, kl), read_str(&c, vp, vl)) else {
                 return BAD_INPUT;
             };
-            match caller
-                .data_mut()
-                .context
-                .kv
-                .as_mut()
-                .map(|kv| kv.set(&key, &value))
-            {
-                Some(Ok(())) => 0,
-                _ => STORAGE_ERROR,
-            }
+            status(c.data_mut().host.kv_set(&k, &v))
+        },
+    )?;
+    linker.func_wrap(P, "kv_delete", |mut c: H, kp: i32, kl: i32| -> i32 {
+        let Some(k) = read_str(&c, kp, kl) else {
+            return BAD_INPUT;
+        };
+        status(c.data_mut().host.kv_delete(&k))
+    })?;
+    linker.func_wrap(P, "kv_keys", |mut c: H, out: i32, cap: i32| -> i32 {
+        let r = c.data_mut().host.kv_keys();
+        output(&mut c, out, cap, r)
+    })?;
+    linker.func_wrap(P, "clipboard_write", |mut c: H, p: i32, l: i32| -> i32 {
+        let Some(text) = read_str(&c, p, l) else {
+            return BAD_INPUT;
+        };
+        status(c.data_mut().host.clipboard_write(&text))
+    })?;
+    linker.func_wrap(
+        P,
+        "secret_get",
+        |mut c: H, kp: i32, kl: i32, out: i32, cap: i32| -> i32 {
+            let Some(key) = read_str(&c, kp, kl) else {
+                return BAD_INPUT;
+            };
+            let r = c.data_mut().host.secret_get(&key).map(String::into_bytes);
+            output(&mut c, out, cap, r)
         },
     )?;
     linker.func_wrap(
-        "pandore",
-        "kv_delete",
-        |mut caller: Caller<'_, HostState>, kp: i32, kl: i32| -> i32 {
-            if let Err(code) = kv_ready(&caller) {
-                return code;
-            }
-            let Some(key) = read_str(&caller, kp, kl) else {
+        P,
+        "secret_set",
+        |mut c: H, kp: i32, kl: i32, vp: i32, vl: i32| -> i32 {
+            let (Some(k), Some(v)) = (read_str(&c, kp, kl), read_str(&c, vp, vl)) else {
                 return BAD_INPUT;
             };
-            match caller
-                .data_mut()
-                .context
-                .kv
-                .as_mut()
-                .map(|kv| kv.delete(&key))
-            {
-                Some(Ok(true)) => 0,
-                Some(Ok(false)) => NOT_FOUND,
-                _ => STORAGE_ERROR,
-            }
+            status(c.data_mut().host.secret_set(&k, &v))
         },
     )?;
+    linker.func_wrap(P, "secret_delete", |mut c: H, kp: i32, kl: i32| -> i32 {
+        let Some(k) = read_str(&c, kp, kl) else {
+            return BAD_INPUT;
+        };
+        status(c.data_mut().host.secret_delete(&k))
+    })?;
     linker.func_wrap(
-        "pandore",
-        "kv_keys",
-        |mut caller: Caller<'_, HostState>, out: i32, cap: i32| -> i32 {
-            if let Err(code) = kv_ready(&caller) {
-                return code;
-            }
-            let keys = caller
-                .data()
-                .context
-                .kv
-                .as_ref()
-                .map(|kv| serde_json::to_vec(&kv.keys()).unwrap_or_default());
-            write_out(&mut caller, out, cap, &keys.unwrap_or_default())
+        P,
+        "metrics_read",
+        |mut c: H, kp: i32, kl: i32, out: i32, cap: i32| -> i32 {
+            let Some(kinds) = read(&c, kp, kl) else {
+                return BAD_INPUT;
+            };
+            let r = c.data_mut().host.metrics_read(&kinds);
+            output(&mut c, out, cap, r)
         },
     )?;
+    linker.func_wrap(P, "http_request", |mut c: H, p: i32, l: i32| -> i32 {
+        let Some(json) = read(&c, p, l) else {
+            return BAD_INPUT;
+        };
+        match c.data_mut().host.http_request(&json) {
+            Ok(id) => i32::try_from(id).unwrap_or(i32::MAX),
+            Err(e) => code(e),
+        }
+    })?;
+    linker.func_wrap(P, "http_cancel", |mut c: H, id: i32| -> i32 {
+        status(c.data_mut().host.http_cancel(id))
+    })?;
     Ok(())
 }
 

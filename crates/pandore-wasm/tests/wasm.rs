@@ -234,13 +234,13 @@ fn misbehaving(body: &str) -> String {
     format!(
         r#"(module
   (memory (export "memory") 1)
-  (data (i32.const 0) "{{\"type\":\"spacer\"}}")
+  (data (i32.const 0) "{{\"type\":\"button\",\"id\":\"inc\",\"label\":{{\"value\":\"x\"}}}}")
   (func $deep (param i32) (result i32) (call $deep (i32.add (local.get 0) (i32.const 1))))
   (func (export "pandore_alloc") (param i32) (result i32) (i32.const 1024))
   (func (export "pandore_event") (param $p i32) (param $l i32)
     (if (i32.eq (i32.load8_u (i32.add (local.get $p) (i32.const 9))) (i32.const 119))
       (then {body})))
-  (func (export "pandore_render") (result i64) (i64.const 17)))"#
+  (func (export "pandore_render") (result i64) (i64.const 50)))"#
     )
 }
 
