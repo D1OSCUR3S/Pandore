@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let bridge = HostBridge()
     private let state = PanelState()
     private var panel: NotchPanel?
+    private var closeTimer: Timer?
 
     /// Expanded content size below the notch. Spike constants.
     private let expandedWidth: CGFloat = 300
@@ -70,7 +71,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
 
         let view = HoverHostingView(rootView: NotchView(bridge: bridge, state: state))
-        view.onHover = { [weak self] inside in self?.setExpanded(inside) }
+        // Only "entered" is trusted. Closing is decided by the pointer position,
+        // see watchPointerUntilItLeaves().
+        view.onHover = { [weak self] inside in
+            guard inside, let self else { return }
+            self.setExpanded(true)
+            self.watchPointerUntilItLeaves()
+        }
         panel.contentView = view
         self.panel = panel
 
@@ -91,6 +98,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         bridge.stop()
+    }
+
+    /// Tracking areas report false exits and miss real ones while the window is
+    /// resized under the pointer (owner's check: open-close loop, stuck open).
+    /// So once open, the panel polls the pointer and closes when it is outside
+    /// the expanded frame. That frame contains the notch, so closing can never
+    /// leave the pointer inside the collapsed shape and start a loop.
+    /// shortcut: 0.2 s polling while open; a mouse-moved monitor could replace it.
+    private func watchPointerUntilItLeaves() {
+        guard closeTimer == nil else { return }
+        closeTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closeIfPointerLeft() }
+        }
+    }
+
+    private func closeIfPointerLeft() {
+        guard let panel else { return }
+        // 1 point of slack: the pointer pinned at the top edge sits on maxY.
+        if !panel.frame.insetBy(dx: -1, dy: -1).contains(NSEvent.mouseLocation) {
+            closeTimer?.invalidate()
+            closeTimer = nil
+            setExpanded(false)
+        }
     }
 
     private func setExpanded(_ expanded: Bool) {
