@@ -10,6 +10,7 @@ pub mod capabilities;
 pub mod compatibility;
 pub mod l10n;
 pub mod manifest;
+pub mod storage;
 
 pub use l10n::UserMessage;
 
