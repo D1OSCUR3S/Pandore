@@ -43,6 +43,9 @@ what only the spike can answer.
 
 A Rust host, one WASM addon and a minimal macOS notch shell (open question "First spike").
 
+- Status: implemented, findings awaiting review by the owner
+  ([spikes/first-spike-findings.md](spikes/first-spike-findings.md)).
+
 - Goal: find out whether the architecture holds, before the core is built for
   real.
 - Questions it can answer: the bridge choice and callback threading (open question "Rust to Swift bridge"),
