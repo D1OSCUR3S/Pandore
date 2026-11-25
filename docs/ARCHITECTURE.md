@@ -85,7 +85,7 @@ native addons, the binaries that are shipped.
 ## Kept from the earlier design
 
 These ideas are kept, and will be written down precisely in the addon
-specification:
+specification ([specs/MANIFEST.md](specs/MANIFEST.md), awaiting review):
 
 - A manifest declaring identity, version, compatibility, required and optional
   capabilities, and permissions.
