@@ -77,8 +77,16 @@ Risk: freezing an interface to the shells too early.
 The portable tier: loading WASM addons, the host capabilities they can call, and
 the UI description they produce.
 
+- Status: implemented, awaiting review by the owner
+  ([wasm/WASM-PLAN.md](wasm/WASM-PLAN.md), [wasm/WASM-FINDINGS.md](wasm/WASM-FINDINGS.md)).
+  Verified on macOS 27.0.1, arm64: clean build, `cargo test` and
+  `cargo test --release` pass with the reference addons built from source,
+  formatting and lints clean in both workspaces. Rendering, input and timing
+  need a real shell (Step 5). Linux and Windows not verified.
 - Needs: widget vocabulary decided, runtime chosen.
-- Output: a small set of reference addons, written to prove the capabilities.
+- Output: a small set of reference addons, written to prove the capabilities:
+  notes, metrics and AI chat. Terminal does not fit the WASM tier; music was
+  not built.
 
 Risk: a vocabulary too small to be useful, or too large to keep portable.
 

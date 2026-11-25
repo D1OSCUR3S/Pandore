@@ -7,7 +7,8 @@ anything.
 
 Pandore is an independent project under the MIT license: a notch app with a Rust
 core, native shells per OS and two addon tiers. The Rust core exists in
-`crates/` (unstable 0.x API). There is no shell yet. Notch handling was studied from
+`crates/` and the WASM tier with reference addons in `addons/` (unstable 0.x
+API and ABI). There is no shell yet. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see
 [docs/reference/vorssaint-notch.md](docs/reference/vorssaint-notch.md).
 
@@ -29,6 +30,7 @@ Other documents:
 - `docs/ROADMAP.md`: proposed order of work.
 - `docs/specs/MANIFEST.md`: addon specification.
 - `docs/core/`: plan, open questions and findings of the core (Step 3).
+- `docs/wasm/`: plan, open questions and findings of the WASM tier (Step 4).
 - `docs/reference/vorssaint-notch.md`: reference notes in prose.
 
 ## Clean-room policy
@@ -59,6 +61,15 @@ Run from the repository root (verified on macOS 27.0.1, arm64, rustc 1.97.1):
   shipping profile)
 - `cargo fmt --all --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
+
+`cargo build` and `cargo test` also build `addons/` for `wasm32-unknown-unknown`
+(target must be installed). From `addons/`:
+
+- `cargo fmt --all --check`
+- `cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings`
+
+Other rules:
+
 - Do not use any upstream branding for Pandore: name, logo, icon, bundle
   identifier, signing identity or update feed.
 - Write in English. No em dashes: use "-" or ",".

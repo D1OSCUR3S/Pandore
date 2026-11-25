@@ -1,0 +1,26 @@
+manifest_version = 1
+id = "org.pandore.ai-chat"
+version = "0.1.0"
+name = "addon.name"
+description = "addon.description"
+license = "MIT"
+tier = "wasm"
+api = ">=0.1.0, <0.2.0"
+
+# api.example.org is a placeholder: the wire protocol below is a stand-in for
+# a real chat service, used to exercise streamed responses.
+[capabilities]
+required = [
+  { name = "net.http", scope = ["api.example.org"] },
+  { name = "ui.text-input" },
+  { name = "storage.kv" },
+  { name = "storage.secret", reason = "reason.api-key" },
+]
+optional = [{ name = "clipboard.write", reason = "reason.copy-reply" }]
+
+[entry]
+module = "ai_chat.wasm"
+
+[localization]
+default_locale = "en"
+resources = "locales"

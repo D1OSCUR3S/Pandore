@@ -10,12 +10,15 @@ complex native addons per OS.
 
 ## Status
 
-The Rust core exists (Step 3 of the roadmap, awaiting review by the owner). Its
-API is unstable (0.x) until a shell and a few addons have used it. There is no
-shell and no app yet, and nothing is released.
+The Rust core exists (Step 3 of the roadmap) and the WASM tier with three
+reference addons exists (Step 4); both await review by the owner. The API and
+the addon ABI are unstable (0.x) until a shell has used them. There is no shell
+and no app yet, and nothing is released.
 
-The core builds and its tests pass on macOS 27.0.1, arm64, rustc 1.97.1. Other
-systems are not verified. From the repository root:
+The core builds and its tests pass on macOS 27.0.1, arm64, rustc 1.97.1, with
+the `wasm32-unknown-unknown` target installed. Other systems are not verified.
+`cargo build` and `cargo test` also build the addons in `addons/`. From the
+repository root:
 
 ```bash
 cargo build
@@ -27,6 +30,12 @@ cargo test
 
 ```bash
 cargo test --release
+```
+
+For the addons, from `addons/`:
+
+```bash
+cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings
 ```
 
 `spikes/first-spike/` is the first spike, kept read-only as a reference until
@@ -52,6 +61,8 @@ Pandore is an independent project. Notch handling was studied from
 - [Manifest and capabilities](docs/specs/MANIFEST.md): addon specification.
 - [Core plan](docs/core/CORE-PLAN.md) and [core findings](docs/core/CORE-FINDINGS.md):
   Step 3.
+- [WASM plan](docs/wasm/WASM-PLAN.md) and [WASM findings](docs/wasm/WASM-FINDINGS.md):
+  Step 4.
 - [Reference notes](docs/reference/vorssaint-notch.md): how another project
   handles the notch, in prose.
 

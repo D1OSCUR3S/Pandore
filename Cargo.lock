@@ -86,6 +86,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pandore-testshell"
+version = "0.1.0"
+dependencies = [
+ "pandore-core",
+ "pandore-wasm",
+ "serde_json",
+ "wat",
+]
+
+[[package]]
 name = "pandore-wasm"
 version = "0.1.0"
 dependencies = [
