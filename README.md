@@ -30,6 +30,7 @@ Pandore is an independent project. Notch handling was studied from
 - [Decisions](docs/DECISIONS.md): source of truth, with the open questions.
 - [Architecture](docs/ARCHITECTURE.md): the target architecture.
 - [Roadmap](docs/ROADMAP.md): proposed order of work.
+- [Manifest and capabilities](docs/specs/MANIFEST.md): addon specification, awaiting review.
 - [Reference notes](docs/reference/vorssaint-notch.md): how another project
   handles the notch, in prose.
 
@@ -40,5 +41,4 @@ Apple documentation and the reference notes. Write any exception in `docs/DECISI
 
 ## License
 
-[MIT](LICENSE). The copyright line is a placeholder ("Pandore contributors") until
-the owner sets the holder.
+[MIT](LICENSE). Copyright (c) 2026 D1OSCUR3S.
