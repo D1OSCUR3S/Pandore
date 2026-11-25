@@ -7,8 +7,9 @@ listed with its options in its open questions.
 
 ## Status
 
-The core exists (Step 3, awaiting review). Shells and the native tier do not.
-See "Core crates" below for what is true today.
+The core and the WASM tier exist (Steps 3 and 4, awaiting review). Shells and
+the native tier do not. See "Core crates" and "WASM tier" below for what is true
+today.
 
 ## Goals
 
@@ -66,6 +67,27 @@ Built in Step 3, plan in [core/CORE-PLAN.md](core/CORE-PLAN.md), findings in
   `AddonRuntime` trait. One thread per addon, fuel per call, a memory cap.
 - One core thread owns all state. The shell receives messages on that thread,
   never on the main thread. No C ABI exists yet (Step 5).
+- `crates/pandore-testshell`: a headless shell for tests only. Nothing in the
+  product depends on it.
+
+### WASM tier
+
+Built in Step 4, plan in [wasm/WASM-PLAN.md](wasm/WASM-PLAN.md), findings in
+[wasm/WASM-FINDINGS.md](wasm/WASM-FINDINGS.md). Unstable 0.x ABI.
+
+- An addon is a plain WASM module. It exports `pandore_alloc`, `pandore_event`
+  and `pandore_render` and imports host functions from module `pandore`. Data
+  crosses as JSON in addon memory.
+- Every rule behind a host call is in `pandore-core` (`host`): capability
+  check, rate limit, argument limits, timers, HTTP requests. The WASM crate
+  only moves bytes.
+- Clipboard, secret store, metrics and HTTP transport are traits
+  (`services`) that a shell implements. A capability backed by one is
+  provided only when the shell supplies the service.
+- The tree is replaced whole on each render, limited in size, nodes, depth
+  and string length. A bad tree fails the addon.
+- `addons/` is a separate Cargo workspace built for `wasm32-unknown-unknown`:
+  a small helper library and three reference addons (notes, metrics, AI chat).
 
 ## Shells (native, per OS)
 
@@ -85,7 +107,7 @@ reports user input and system events back.
 |---|---|---|
 | Portability | One build for every OS | One build per OS |
 | Use | Portable addons | Complex addons that need OS-specific code |
-| Rendering | Described to the shell, which draws it (vocabulary open) | Contract open |
+| Rendering | Widget tree described to the shell, which draws it | Contract open |
 | Access to the system | Only through host capabilities | Contract open |
 
 Both tiers are discovered through the same host and described by the same kind of
