@@ -33,8 +33,7 @@ Stated by the project owner, 2026-11-25.
 
 - Pandore is an independent project, not a fork. No upstream code is reused.
 - License: MIT. All GPL-3.0 material, GPL notices and fork-related obligations are
-  removed, because no upstream code remains. The copyright line in `LICENSE` is a
-  placeholder ("Pandore contributors") until the owner sets the real holder.
+  removed, because no upstream code remains. The copyright holder is D1OSCUR3S.
 - Pandore started as a fork of vorssaint-utils (GPL-3.0-or-later). That project is
   kept in one place only, [reference/vorssaint-notch.md](reference/vorssaint-notch.md),
   as a prose description in our own words of how it handles the notch. No code and
@@ -58,11 +57,18 @@ Stated by the project owner, 2026-11-25.
 
 - Two tiers: portable WASM addons, and complex native addons per OS.
 - The host shows a compatibility badge per OS next to each addon.
+- Both tiers use one manifest, one capability list and one permission model.
+- Official addons have no back door: they use the same manifest, capabilities and
+  permissions as any other addon.
+- The confirmation before an imported addon is installed shows a stronger warning
+  for native addons.
+- Reference addons planned to test the specification against: terminal, notes,
+  metrics, music, AI chat.
 
 ### Kept from the earlier design, to be restated in the addon specification
 
-These ideas are still valid. Their details are not written yet and their
-applicability to each tier is open.
+These ideas are still valid. Their details are not written yet. How the crash
+guard applies to each tier is open.
 
 - A manifest declaring identity, version, compatibility, capabilities and
   permissions.
@@ -166,7 +172,3 @@ native addon needs, is open.
 Not chosen. Options include the existing Rust runtimes, and the choice between
 plain modules and the component model. It depends on the widget vocabulary, the
 dependency licenses and the spike.
-
-### Copyright holder
-
-The license line uses a placeholder. The owner has to set the real holder.
