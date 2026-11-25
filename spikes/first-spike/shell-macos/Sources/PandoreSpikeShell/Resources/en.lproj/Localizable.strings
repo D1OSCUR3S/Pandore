@@ -1,0 +1,38 @@
+/* Shell */
+"shell.panel.label" = "Pandore spike notch panel";
+"shell.error.bad-tree" = "The addon sent a widget tree the shell cannot show.";
+
+/* Host */
+"host.error.start" = "The host could not start.";
+"host.error.internal" = "Internal error in the host.";
+
+/* Manifest validation */
+"manifest.error.unreadable" = "The addon manifest cannot be read.";
+"manifest.error.syntax" = "The addon manifest is not valid.";
+"manifest.error.needs-newer-pandore" = "This addon needs a newer Pandore.";
+"manifest.error.bad-id" = "The addon identifier is not valid.";
+"manifest.error.bad-version" = "The addon version is not valid.";
+"manifest.error.bad-api" = "The addon API range is not valid.";
+"manifest.error.api-unbounded" = "The addon API range has no upper bound.";
+"manifest.error.api-mismatch" = "This addon does not support this version of Pandore.";
+"manifest.error.bad-license" = "The addon license is not valid.";
+"manifest.error.bad-homepage" = "The addon homepage is not a secure link.";
+"manifest.error.tier-fields" = "The addon manifest does not match its tier.";
+"manifest.error.native-unsupported" = "Native addons are not supported yet.";
+"manifest.error.bad-locale" = "The addon default language is not valid.";
+"manifest.error.missing-default-locale" = "The addon strings for its default language are missing.";
+"manifest.error.bad-strings" = "The addon strings cannot be read.";
+"manifest.error.missing-string" = "A text of the addon is missing.";
+"manifest.error.capability-twice" = "A capability is listed as both required and optional.";
+"manifest.error.bad-scope" = "A capability scope is not valid.";
+"manifest.error.bad-path" = "The addon refers to a file outside its package.";
+"manifest.error.missing-file" = "A file of the addon is missing.";
+
+/* Addon runtime */
+"addon.error.load" = "The addon cannot be loaded.";
+"addon.error.missing-import" = "The addon asks for something the host does not offer.";
+"addon.error.abi" = "The addon does not follow the expected interface.";
+"addon.error.bad-tree" = "The addon sent a widget tree that is not valid.";
+"addon.error.missing-string" = "A text of the addon is missing.";
+"addon.error.too-slow" = "The addon took too long and was stopped.";
+"addon.error.crashed" = "The addon stopped because of an error.";
