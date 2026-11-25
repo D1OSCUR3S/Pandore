@@ -8,6 +8,7 @@
 
 pub mod capabilities;
 pub mod compatibility;
+pub mod crash_guard;
 pub mod l10n;
 pub mod lifecycle;
 pub mod manifest;
