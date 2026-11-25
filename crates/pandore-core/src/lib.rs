@@ -13,6 +13,7 @@ pub mod l10n;
 pub mod lifecycle;
 pub mod manifest;
 pub mod storage;
+pub mod tree;
 
 pub use l10n::UserMessage;
 
