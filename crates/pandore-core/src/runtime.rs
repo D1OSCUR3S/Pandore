@@ -1,0 +1,116 @@
+//! The interface a tier implements to run addons. The core never depends on a
+//! tier: the WASM tier is `pandore-wasm`, a native tier would be another crate.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::Sender;
+
+use crate::UserMessage;
+use crate::bus::AddonReceiver;
+use crate::capabilities::{CallRefused, Grants, ProvidedSet, check_call};
+use crate::manifest::{Manifest, Tier};
+use crate::storage::KvStore;
+use crate::tree::Node;
+
+/// What an instance is given at load. The kv store is present only when
+/// `storage.kv` is declared, granted and provided.
+pub struct AddonContext {
+    pub package: PathBuf,
+    pub manifest: Arc<Manifest>,
+    pub grants: Arc<Grants>,
+    pub provided: Arc<ProvidedSet>,
+    pub kv: Option<KvStore>,
+}
+
+impl AddonContext {
+    /// The same check as every other capability call, for every tier.
+    pub fn check(&self, capability: &str) -> Result<(), CallRefused> {
+        check_call(
+            self.manifest.declared(),
+            &self.grants,
+            &self.provided,
+            capability,
+        )
+    }
+}
+
+/// Why an instance stopped on its own. Every kind counts as a failure for the
+/// crash guard.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Failure {
+    Load(String),
+    Trap(String),
+    OutOfFuel,
+    MemoryLimit,
+    StackOverflow,
+    BadTree(UserMessage),
+    HostPanic,
+}
+
+impl Failure {
+    pub fn user_message(&self) -> UserMessage {
+        match self {
+            Failure::Load(_) => UserMessage::new("addon.failure.load"),
+            Failure::Trap(_) => UserMessage::new("addon.failure.trap"),
+            Failure::OutOfFuel => UserMessage::new("addon.failure.too-slow"),
+            Failure::MemoryLimit => UserMessage::new("addon.failure.memory"),
+            Failure::StackOverflow => UserMessage::new("addon.failure.stack"),
+            Failure::BadTree(m) => {
+                UserMessage::new("addon.failure.bad-tree").with("reason", m.key.clone())
+            }
+            Failure::HostPanic => UserMessage::new("addon.failure.host"),
+        }
+    }
+}
+
+/// From an instance to the core.
+#[derive(Debug, PartialEq)]
+pub enum Report {
+    /// Start handled and the first tree sent.
+    Started,
+    Tree(Node),
+    Log(String),
+    /// The instance ended on its own and will send nothing more.
+    Failed(Failure),
+}
+
+/// Where an instance sends its reports. Tagged with the addon id and the
+/// instance generation, so reports of a stopped instance are ignored.
+#[derive(Clone)]
+pub struct ReportSink {
+    pub(crate) id: Arc<str>,
+    pub(crate) generation: u64,
+    pub(crate) tx: Sender<crate::shell::CoreMsg>,
+}
+
+impl ReportSink {
+    pub fn send(&self, report: Report) {
+        let _ = self.tx.send(crate::shell::CoreMsg::Report {
+            id: self.id.clone(),
+            generation: self.generation,
+            report,
+        });
+    }
+
+    pub fn addon_id(&self) -> &str {
+        &self.id
+    }
+}
+
+/// A running instance. The core sends `Stop` through the queue, then joins.
+pub trait AddonInstance: Send {
+    fn join(self: Box<Self>);
+}
+
+pub trait AddonRuntime: Send {
+    fn tier(&self) -> Tier;
+
+    /// Starts an instance. Slow work (compiling the module) happens on the
+    /// instance's own thread; problems arrive as `Report::Failed`.
+    fn load(
+        &mut self,
+        context: AddonContext,
+        events: AddonReceiver,
+        sink: ReportSink,
+    ) -> Result<Box<dyn AddonInstance>, String>;
+}

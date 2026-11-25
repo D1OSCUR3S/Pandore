@@ -6,16 +6,20 @@
 //! Every string meant for a user is a [`UserMessage`]: a localization key plus
 //! parameters, never a sentence.
 
+pub mod bus;
 pub mod capabilities;
 pub mod compatibility;
 pub mod crash_guard;
 pub mod l10n;
 pub mod lifecycle;
 pub mod manifest;
+pub mod runtime;
+pub mod shell;
 pub mod storage;
 pub mod tree;
 
 pub use l10n::UserMessage;
+pub use shell::{Core, Platform, Settings};
 
 /// A fresh, empty directory for one test, under the target directory.
 #[cfg(test)]

@@ -1,0 +1,863 @@
+//! The interface to the shell (unstable): the `Platform` trait the shell
+//! implements, and the `Core` facade it drives. One core thread owns all state;
+//! everything reaches it through a channel. Nothing here is `extern "C"`: the C
+//! ABI comes with the first shell (Step 5).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread::JoinHandle;
+
+use crate::UserMessage;
+use crate::bus::{
+    AddonEvent, AddonSender, AddonSummary, ConfirmationAnswer, ConfirmationRequest, Decision,
+    PermissionLine, SendError, ShellInput, ShellMessage, WidgetEvent, addon_queue,
+};
+use crate::capabilities::{Arch, CapabilityEntry, Catalog, Grants, Os, ProvidedSet, StaticTable};
+use crate::compatibility::{Badge, Local, badges};
+use crate::crash_guard::{QuarantinePolicy, check_markers_at_launch, record_failure};
+use crate::l10n::locale_chain;
+use crate::lifecycle::{AddonState, Event, next};
+use crate::manifest::{self, Manifest, Tier, Validated, host_api};
+use crate::runtime::{AddonContext, AddonInstance, AddonRuntime, Failure, Report, ReportSink};
+use crate::storage::{CoreState, InstalledAddon, StorageError, Store};
+use crate::tree::{TreeContext, resolve};
+
+/// What the core needs from the platform. Implemented by each shell, and by a
+/// fake in tests.
+pub trait Platform: Send + Sync + 'static {
+    /// Where the core keeps its files.
+    fn data_dir(&self) -> PathBuf;
+    /// Bundled addons, one package directory each.
+    fn bundled_dir(&self) -> Option<PathBuf>;
+    /// The user's locales, most preferred first.
+    fn user_locales(&self) -> Vec<String>;
+    fn local_target(&self) -> (Os, Arch);
+    /// The capabilities this shell provides on this machine (data, not code).
+    fn provided_capabilities(&self) -> Vec<String>;
+    fn now_unix_secs(&self) -> u64;
+    /// Called on the core thread, never on the main thread.
+    fn deliver(&self, message: ShellMessage);
+}
+
+/// Host settings. The queue size has no decided value, so it has no default.
+#[derive(Clone, Copy, Debug)]
+pub struct Settings {
+    pub queue_capacity: usize,
+    pub quarantine: QuarantinePolicy,
+}
+
+impl Settings {
+    pub fn new(queue_capacity: usize) -> Self {
+        Self {
+            queue_capacity,
+            quarantine: QuarantinePolicy::default(),
+        }
+    }
+}
+
+pub(crate) enum CoreMsg {
+    Shell(ShellInput),
+    Report {
+        id: Arc<str>,
+        generation: u64,
+        report: Report,
+    },
+    Shutdown,
+}
+
+/// The running core. Dropping it shuts it down and joins every thread.
+pub struct Core {
+    tx: Sender<CoreMsg>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Core {
+    pub fn start(
+        platform: Arc<dyn Platform>,
+        runtimes: Vec<Box<dyn AddonRuntime>>,
+        settings: Settings,
+    ) -> Result<Core, StorageError> {
+        let store = Store::open(platform.data_dir())?;
+        let (tx, rx) = channel();
+        let engine_tx = tx.clone();
+        let thread = std::thread::Builder::new()
+            .name("pandore-core".into())
+            .spawn(move || Engine::new(platform, store, runtimes, settings, engine_tx).run(rx))
+            .map_err(|e| StorageError::Io {
+                path: PathBuf::from("<core thread>"),
+                source: e,
+            })?;
+        Ok(Core {
+            tx,
+            thread: Some(thread),
+        })
+    }
+
+    pub fn send(&self, input: ShellInput) {
+        let _ = self.tx.send(CoreMsg::Shell(input));
+    }
+
+    /// Stops every addon and joins the core thread.
+    pub fn shutdown(mut self) {
+        self.stop();
+    }
+
+    fn stop(&mut self) {
+        if let Some(t) = self.thread.take() {
+            let _ = self.tx.send(CoreMsg::Shutdown);
+            let _ = t.join();
+        }
+    }
+}
+
+impl Drop for Core {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+struct Live {
+    generation: u64,
+    sender: AddonSender,
+    instance: Box<dyn AddonInstance>,
+}
+
+struct Entry {
+    validated: Validated,
+    manifest: Arc<Manifest>,
+    package: PathBuf,
+    source: String,
+    bundled: bool,
+    state: AddonState,
+    badges: BTreeMap<Os, Badge>,
+    token: Option<u64>,
+    live: Option<Live>,
+}
+
+struct Engine {
+    platform: Arc<dyn Platform>,
+    store: Store,
+    persisted: CoreState,
+    addons: BTreeMap<String, Entry>,
+    runtimes: Vec<Box<dyn AddonRuntime>>,
+    settings: Settings,
+    local: Local,
+    provided: Arc<ProvidedSet>,
+    table: StaticTable,
+    chain: Vec<String>,
+    tx: Sender<CoreMsg>,
+    next_token: u64,
+    next_generation: u64,
+}
+
+impl Engine {
+    fn new(
+        platform: Arc<dyn Platform>,
+        store: Store,
+        runtimes: Vec<Box<dyn AddonRuntime>>,
+        settings: Settings,
+        tx: Sender<CoreMsg>,
+    ) -> Engine {
+        let (os, arch) = platform.local_target();
+        let provided = ProvidedSet::local(host_api(), &platform.provided_capabilities());
+        Engine {
+            chain: platform.user_locales(),
+            local: Local {
+                os,
+                arch,
+                provided: provided.clone(),
+            },
+            provided: Arc::new(provided),
+            table: StaticTable::builtin(),
+            platform,
+            store,
+            persisted: CoreState::default(),
+            addons: BTreeMap::new(),
+            runtimes,
+            settings,
+            tx,
+            next_token: 1,
+            next_generation: 1,
+        }
+    }
+
+    fn run(mut self, rx: Receiver<CoreMsg>) {
+        self.launch();
+        for msg in rx {
+            match msg {
+                CoreMsg::Shell(input) => self.handle(input),
+                CoreMsg::Report {
+                    id,
+                    generation,
+                    report,
+                } => self.on_report(&id, generation, report),
+                CoreMsg::Shutdown => break,
+            }
+        }
+        let live: Vec<String> = self
+            .addons
+            .iter()
+            .filter(|(_, e)| e.live.is_some())
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in live {
+            self.stop_instance(&id);
+        }
+    }
+
+    // ---- launch ----
+
+    fn launch(&mut self) {
+        match self.store.load_state() {
+            Ok(loaded) => {
+                self.persisted = loaded.value;
+                if loaded.corrupt {
+                    self.notice(None, UserMessage::new("storage.corrupt"));
+                }
+            }
+            Err(e) => {
+                eprintln!("pandore-core: cannot read state: {e}");
+                self.notice(None, e.user_message());
+            }
+        }
+        let now = self.platform.now_unix_secs();
+        let failed_at_launch: Vec<String> = match check_markers_at_launch(
+            &self.store,
+            &mut self.persisted,
+            now,
+            self.settings.quarantine,
+        ) {
+            Ok(list) => list.into_iter().map(|f| f.id).collect(),
+            Err(e) => {
+                eprintln!("pandore-core: crash markers: {e}");
+                Vec::new()
+            }
+        };
+
+        let installed: Vec<(String, InstalledAddon)> = self
+            .persisted
+            .addons
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let mut to_start = Vec::new();
+        for (id, inst) in installed {
+            let validated = match self.validate(&inst.package, &id) {
+                Ok(v) => v,
+                Err(_) => {
+                    self.notice(
+                        Some(&id),
+                        UserMessage::new("addon.notice.package-unreadable").with("id", &id),
+                    );
+                    continue;
+                }
+            };
+            let state = if inst.quarantined {
+                AddonState::Quarantined
+            } else if failed_at_launch.contains(&id) {
+                AddonState::Failed
+            } else if inst.enabled {
+                to_start.push(id.clone());
+                AddonState::Disabled
+            } else {
+                AddonState::Disabled
+            };
+            let source = inst.package.display().to_string();
+            self.insert(validated, inst.package.clone(), source, inst.bundled, state);
+            if failed_at_launch.contains(&id) {
+                self.notice(
+                    Some(&id),
+                    UserMessage::new("addon.failure.crashed-last-launch").with("id", &id),
+                );
+            }
+        }
+        self.scan_bundled();
+        self.publish();
+        for id in to_start {
+            self.enable(&id, false);
+        }
+    }
+
+    fn scan_bundled(&mut self) {
+        let Some(dir) = self.platform.bundled_dir() else {
+            return;
+        };
+        let Ok(read) = std::fs::read_dir(&dir) else {
+            return;
+        };
+        let mut packages: Vec<PathBuf> = read
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.is_dir())
+            .collect();
+        packages.sort();
+        for package in packages {
+            match manifest::load(&package, Catalog::builtin()) {
+                Ok(v) => {
+                    let id = v.manifest.id.clone();
+                    if self.addons.contains_key(&id) {
+                        continue;
+                    }
+                    self.log_warnings(&v);
+                    let source = package.display().to_string();
+                    self.insert(v, package, source, true, AddonState::Validated);
+                }
+                Err(issues) => {
+                    for i in &issues {
+                        eprintln!("pandore-core: bundled {}: {i}", package.display());
+                    }
+                    let name = package
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned();
+                    self.notice(
+                        None,
+                        UserMessage::new("addon.error.bundled-invalid").with("package", name),
+                    );
+                }
+            }
+        }
+    }
+
+    fn validate(&self, package: &Path, expected_id: &str) -> Result<Validated, ()> {
+        match manifest::load(package, Catalog::builtin()) {
+            Ok(v) if v.manifest.id == expected_id => {
+                self.log_warnings(&v);
+                Ok(v)
+            }
+            Ok(v) => {
+                eprintln!(
+                    "pandore-core: {} now declares id {}",
+                    package.display(),
+                    v.manifest.id
+                );
+                Err(())
+            }
+            Err(issues) => {
+                for i in &issues {
+                    eprintln!("pandore-core: {}: {i}", package.display());
+                }
+                Err(())
+            }
+        }
+    }
+
+    fn log_warnings(&self, v: &Validated) {
+        for w in &v.warnings {
+            eprintln!("pandore-core: {}: {w}", v.manifest.id);
+        }
+    }
+
+    fn insert(
+        &mut self,
+        validated: Validated,
+        package: PathBuf,
+        source: String,
+        bundled: bool,
+        state: AddonState,
+    ) {
+        let manifest = Arc::new(validated.manifest.clone());
+        let badges = badges(&manifest, &self.local, &self.table, Catalog::builtin());
+        let id = manifest.id.clone();
+        self.addons.insert(
+            id,
+            Entry {
+                validated,
+                manifest,
+                package,
+                source,
+                bundled,
+                state,
+                badges,
+                token: None,
+                live: None,
+            },
+        );
+    }
+
+    // ---- shell inputs ----
+
+    fn handle(&mut self, input: ShellInput) {
+        match input {
+            ShellInput::Import { package, source } => self.import(package, source),
+            ShellInput::Answer(answer) => self.answer(answer),
+            ShellInput::Enable {
+                id,
+                warning_acknowledged,
+            } => self.enable(&id, warning_acknowledged),
+            ShellInput::Disable { id } => self.disable(&id),
+            ShellInput::SetOptional {
+                id,
+                capability,
+                granted,
+            } => self.set_optional(&id, &capability, granted),
+            ShellInput::Widget { id, event } => self.widget(&id, event),
+        }
+    }
+
+    fn import(&mut self, package: PathBuf, source: String) {
+        let validated = match manifest::load(&package, Catalog::builtin()) {
+            Ok(v) => v,
+            Err(issues) => {
+                let errors = issues.into_iter().map(|i| i.message).collect();
+                self.platform
+                    .deliver(ShellMessage::ImportRejected { errors });
+                return;
+            }
+        };
+        let id = validated.manifest.id.clone();
+        if self.addons.contains_key(&id) {
+            // Updating an installed addon is open (addon removal and update).
+            let errors = vec![UserMessage::new("import.error.already-installed").with("id", &id)];
+            self.platform
+                .deliver(ShellMessage::ImportRejected { errors });
+            return;
+        }
+        self.log_warnings(&validated);
+        self.insert(validated, package, source, false, AddonState::Validated);
+        self.request_confirmation(&id);
+    }
+
+    fn request_confirmation(&mut self, id: &str) {
+        if !self.transition(id, Event::RequestConfirmation) {
+            return;
+        }
+        let token = self.next_token;
+        self.next_token += 1;
+        let request = self.confirmation_request(id, token);
+        self.addons.get_mut(id).unwrap().token = Some(token);
+        self.platform
+            .deliver(ShellMessage::ConfirmationRequest(Box::new(request)));
+        self.publish();
+    }
+
+    fn confirmation_request(&self, id: &str, token: u64) -> ConfirmationRequest {
+        let e = &self.addons[id];
+        let m = &e.manifest;
+        let lines = |entries: &[CapabilityEntry]| {
+            entries
+                .iter()
+                .map(|c| PermissionLine {
+                    capability: c.name.clone(),
+                    scope: c.scope.clone(),
+                    title_key: format!("permission.{}.title", c.name),
+                    description_key: format!("permission.{}.description", c.name),
+                    addon_reason: c.reason.as_deref().map(|k| self.text(e, k)),
+                })
+                .collect()
+        };
+        ConfirmationRequest {
+            token,
+            id: m.id.clone(),
+            version: m.version.to_string(),
+            tier: m.tier,
+            name: self.text(e, &m.name),
+            description: m.description.as_deref().map(|k| self.text(e, k)),
+            authors: m.authors.clone(),
+            homepage: m.homepage.clone(),
+            source: e.source.clone(),
+            badges: e.badges.clone(),
+            required: lines(&m.required),
+            optional: lines(&m.optional),
+            native_warning: (m.tier == Tier::Native)
+                .then(|| UserMessage::new("import.warning.native")),
+            unsigned_notice: UserMessage::new("import.notice.unsigned"),
+        }
+    }
+
+    fn answer(&mut self, a: ConfirmationAnswer) {
+        let Some(id) = self
+            .addons
+            .iter()
+            .find(|(_, e)| e.token == Some(a.token))
+            .map(|(id, _)| id.clone())
+        else {
+            self.notice(None, UserMessage::new("import.error.unknown-request"));
+            return;
+        };
+        let e = &self.addons[&id];
+        let bundled = e.bundled;
+        if a.decision == Decision::Cancel {
+            self.addons.get_mut(&id).unwrap().token = None;
+            match next(AddonState::AwaitingConfirmation, Event::Cancel { bundled }) {
+                Ok(Some(state)) => self.addons.get_mut(&id).unwrap().state = state,
+                _ => {
+                    self.addons.remove(&id);
+                }
+            }
+            self.publish();
+            return;
+        }
+        if e.manifest.tier == Tier::Native && !a.native_acknowledged {
+            self.notice(
+                Some(&id),
+                UserMessage::new("import.error.native-not-acknowledged"),
+            );
+            return;
+        }
+        let grants = match Grants::from_confirmation(
+            &e.manifest.required,
+            &e.manifest.optional,
+            &a.optional_granted,
+            Catalog::builtin(),
+        ) {
+            Ok(g) => g,
+            Err(err) => {
+                self.notice(Some(&id), err.user_message());
+                return;
+            }
+        };
+        let can_start = self.can_start(&id, &grants);
+        let installed = InstalledAddon {
+            package: e.package.clone(),
+            bundled,
+            enabled: can_start.is_ok(),
+            quarantined: false,
+            grants,
+            failures: Vec::new(),
+        };
+        self.persisted.addons.insert(id.clone(), installed);
+        if !self.persist() {
+            self.persisted.addons.remove(&id);
+            return;
+        }
+        self.addons.get_mut(&id).unwrap().token = None;
+        self.transition(
+            &id,
+            Event::Confirm {
+                start: can_start.is_ok(),
+            },
+        );
+        match can_start {
+            Ok(()) => self.start_instance(&id),
+            Err(message) => self.notice(Some(&id), message),
+        }
+        self.publish();
+    }
+
+    /// Whether an installed addon can run here: a runtime for its tier, a badge
+    /// that allows it, and its required capabilities granted.
+    fn can_start(&self, id: &str, grants: &Grants) -> Result<(), UserMessage> {
+        let e = &self.addons[id];
+        if !self.runtimes.iter().any(|r| r.tier() == e.manifest.tier) {
+            let key = match e.manifest.tier {
+                Tier::Native => "addon.notice.native-not-supported",
+                Tier::Wasm => "addon.notice.tier-not-supported",
+            };
+            return Err(UserMessage::new(key));
+        }
+        let badge = &e.badges[&self.local.os];
+        if !badge.state.can_run() {
+            return Err(
+                UserMessage::new("addon.notice.cannot-run-here").with("badge", badge.state.key())
+            );
+        }
+        if !e
+            .manifest
+            .required
+            .iter()
+            .all(|c| grants.is_granted(&c.name))
+        {
+            return Err(UserMessage::new("addon.notice.package-changed"));
+        }
+        Ok(())
+    }
+
+    fn enable(&mut self, id: &str, warning_acknowledged: bool) {
+        let Some(e) = self.addons.get(id) else { return };
+        let event = match e.state {
+            AddonState::Validated if e.bundled => return self.request_confirmation(id),
+            AddonState::Quarantined if !warning_acknowledged => {
+                return self.notice(Some(id), UserMessage::new("addon.warning.quarantined"));
+            }
+            AddonState::Quarantined => Event::EnableAfterWarning,
+            _ => Event::Enable,
+        };
+        let Some(inst) = self.persisted.addons.get(id) else {
+            return;
+        };
+        if let Err(message) = self.can_start(id, &inst.grants) {
+            return self.notice(Some(id), message);
+        }
+        if !self.transition(id, event) {
+            return;
+        }
+        let inst = self.persisted.addons.get_mut(id).unwrap();
+        inst.enabled = true;
+        if event == Event::EnableAfterWarning {
+            inst.quarantined = false;
+            inst.failures.clear();
+        }
+        self.persist();
+        self.start_instance(id);
+        self.publish();
+    }
+
+    fn disable(&mut self, id: &str) {
+        if !self
+            .addons
+            .get(id)
+            .is_some_and(|e| matches!(next(e.state, Event::Disable), Ok(Some(_))))
+        {
+            return;
+        }
+        self.stop_instance(id);
+        let _ = self.store.clear_marker(id);
+        self.transition(id, Event::Disable);
+        if let Some(inst) = self.persisted.addons.get_mut(id) {
+            inst.enabled = false;
+            self.persist();
+        }
+        self.publish();
+    }
+
+    fn set_optional(&mut self, id: &str, capability: &str, on: bool) {
+        let (Some(e), Some(inst)) = (self.addons.get(id), self.persisted.addons.get_mut(id)) else {
+            return;
+        };
+        if let Err(err) =
+            inst.grants
+                .set_optional(&e.manifest.required, &e.manifest.optional, capability, on)
+        {
+            let message = err.user_message();
+            return self.notice(Some(id), message);
+        }
+        let grants = Arc::new(inst.grants.clone());
+        self.persist();
+        if let Some(live) = &self.addons[id].live {
+            let _ = live
+                .sender
+                .send_lifecycle(AddonEvent::GrantsChanged(grants));
+        }
+    }
+
+    fn widget(&mut self, id: &str, event: WidgetEvent) {
+        let Some(live) = self
+            .addons
+            .get(id)
+            .filter(|e| e.state == AddonState::Running)
+            .and_then(|e| e.live.as_ref())
+        else {
+            return;
+        };
+        if live.sender.send_widget(event) == Err(SendError::Full) {
+            eprintln!("pandore-core: {id}: event queue full, widget event dropped");
+        }
+    }
+
+    // ---- instances ----
+
+    fn start_instance(&mut self, id: &str) {
+        let Some(inst) = self.persisted.addons.get(id) else {
+            return;
+        };
+        let grants = Arc::new(inst.grants.clone());
+        let e = &self.addons[id];
+        let Some(runtime) = self
+            .runtimes
+            .iter_mut()
+            .find(|r| r.tier() == e.manifest.tier)
+        else {
+            return;
+        };
+        let kv = if e.manifest.declared().any(|c| c == "storage.kv")
+            && grants.is_granted("storage.kv")
+            && self.provided.provides("storage.kv")
+        {
+            match self.store.kv(id) {
+                Ok(loaded) => {
+                    if loaded.corrupt {
+                        self.platform.deliver(ShellMessage::Notice {
+                            id: Some(id.to_string()),
+                            message: UserMessage::new("storage.corrupt").with("id", id),
+                        });
+                    }
+                    Some(loaded.value)
+                }
+                Err(err) => {
+                    eprintln!("pandore-core: {id}: {err}");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let context = AddonContext {
+            package: e.package.clone(),
+            manifest: e.manifest.clone(),
+            grants,
+            provided: self.provided.clone(),
+            kv,
+        };
+        let generation = self.next_generation;
+        self.next_generation += 1;
+        let (sender, receiver) = addon_queue(self.settings.queue_capacity);
+        let sink = ReportSink {
+            id: Arc::from(id),
+            generation,
+            tx: self.tx.clone(),
+        };
+        if let Err(err) = self.store.set_marker(id) {
+            eprintln!("pandore-core: {id}: cannot set crash marker: {err}");
+        }
+        match runtime.load(context, receiver, sink) {
+            Ok(instance) => {
+                let _ = sender.send_lifecycle(AddonEvent::Start);
+                self.addons.get_mut(id).unwrap().live = Some(Live {
+                    generation,
+                    sender,
+                    instance,
+                });
+            }
+            Err(err) => self.fail(id, Failure::Load(err)),
+        }
+    }
+
+    fn stop_instance(&mut self, id: &str) {
+        if let Some(live) = self.addons.get_mut(id).and_then(|e| e.live.take()) {
+            let _ = live.sender.send_lifecycle(AddonEvent::Stop);
+            drop(live.sender);
+            live.instance.join();
+        }
+    }
+
+    fn on_report(&mut self, id: &str, generation: u64, report: Report) {
+        let current = self
+            .addons
+            .get(id)
+            .and_then(|e| e.live.as_ref())
+            .is_some_and(|l| l.generation == generation);
+        if !current {
+            return;
+        }
+        match report {
+            Report::Started => {
+                let _ = self.store.clear_marker(id);
+                self.transition(id, Event::Started);
+                self.publish();
+            }
+            Report::Tree(node) => {
+                let e = &self.addons[id];
+                let text_input = self.persisted.addons.get(id).is_some_and(|inst| {
+                    crate::capabilities::check_call(
+                        e.manifest.declared(),
+                        &inst.grants,
+                        &self.provided,
+                        "ui.text-input",
+                    )
+                    .is_ok()
+                });
+                let cx = TreeContext {
+                    strings: &e.validated.strings,
+                    chain: &self.chain_for(e),
+                    text_input_available: text_input,
+                };
+                match resolve(&node, &cx) {
+                    Ok(tree) => self.platform.deliver(ShellMessage::Tree {
+                        id: id.to_string(),
+                        tree,
+                    }),
+                    Err(reason) => self.fail(id, Failure::BadTree(reason)),
+                }
+            }
+            Report::Log(line) => eprintln!("[{id}] {line}"),
+            Report::Failed(failure) => self.fail(id, failure),
+        }
+    }
+
+    fn fail(&mut self, id: &str, failure: Failure) {
+        eprintln!("pandore-core: {id} failed: {failure:?}");
+        self.stop_instance(id);
+        let _ = self.store.clear_marker(id);
+        if !self.transition(id, Event::Failure) {
+            return;
+        }
+        let now = self.platform.now_unix_secs();
+        let mut quarantined = false;
+        if let Some(inst) = self.persisted.addons.get_mut(id) {
+            quarantined = record_failure(&mut inst.failures, now, self.settings.quarantine);
+            inst.quarantined = quarantined;
+            self.persist();
+        }
+        self.notice(Some(id), failure.user_message());
+        if quarantined {
+            self.transition(id, Event::ThresholdReached);
+            self.notice(
+                Some(id),
+                UserMessage::new("addon.quarantined").with("id", id),
+            );
+        }
+        self.publish();
+    }
+
+    // ---- helpers ----
+
+    fn transition(&mut self, id: &str, event: Event) -> bool {
+        let Some(e) = self.addons.get_mut(id) else {
+            return false;
+        };
+        match next(e.state, event) {
+            Ok(Some(state)) => {
+                e.state = state;
+                true
+            }
+            Ok(None) => {
+                self.addons.remove(id);
+                true
+            }
+            Err(refused) => {
+                eprintln!("pandore-core: {id}: {refused}");
+                false
+            }
+        }
+    }
+
+    fn persist(&mut self) -> bool {
+        match self.store.save_state(&self.persisted) {
+            Ok(()) => true,
+            Err(err) => {
+                eprintln!("pandore-core: cannot save state: {err}");
+                self.notice(None, err.user_message());
+                false
+            }
+        }
+    }
+
+    fn chain_for(&self, e: &Entry) -> Vec<String> {
+        locale_chain(&self.chain, &e.manifest.default_locale)
+    }
+
+    fn text(&self, e: &Entry, key: &str) -> String {
+        e.validated
+            .strings
+            .resolve(&self.chain_for(e), key)
+            .unwrap_or(key)
+            .to_string()
+    }
+
+    fn notice(&self, id: Option<&str>, message: UserMessage) {
+        self.platform.deliver(ShellMessage::Notice {
+            id: id.map(str::to_string),
+            message,
+        });
+    }
+
+    fn publish(&self) {
+        let list = self
+            .addons
+            .iter()
+            .map(|(id, e)| AddonSummary {
+                id: id.clone(),
+                version: e.manifest.version.to_string(),
+                tier: e.manifest.tier,
+                name: self.text(e, &e.manifest.name),
+                state: e.state,
+                bundled: e.bundled,
+                badges: e.badges.clone(),
+            })
+            .collect();
+        self.platform.deliver(ShellMessage::Addons(list));
+    }
+}
