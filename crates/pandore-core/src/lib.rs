@@ -7,6 +7,7 @@
 //! parameters, never a sentence.
 
 pub mod capabilities;
+pub mod compatibility;
 pub mod l10n;
 pub mod manifest;
 
