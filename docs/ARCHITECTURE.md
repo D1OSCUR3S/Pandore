@@ -7,7 +7,8 @@ listed with its options in its open questions.
 
 ## Status
 
-Design phase. Nothing is built, run or tested.
+The core exists (Step 3, awaiting review). Shells and the native tier do not.
+See "Core crates" below for what is true today.
 
 ## Goals
 
@@ -34,8 +35,9 @@ Design phase. Nothing is built, run or tested.
 +--------------------------------------------------------------+
 ```
 
-How the layers talk to each other is open. In particular the Rust to Swift bridge
-and its threading rules are not chosen.
+The core and the macOS shell talk through a hand-written C ABI (decided, see
+DECISIONS.md "Rust to Swift bridge"): callbacks on a core thread, data copied by
+the receiver, no panic across, freeing joins. It is not written yet (Step 5).
 
 ## Core (Rust)
 
@@ -50,6 +52,20 @@ The core owns logic that does not depend on the OS:
 - **Crash guard.** Keeps an addon that failed from taking the app down again.
 
 The core does not draw anything and does not call OS windowing APIs.
+
+### Core crates
+
+Built in Step 3, plan in [core/CORE-PLAN.md](core/CORE-PLAN.md), findings in
+[core/CORE-FINDINGS.md](core/CORE-FINDINGS.md). Unstable 0.x API.
+
+- `crates/pandore-core`: manifest, capabilities and grants, compatibility
+  badges, storage, event bus, lifecycle, crash guard, widget tree. Platform
+  behaviour reaches it only through the `Platform` trait; the capability catalog
+  and the per-OS table are data files. It does not depend on any addon tier.
+- `crates/pandore-wasm`: the WASM tier on wasmi, implementing the core's
+  `AddonRuntime` trait. One thread per addon, fuel per call, a memory cap.
+- One core thread owns all state. The shell receives messages on that thread,
+  never on the main thread. No C ABI exists yet (Step 5).
 
 ## Shells (native, per OS)
 
@@ -84,15 +100,15 @@ native addons, the binaries that are shipped.
 
 ## Kept from the earlier design
 
-These ideas are kept, and will be written down precisely in the addon
-specification ([specs/MANIFEST.md](specs/MANIFEST.md), awaiting review):
+These ideas are kept, and are written down precisely in the addon
+specification ([specs/MANIFEST.md](specs/MANIFEST.md), sections 2 to 7 decided):
 
 - A manifest declaring identity, version, compatibility, required and optional
   capabilities, and permissions.
 - A set of capabilities that the host offers to addons. An addon gets only what
   it declared.
-- A crash guard based on per-addon markers. Whether it applies the same way to
-  both tiers is open.
+- A crash guard based on per-addon markers, with rules per tier in the
+  specification.
 - An explicit confirmation before an imported addon is installed. It shows the
   source, the identity and the permissions.
 - A semver-versioned public API that only grows within a major version.
@@ -101,6 +117,6 @@ specification ([specs/MANIFEST.md](specs/MANIFEST.md), awaiting review):
 ## Open points
 
 See the open questions in [DECISIONS.md](DECISIONS.md). They cover the widget
-vocabulary for WASM addons, the Rust to Swift bridge, the native addon contract,
-badge computation, the Linux and Windows shells, the build entry point, the
-license check for dependencies, the first spike, and addon removal and update.
+vocabulary details for WASM addons, the native addon contract, the Linux and
+Windows shells, the build entry point for the shells, license enforcement, addon
+removal and update, and the long-term WASM runtime.

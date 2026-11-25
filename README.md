@@ -10,8 +10,27 @@ complex native addons per OS.
 
 ## Status
 
-Design phase. There is no code yet, only documentation. Nothing is built, run or
-tested, and nothing is released.
+The Rust core exists (Step 3 of the roadmap, awaiting review by the owner). Its
+API is unstable (0.x) until a shell and a few addons have used it. There is no
+shell and no app yet, and nothing is released.
+
+The core builds and its tests pass on macOS 27.0.1, arm64, rustc 1.97.1. Other
+systems are not verified. From the repository root:
+
+```bash
+cargo build
+```
+
+```bash
+cargo test
+```
+
+```bash
+cargo test --release
+```
+
+`spikes/first-spike/` is the first spike, kept read-only as a reference until
+Step 3 is reviewed.
 
 Pandore is an independent project. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see
@@ -30,7 +49,9 @@ Pandore is an independent project. Notch handling was studied from
 - [Decisions](docs/DECISIONS.md): source of truth, with the open questions.
 - [Architecture](docs/ARCHITECTURE.md): the target architecture.
 - [Roadmap](docs/ROADMAP.md): proposed order of work.
-- [Manifest and capabilities](docs/specs/MANIFEST.md): addon specification, awaiting review.
+- [Manifest and capabilities](docs/specs/MANIFEST.md): addon specification.
+- [Core plan](docs/core/CORE-PLAN.md) and [core findings](docs/core/CORE-FINDINGS.md):
+  Step 3.
 - [Reference notes](docs/reference/vorssaint-notch.md): how another project
   handles the notch, in prose.
 
