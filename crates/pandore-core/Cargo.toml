@@ -1,0 +1,13 @@
+[package]
+name = "pandore-core"
+description = "Platform-neutral core of Pandore. Unstable 0.x API."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+toml.workspace = true
+semver.workspace = true
+serde_json.workspace = true
