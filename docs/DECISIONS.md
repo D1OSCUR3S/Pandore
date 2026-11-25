@@ -20,6 +20,10 @@ Other documents:
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): target architecture.
 - [ROADMAP.md](ROADMAP.md): proposed order of work.
+- [specs/MANIFEST.md](specs/MANIFEST.md): addon specification (manifest,
+  capabilities, badges, widget vocabulary, import flow, crash guard).
+- [spikes/first-spike-findings.md](spikes/first-spike-findings.md): findings of
+  the first spike.
 - [reference/vorssaint-notch.md](reference/vorssaint-notch.md): reference notes on
   how another project handles the notch.
 
@@ -65,10 +69,10 @@ Stated by the project owner, 2026-11-25.
 - Reference addons planned to test the specification against: terminal, notes,
   metrics, music, AI chat.
 
-### Kept from the earlier design, to be restated in the addon specification
+### Kept from the earlier design
 
-These ideas are still valid. Their details are not written yet. How the crash
-guard applies to each tier is open.
+These ideas are still valid. Their details are written in
+[specs/MANIFEST.md](specs/MANIFEST.md).
 
 - A manifest declaring identity, version, compatibility, capabilities and
   permissions.
@@ -79,7 +83,110 @@ guard applies to each tier is open.
 - A semver-versioned public API that only grows within a major version.
 - One loading path for bundled and external addons.
 
-Nothing is built, run or tested. This repository has no code.
+### Addon specification
+
+- [specs/MANIFEST.md](specs/MANIFEST.md) is decided for sections 2 to 7:
+  manifest fields and validation, capability model and initial catalog,
+  compatibility badges, widget vocabulary, import and confirmation flow, crash
+  guard per tier. What it marks "proposed" in those sections is decided.
+- The manifest file format is TOML. The manifest is `manifest.toml` at the root
+  of the package.
+- Still open: what the spec marks "to validate by spike" or "unverified", and the
+  questions in its section 8 other than the manifest file format.
+
+### Rust to Swift bridge
+
+- A hand-written C ABI between the core and the macOS shell.
+- Callbacks run on a core thread, never on the main thread. The shell moves to the
+  main thread itself.
+- Data crosses as borrowed bytes that the receiver copies.
+- No panic crosses the boundary.
+- Freeing the host joins its threads, so no callback runs after it.
+
+### WASM runtime for Step 3
+
+- wasmi 2.0.3, plain modules, with a hand-written ABI.
+- A fuel budget per call into the addon stops runaway code. Running out counts as
+  a failure for the crash guard. The budget is a host setting, not part of the
+  spec.
+- Builds that run addons use `opt-level = 3`, and a test runs the fuel limit in
+  the shipping profile. In the first spike, `opt-level = "s"` turned an addon's
+  infinite loop into a stack overflow of the whole process.
+
+### Widget tree
+
+- An addon sends the whole tree on each render. Enough for small trees.
+- Every node that sends events has an `id` attribute, set by the addon, unique in
+  the tree. Events return by that `id`.
+- Events reach the addon one at a time, in order, on the thread that owns the
+  addon instance, never on a shell thread.
+- A visible string in a node is either `key` (an addon string key) or `value`
+  (runtime text), exactly one. The core resolves keys and sends display text to
+  the shell. A key missing in every locale is shown as the key itself.
+- The tree and the events cross the WASM boundary as JSON. Events have `type`
+  first: `start`, `stop`, `grants-changed`, or `widget` with `node`, `kind`
+  (`press`, `change`, `submit`, `focus`, `blur`) and `value` for text.
+
+### Dependency licenses
+
+- Accepted licenses: MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception,
+  BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, and any license expression
+  with at least one accepted branch.
+- MPL, LGPL and GPL are refused, unless the owner decides otherwise for one crate.
+- Every package in the lock file is checked, from `cargo metadata`, not only the
+  crates that are built.
+
+### Build entry point for the core
+
+- A Cargo workspace at the repository root holds the core. Its commands are
+  `cargo build`, `cargo test`, `cargo test --release` (the fuel limit must hold
+  in the shipping profile), `cargo fmt --all --check` and
+  `cargo clippy --workspace --all-targets -- -D warnings`.
+
+### First spike code
+
+- The spike code is discarded. The core is written from the specification and the
+  spike findings, not by promoting spike code.
+- `spikes/first-spike/` stays as a read-only reference until Step 3 is reviewed,
+  then it is deleted. Step 3 is implemented, so the deletion waits only on that
+  review.
+
+### Core rules from Step 3
+
+Validated by the owner for Step 3 and used by the code in `crates/`. Evidence
+per rule: [core/CORE-FINDINGS.md](core/CORE-FINDINGS.md).
+
+- Addon strings: one flat TOML file per locale, `<locale>.toml`, in
+  `localization.resources`, string values only.
+- Host API for addons starts at `0.1.0`. For a 0.x lowest version, the `api`
+  upper bound must be below the next minor (`>=0.1.0, <0.2.0`); otherwise below
+  the next major after the lowest major the range names.
+- Manifest checks: SPDX expressions, BCP 47 tags and `https` URLs are checked for
+  syntax only. An unknown manifest field has its own host string key.
+- `net.http` scope: exact lowercase host names, no wildcard, port or IP address.
+- Storage: JSON files under the platform's data directory (`state.json`,
+  `markers/<id>`, `addons/<id>/kv.json`), written to a temporary file then
+  renamed. A file that does not parse is renamed to `.corrupt`, replaced by an
+  empty value, and reported to the user. Lost grants never come back as granted.
+- `storage.kv`: string keys and string values; get, set, delete, list keys.
+- Crash guard: quarantine after 3 failures in 10 minutes by default, as host
+  settings. No automatic restart: a failed addon stays failed until the next
+  launch or until the user enables it again. A quarantined addon is enabled again
+  only after the warning.
+- WASM limits: exceeding the memory cap traps and counts as a failure. Fuel per
+  call and the memory cap are host settings with no decided default.
+- Event bus: one bounded queue per addon. Lifecycle events are never dropped;
+  widget events are dropped when the queue is full. Its size is a host setting
+  with no decided default. Addons cannot send events to other addons.
+- Step 3 builds the generic addon host and `storage.kv`; the other capabilities
+  and the reference addons are Step 4.
+- Native addons validate, get badges and can be confirmed, but are installed
+  disabled with a notice until the native tier exists.
+- Every confirmation request carries a notice that the package is not signed.
+- An addon failure is shown as a host string in place of the addon's UI.
+
+The first spike was built and run (see its findings). The core exists in
+`crates/` (Step 3, awaiting review).
 
 ---
 
@@ -89,22 +196,16 @@ Nothing below is decided. Options are listed to frame the choice.
 
 ### Widget vocabulary for WASM addons
 
-How WASM addons describe their UI, and what they cannot do.
+The model, the node list and the limits are decided in
+[specs/MANIFEST.md](specs/MANIFEST.md) section 5, with the widget tree rules
+above. Still open:
 
-- Options: a declarative widget tree that the shell renders; a list of draw
-  commands for a surface the shell owns; a mix of both.
-- To define in either case: the vocabulary, text input and keyboard focus, drag and
-  drop, animation, how events return to the addon.
-- What addons cannot do is undefined: direct access to system APIs, ownership of
-  windows, custom rendering outside the vocabulary, network access, file access.
-  Each needs a yes or no, tied to capabilities.
-
-### Rust to Swift bridge
-
-- Options: UniFFI, swift-bridge, a hand-written C ABI.
-- Open points: who owns memory across the boundary, which thread each callback runs
-  on, how callbacks reach the main thread that AppKit requires, how errors and
-  panics cross the boundary, how async work is expressed.
+- A diff or the whole tree for large or fast-changing trees (a terminal grid, a
+  log), and the update rate the round trip supports.
+- How keyboard focus moves into the panel for `text-input`, given the focus rules
+  of a non-activating panel on macOS.
+- Animation, image size and memory limits.
+- Later additions: drag and drop, rich text, charts, a styled character grid.
 
 ### Native addon contract
 
@@ -118,16 +219,6 @@ How native addons work, and how Swift native addons fit.
   hardened-runtime builds restrict loading code signed by another party. That has
   not been verified for this design.
 
-### Compatibility badges
-
-- Inputs: capabilities that the manifest requires and optionally uses, capabilities
-  that each shell provides on each platform, and for native addons the binaries
-  actually shipped per OS.
-- Open points: the badge states (for example compatible, partial, incompatible),
-  whether a shell reports its capabilities at runtime or the project keeps a static
-  table, how versions of capabilities are compared, and where the badge is shown
-  before installation.
-
 ### Linux and Windows shells
 
 - Linux options: GTK, Qt, another toolkit. Windows options: Win32, WinUI, another
@@ -138,37 +229,26 @@ How native addons work, and how Swift native addons fit.
   at the screen edge; X11 through a compatibility layer; a compositor-specific
   extension. Whether it works is unknown. A spike is needed, per compositor.
 
-### Build entry point
+### Build entry point for the shells
 
-- Options: a Cargo workspace at the root that drives the shells; a shell project
-  (for example a Swift package or an Xcode project) that calls Cargo; a task runner
-  on top of both.
-- Open points: how the macOS shell consumes the core, what the single command for
-  contributors is, where continuous integration runs.
+The core's workspace is decided above. Still open: how the macOS shell consumes
+the core, the `.app` bundle and signing, the single command for contributors,
+where continuous integration runs, and universal binaries. The first spike used a
+script over cargo and SwiftPM, which works for development only.
 
-### Dependency licenses
+### Dependency licenses: enforcement
 
-Each dependency has to be checked for MIT compatibility before it is adopted,
-including WASM runtimes, bridge tools and UI toolkits. Open points: the accepted
-license list, how transitive dependencies are checked, and whether a tool enforces
-it.
-
-### First spike
-
-Rust host, one WASM addon, minimal macOS notch shell.
-
-- Open points: which questions the spike must answer (bridge viability, callback
-  threading, widget round trip, notch window behaviour according to the reference
-  notes), which addon it uses, which WASM runtime, and whether the spike code is
-  thrown away or kept.
+The accepted list and the lock file check are decided above. Still open: the tool
+that enforces it in continuous integration, and how Swift dependencies are
+checked.
 
 ### Addon removal and update
 
 Whether a WASM addon can be unloaded or replaced while the app runs, and what a
-native addon needs, is open.
+native addon needs, is open. It also decides grants after an update that adds
+capabilities, and whether an update clears quarantine.
 
-### WASM runtime and module format
+### WASM runtime and module format, long term
 
-Not chosen. Options include the existing Rust runtimes, and the choice between
-plain modules and the component model. It depends on the widget vocabulary, the
-dependency licenses and the spike.
+wasmi with plain modules is decided for Step 3 (above). Still open: the component
+model versus plain modules, and with it wasmtime versus wasmi.
