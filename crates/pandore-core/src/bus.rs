@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::UserMessage;
 use crate::capabilities::{Grants, Os};
@@ -19,7 +19,7 @@ use crate::lifecycle::AddonState;
 use crate::manifest::Tier;
 use crate::tree::ShellNode;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WidgetEventKind {
     Press,
@@ -30,7 +30,7 @@ pub enum WidgetEventKind {
 }
 
 /// A user action on a node, by node `id`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WidgetEvent {
     pub node: String,
     pub kind: WidgetEventKind,
@@ -186,8 +186,9 @@ impl AddonReceiver {
     }
 }
 
-/// From the shell to the core.
-#[derive(Clone, Debug, PartialEq)]
+/// From the shell to the core. A shell may send it as JSON (serde's default
+/// externally tagged form).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub enum ShellInput {
     /// The user picked a package. `source` is what the shell observed (file
     /// location or download address), never taken from the manifest.
@@ -215,13 +216,13 @@ pub enum ShellInput {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Decision {
     Confirm,
     Cancel,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct ConfirmationAnswer {
     pub token: u64,
     pub decision: Decision,
@@ -274,6 +275,8 @@ pub struct AddonSummary {
     pub name: String,
     pub state: AddonState,
     pub bundled: bool,
+    /// The package directory, so a shell can find files a tree names (`image`).
+    pub package: String,
     pub badges: BTreeMap<Os, Badge>,
 }
 

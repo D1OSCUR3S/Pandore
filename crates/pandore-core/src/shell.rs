@@ -899,6 +899,7 @@ impl Engine {
                 name: self.text(e, &e.manifest.name),
                 state: e.state,
                 bundled: e.bundled,
+                package: e.package.display().to_string(),
                 badges: e.badges.clone(),
             })
             .collect();
