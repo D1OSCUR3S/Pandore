@@ -522,6 +522,10 @@ the level the first spike needs.
 | `image` | An image from the addon package, or bytes provided by the addon (artwork). | none |
 | `meter` | A value between 0 and 1 (progress, load). | none |
 | `spacer` | Flexible empty space. | none |
+| `header` | What goes on either side of the notch: `leading` nodes on the left, `trailing` nodes on the right, both optional. At most one, only as a direct child of the root `column`; anywhere else the tree is refused. | none (its children send theirs) |
+
+A shell shows the header beside the notch, or at the top of the panel where
+there is none. A later compact mode may show only the header.
 
 Every visible string in the tree is either an addon string key or text the addon
 produced at runtime (user content). Labels that are part of the addon's UI are

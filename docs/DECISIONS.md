@@ -120,6 +120,9 @@ These ideas are still valid. Their details are written in
   the tree. Events return by that `id`.
 - Events reach the addon one at a time, in order, on the thread that owns the
   addon instance, never on a shell thread.
+- An addon can put one `header` node, with `leading` and `trailing` children,
+  as a direct child of its root `column`. The shell shows it beside the notch
+  (specs/MANIFEST.md section 5). Decided by the owner on 2026-11-26.
 - A visible string in a node is either `key` (an addon string key) or `value`
   (runtime text), exactly one. The core resolves keys and sends display text to
   the shell. A key missing in every locale is shown as the key itself.
