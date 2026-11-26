@@ -215,11 +215,10 @@ impl Addon for Chat {
             actions.push(button("copy", key("chat.copy")));
         }
         let mut body = vec![
-            row(vec![
-                text(key("chat.title")).bold(),
-                spacer(),
-                button("forget-key", key("chat.forget-key")),
-            ]),
+            header(
+                vec![text(key("chat.title")).bold()],
+                vec![button("forget-key", key("chat.forget-key"))],
+            ),
             scroll(column(list)),
             text_input("prompt", &self.prompt).placeholder(key("chat.prompt-placeholder")),
             row(actions),

@@ -61,7 +61,7 @@ impl Addon for Metrics {
 
     fn render(&self) -> Node {
         let mut body = vec![
-            text(key("metrics.title")).size("large").bold(),
+            header(vec![text(key("metrics.title")).bold()], vec![]),
             row(vec![text(key("metrics.cpu")), meter(self.cpu)]),
             row(vec![text(key("metrics.memory")), meter(self.memory)]),
             button(

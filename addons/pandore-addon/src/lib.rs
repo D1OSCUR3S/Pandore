@@ -166,6 +166,15 @@ pub fn spacer() -> Node {
     with("spacer", &[])
 }
 
+/// The band on either side of the camera housing. Only as a direct child of
+/// the root `column`, at most once.
+pub fn header(leading: Vec<Node>, trailing: Vec<Node>) -> Node {
+    with(
+        "header",
+        &[("leading", list(leading)), ("trailing", list(trailing))],
+    )
+}
+
 impl Node {
     fn set(mut self, k: &str, v: Value) -> Node {
         if let Value::Object(m) = &mut self.0 {

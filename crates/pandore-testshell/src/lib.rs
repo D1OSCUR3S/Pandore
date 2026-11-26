@@ -444,6 +444,15 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
         ShellNode::Image { path } => out.push_str(&format!("{pad}image {path:?}\n")),
         ShellNode::Meter { value } => out.push_str(&format!("{pad}meter {value}\n")),
         ShellNode::Spacer => out.push_str(&format!("{pad}spacer\n")),
+        ShellNode::Header { leading, trailing } => {
+            out.push_str(&format!("{pad}header\n"));
+            for (side, list) in [("leading", leading), ("trailing", trailing)] {
+                out.push_str(&format!("{pad}  {side}\n"));
+                for c in list {
+                    line(c, depth + 2, out);
+                }
+            }
+        }
     }
 }
 

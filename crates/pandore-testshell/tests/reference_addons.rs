@@ -30,7 +30,7 @@ fn notes_edit_copy_and_survive_a_restart() {
     );
     assert_eq!(
         h.tree(NOTES),
-        "column\n  row\n    text \"Notes\" bold\n    spacer\n    button #new \"New\"\n  scroll\n    column\n  text \"No note selected.\" secondary\n"
+        "column\n  header\n    leading\n      text \"Notes\" bold\n    trailing\n      button #new \"New\"\n  scroll\n    column\n  text \"No note selected.\" secondary\n"
     );
     h.state(NOTES, AddonState::Running);
 
@@ -128,7 +128,7 @@ fn metrics_sample_on_a_timer_and_keep_pause() {
     );
     assert_eq!(
         h.tree(METRICS),
-        "column\n  text \"System load\" large bold\n  row\n    text \"Processor\"\n    meter 0.25\n  row\n    text \"Memory\"\n    meter 0.25\n  button #pause \"Pause\"\n  text \"Battery not available.\" small secondary\n"
+        "column\n  header\n    leading\n      text \"System load\" bold\n    trailing\n  row\n    text \"Processor\"\n    meter 0.25\n  row\n    text \"Memory\"\n    meter 0.25\n  button #pause \"Pause\"\n  text \"Battery not available.\" small secondary\n"
     );
     assert_eq!(
         h.shell.metrics.asked.lock().unwrap()[0],

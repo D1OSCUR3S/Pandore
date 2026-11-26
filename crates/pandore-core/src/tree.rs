@@ -118,6 +118,15 @@ pub enum Node {
     },
     /// A struct variant so that unknown fields are refused, like every other node.
     Spacer {},
+    /// What goes on either side of the camera housing, in the top band of the
+    /// panel: `leading` on the left, `trailing` on the right. At most one, and
+    /// only as a direct child of a root `column`.
+    Header {
+        #[serde(default)]
+        leading: Vec<Node>,
+        #[serde(default)]
+        trailing: Vec<Node>,
+    },
 }
 
 /// A node as the shell receives it: every label is display text.
@@ -158,6 +167,10 @@ pub enum ShellNode {
         value: f64,
     },
     Spacer,
+    Header {
+        leading: Vec<ShellNode>,
+        trailing: Vec<ShellNode>,
+    },
 }
 
 /// What a tree is checked against.
@@ -174,6 +187,7 @@ pub fn resolve(node: &Node, cx: &TreeContext) -> Result<ShellNode, UserMessage> 
     let mut walk = Walk {
         ids: BTreeSet::new(),
         nodes: 0,
+        header: false,
     };
     resolve_node(node, cx, &mut walk, 1)
 }
@@ -181,6 +195,8 @@ pub fn resolve(node: &Node, cx: &TreeContext) -> Result<ShellNode, UserMessage> 
 struct Walk {
     ids: BTreeSet<String>,
     nodes: usize,
+    /// A header was seen.
+    header: bool,
 }
 
 fn resolve_node(
@@ -214,7 +230,36 @@ fn resolve_node(
             .map(|c| resolve_node(c, cx, walk, depth + 1))
             .collect::<Result<Vec<_>, _>>()
     };
+    // A header is resolved where it is allowed, among the root column's
+    // children, below; anywhere else it is refused.
+    if matches!(node, Node::Header { .. }) {
+        return Err(UserMessage::new("tree.error.header-misplaced"));
+    }
     Ok(match node {
+        Node::Column { children: c } if depth == 1 => ShellNode::Column {
+            children: c
+                .iter()
+                .map(|child| match child {
+                    Node::Header { leading, trailing } => {
+                        if std::mem::replace(&mut walk.header, true) {
+                            return Err(UserMessage::new("tree.error.header-misplaced"));
+                        }
+                        walk.nodes += 1;
+                        // The header is one level, its children the next.
+                        let side = |list: &[Node], walk: &mut Walk| {
+                            list.iter()
+                                .map(|c| resolve_node(c, cx, walk, depth + 2))
+                                .collect::<Result<Vec<_>, _>>()
+                        };
+                        Ok(ShellNode::Header {
+                            leading: side(leading, walk)?,
+                            trailing: side(trailing, walk)?,
+                        })
+                    }
+                    other => resolve_node(other, cx, walk, depth + 1),
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        },
         Node::Column { children: c } => ShellNode::Column {
             children: children(c, walk)?,
         },
@@ -276,6 +321,7 @@ fn resolve_node(
             ShellNode::Meter { value: *value }
         }
         Node::Spacer {} => ShellNode::Spacer,
+        Node::Header { .. } => unreachable!("refused above"),
     })
 }
 
@@ -310,6 +356,9 @@ impl ShellNode {
                 children.iter().any(|c| c.has_id(wanted))
             }
             ShellNode::Scroll { child } => child.has_id(wanted),
+            ShellNode::Header { leading, trailing } => {
+                leading.iter().chain(trailing).any(|c| c.has_id(wanted))
+            }
             ShellNode::Button { id, .. } | ShellNode::TextInput { id, .. } => id == wanted,
             _ => false,
         }
@@ -488,6 +537,49 @@ mod tests {
         ] {
             assert!(serde_json::from_str::<Node>(json).is_err(), "{json}");
         }
+    }
+
+    #[test]
+    fn a_header_is_allowed_once_at_the_top_of_the_root_column() {
+        let s = strings();
+        let mut c = cx(&s, true);
+        c.limits.max_nodes = 20;
+        let header = r#"{"type":"header","leading":[{"type":"text","text":{"key":"title"}}],"trailing":[{"type":"button","id":"inc","label":{"key":"add"}}]}"#;
+        let ok = parse(&format!(
+            r#"{{"type":"column","children":[{header},{{"type":"spacer"}}]}}"#
+        ));
+        let out = resolve(&ok, &c).unwrap();
+        assert_eq!(
+            serde_json::to_value(&out).unwrap()["children"][0],
+            serde_json::json!({"type":"header",
+                "leading":[{"type":"text","text":"Counter","size":"normal","weight":"normal","monospace":false,"color":"default"}],
+                "trailing":[{"type":"button","id":"inc","label":"Add one"}]})
+        );
+        assert!(out.has_id("inc"));
+        let empty = parse(r#"{"type":"column","children":[{"type":"header"}]}"#);
+        assert!(resolve(&empty, &c).is_ok(), "both sides are optional");
+        for bad in [
+            header.to_string(),
+            format!(r#"{{"type":"row","children":[{header}]}}"#),
+            format!(
+                r#"{{"type":"column","children":[{{"type":"column","children":[{header}]}}]}}"#
+            ),
+            format!(r#"{{"type":"column","children":[{header},{header}]}}"#),
+            format!(r#"{{"type":"column","children":[{{"type":"header","leading":[{header}]}}]}}"#),
+        ] {
+            assert_eq!(
+                resolve(&parse(&bad), &c).unwrap_err().key,
+                "tree.error.header-misplaced",
+                "{bad}"
+            );
+        }
+        let dup = format!(
+            r#"{{"type":"column","children":[{header},{{"type":"button","id":"inc","label":{{"value":"x"}}}}]}}"#
+        );
+        assert_eq!(
+            resolve(&parse(&dup), &c).unwrap_err().key,
+            "tree.error.duplicate-id"
+        );
     }
 
     #[test]

@@ -113,11 +113,10 @@ impl Addon for Notes {
             })
             .collect();
         let mut body = vec![
-            row(vec![
-                text(key("notes.title")).bold(),
-                spacer(),
-                button("new", key("notes.new")),
-            ]),
+            header(
+                vec![text(key("notes.title")).bold()],
+                vec![button("new", key("notes.new"))],
+            ),
             scroll(column(list)),
         ];
         match self.selected {
