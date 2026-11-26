@@ -96,6 +96,14 @@ The Swift shell: the notch window and its behaviours (see the reference notes),
 rendering of the widget description, input, system events, and the compatibility
 badge in the addon list.
 
+- Status: implemented, awaiting manual verification and review by the owner
+  ([shell/SHELL-PLAN.md](shell/SHELL-PLAN.md),
+  [shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md),
+  [shell/SHELL-MANUAL-CHECKS.md](shell/SHELL-MANUAL-CHECKS.md)). Verified on
+  macOS 27.0.1, arm64, Apple M5, notch display only: clean build, Rust and
+  Swift tests, localization check; the agent saw placement, the addon list,
+  install and a press through accessibility. Hover, typing, displays, Spaces,
+  full screen, sleep and lock are not verified.
 - Needs: the bridge from the spike.
 - Verification needs a real Mac. Compiling is not proof that an interaction
   works.

@@ -7,9 +7,10 @@ listed with its options in its open questions.
 
 ## Status
 
-The core and the WASM tier exist (Steps 3 and 4, awaiting review). Shells and
-the native tier do not. See "Core crates" and "WASM tier" below for what is true
-today.
+The core and the WASM tier exist (Steps 3 and 4, awaiting review). The macOS
+shell exists (Step 5, awaiting manual checks and review). The Linux and Windows
+shells and the native tier do not. See "Core crates", "WASM tier" and "macOS
+shell" below for what is true today.
 
 ## Goals
 
@@ -38,7 +39,7 @@ today.
 
 The core and the macOS shell talk through a hand-written C ABI (decided, see
 DECISIONS.md "Rust to Swift bridge"): callbacks on a core thread, data copied by
-the receiver, no panic across, freeing joins. It is not written yet (Step 5).
+the receiver, no panic across, freeing joins. It is `crates/pandore-ffi` (Step 5).
 
 ## Core (Rust)
 
@@ -66,7 +67,10 @@ Built in Step 3, plan in [core/CORE-PLAN.md](core/CORE-PLAN.md), findings in
 - `crates/pandore-wasm`: the WASM tier on wasmi, implementing the core's
   `AddonRuntime` trait. One thread per addon, fuel per call, a memory cap.
 - One core thread owns all state. The shell receives messages on that thread,
-  never on the main thread. No C ABI exists yet (Step 5).
+  never on the main thread.
+- `crates/pandore-ffi`: the C ABI for the macOS shell (Step 5), header
+  `include/pandore.h`. JSON messages each way, platform services as optional
+  callbacks.
 - `crates/pandore-testshell`: a headless shell for tests only. Nothing in the
   product depends on it.
 
@@ -88,6 +92,29 @@ Built in Step 4, plan in [wasm/WASM-PLAN.md](wasm/WASM-PLAN.md), findings in
   and string length. A bad tree fails the addon.
 - `addons/` is a separate Cargo workspace built for `wasm32-unknown-unknown`:
   a small helper library and three reference addons (notes, metrics, AI chat).
+
+### macOS shell
+
+Built in Step 5, plan in [shell/SHELL-PLAN.md](shell/SHELL-PLAN.md), findings
+in [shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md). Unverified by a person
+until the manual checks pass.
+
+- `shells/macos`: a SwiftPM package (SwiftUI and AppKit), built into
+  `Pandore.app` by `shells/macos/build.sh`. Accessory app: no Dock icon,
+  no menu bar item.
+- One non-activating panel at the status bar level, on the notch or, on a
+  screen without one, as a notch-like shape at the top centre. It opens on
+  hover or click, grows to fit its content, shows circles around it (settings,
+  module list, and modules the user assigns), and hides on sleep, user switching and
+  full screen on a screen without a notch. Documented APIs only.
+- It renders the resolved widget tree in SwiftUI, with an addon's `header`
+  node beside the camera housing, sends widget events back by
+  node `id`, and provides `ui.text-input`, `clipboard.write`, `storage.secret`
+  (keychain) and `net.http` (`URLSession`, no redirects). Not `system.metrics`
+  (see the findings).
+- A settings window (circle assignments, addon list with one badge per OS,
+  import, quit) and the import confirmation window.
+  Host strings come from a String Catalog in English and French.
 
 ## Shells (native, per OS)
 
