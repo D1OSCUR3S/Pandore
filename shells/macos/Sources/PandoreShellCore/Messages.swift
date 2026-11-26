@@ -1,0 +1,205 @@
+import Foundation
+
+// Decoding of the core's messages (`ShellMessage` in pandore-core, JSON as
+// serde writes it) and encoding of the shell's inputs (`ShellInput`).
+// The core API is 0.x: these types follow it, they do not define it.
+
+/// A host key plus named parameters (`UserMessage`). Parameters arrive as
+/// `[name, value]` pairs.
+public struct HostMessage: Decodable, Equatable, Sendable {
+    public struct Param: Equatable, Sendable {
+        public let name: String
+        public let value: String
+    }
+
+    public let key: String
+    public let params: [Param]
+
+    public init(key: String, params: [Param] = []) {
+        self.key = key
+        self.params = params
+    }
+
+    enum CodingKeys: String, CodingKey { case key, params }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        key = try c.decode(String.self, forKey: .key)
+        params = try c.decode([[String]].self, forKey: .params).compactMap { pair in
+            pair.count == 2 ? Param(name: pair[0], value: pair[1]) : nil
+        }
+    }
+}
+
+public enum Tier: String, Decodable, Sendable { case wasm, native }
+
+public enum Os: String, Decodable, Sendable, CaseIterable, Comparable {
+    case macos, linux, windows
+    public static func < (a: Os, b: Os) -> Bool {
+        allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
+    }
+}
+
+public enum BadgeState: String, Decodable, Sendable {
+    case works, partial, doesNotWork = "does-not-work", noBinary = "no-binary", unknown
+
+    public var key: String { "badge.state.\(rawValue)" }
+}
+
+public struct Badge: Decodable, Equatable, Sendable {
+    public let state: BadgeState
+    public let reasons: [HostMessage]
+}
+
+public enum AddonState: String, Decodable, Sendable {
+    case discovered, validated, rejected, awaitingConfirmation = "awaiting-confirmation"
+    case starting, running, disabled, failed, quarantined
+
+    /// Same keys as `AddonState::key` in the core.
+    public var key: String {
+        self == .running ? "addon.state.enabled" : "addon.state.\(rawValue)"
+    }
+}
+
+public struct AddonSummary: Decodable, Equatable, Sendable, Identifiable {
+    public let id: String
+    public let version: String
+    public let tier: Tier
+    public let name: String
+    public let state: AddonState
+    public let bundled: Bool
+    public let package: String
+    public let badges: [String: Badge]
+
+    /// Badges in a fixed OS order.
+    public var orderedBadges: [(Os, Badge)] {
+        badges.compactMap { k, v in Os(rawValue: k).map { ($0, v) } }.sorted { $0.0 < $1.0 }
+    }
+}
+
+public struct PermissionLine: Decodable, Equatable, Sendable {
+    public let capability: String
+    public let scope: [String]?
+    public let titleKey: String
+    public let descriptionKey: String
+    public let addonReason: String?
+
+    enum CodingKeys: String, CodingKey {
+        case capability, scope
+        case titleKey = "title_key", descriptionKey = "description_key", addonReason = "addon_reason"
+    }
+}
+
+public struct ConfirmationRequest: Decodable, Equatable, Sendable {
+    public let token: UInt64
+    public let id: String
+    public let version: String
+    public let tier: Tier
+    public let name: String
+    public let description: String?
+    public let authors: [String]
+    public let homepage: String?
+    public let source: String
+    public let badges: [String: Badge]
+    public let required: [PermissionLine]
+    public let optional: [PermissionLine]
+    public let nativeWarning: HostMessage?
+    public let unsignedNotice: HostMessage
+
+    enum CodingKeys: String, CodingKey {
+        case token, id, version, tier, name, description, authors, homepage, source, badges
+        case required, optional
+        case nativeWarning = "native_warning", unsignedNotice = "unsigned_notice"
+    }
+}
+
+public enum ShellMessage: Decodable, Equatable, Sendable {
+    case addons([AddonSummary])
+    case confirmationRequest(ConfirmationRequest)
+    case importRejected([HostMessage])
+    case tree(id: String, tree: Node)
+    case notice(id: String?, message: HostMessage)
+
+    enum Tag: String, CodingKey {
+        case addons = "Addons", confirmationRequest = "ConfirmationRequest"
+        case importRejected = "ImportRejected", tree = "Tree", notice = "Notice"
+    }
+
+    private struct Rejected: Decodable { let errors: [HostMessage] }
+    private struct TreeBody: Decodable { let id: String; let tree: Node }
+    private struct NoticeBody: Decodable { let id: String?; let message: HostMessage }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Tag.self)
+        guard let tag = c.allKeys.first else {
+            throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "empty message"))
+        }
+        switch tag {
+        case .addons: self = .addons(try c.decode([AddonSummary].self, forKey: tag))
+        case .confirmationRequest:
+            self = .confirmationRequest(try c.decode(ConfirmationRequest.self, forKey: tag))
+        case .importRejected: self = .importRejected(try c.decode(Rejected.self, forKey: tag).errors)
+        case .tree:
+            let b = try c.decode(TreeBody.self, forKey: tag)
+            self = .tree(id: b.id, tree: b.tree)
+        case .notice:
+            let b = try c.decode(NoticeBody.self, forKey: tag)
+            self = .notice(id: b.id, message: b.message)
+        }
+    }
+
+    public static func decode(_ data: Data) throws -> ShellMessage {
+        try JSONDecoder().decode(ShellMessage.self, from: data)
+    }
+}
+
+// MARK: - Inputs
+
+public enum WidgetEventKind: String, Encodable, Sendable { case press, change, submit, focus, blur }
+
+public struct WidgetEvent: Encodable, Equatable, Sendable {
+    public let node: String
+    public let kind: WidgetEventKind
+    public let value: String?
+
+    public init(node: String, kind: WidgetEventKind, value: String? = nil) {
+        self.node = node
+        self.kind = kind
+        self.value = value
+    }
+}
+
+/// `ShellInput`, encoded the way serde reads an externally tagged enum.
+public enum ShellInput: Equatable, Sendable {
+    case importPackage(path: String, source: String)
+    case answer(token: UInt64, confirm: Bool, optionalGranted: [String], nativeAcknowledged: Bool)
+    case enable(id: String, warningAcknowledged: Bool)
+    case disable(id: String)
+    case setOptional(id: String, capability: String, granted: Bool)
+    case widget(id: String, event: WidgetEvent)
+
+    public func json() -> Data {
+        let value: Any
+        switch self {
+        case let .importPackage(path, source):
+            value = ["Import": ["package": path, "source": source]]
+        case let .answer(token, confirm, optional, native):
+            value = ["Answer": [
+                "token": token, "decision": confirm ? "Confirm" : "Cancel",
+                "optional_granted": optional, "native_acknowledged": native,
+            ] as [String: Any]]
+        case let .enable(id, ack):
+            value = ["Enable": ["id": id, "warning_acknowledged": ack] as [String: Any]]
+        case let .disable(id):
+            value = ["Disable": ["id": id]]
+        case let .setOptional(id, capability, granted):
+            value = ["SetOptional": ["id": id, "capability": capability, "granted": granted] as [String: Any]]
+        case let .widget(id, event):
+            var e: [String: Any] = ["node": event.node, "kind": event.kind.rawValue]
+            if let v = event.value { e["value"] = v }
+            value = ["Widget": ["id": id, "event": e] as [String: Any]]
+        }
+        // Only strings, numbers, booleans and arrays: serialization cannot fail.
+        return try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+    }
+}

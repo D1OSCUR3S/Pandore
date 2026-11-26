@@ -1,0 +1,156 @@
+import AppKit
+import os
+import PandoreShellCore
+import SwiftUI
+
+/// Developer log: the unified log, and standard error so `build.sh run` shows it.
+struct ShellLog: Sendable {
+    private let logger = Logger(subsystem: "io.github.d1oscur3s.pandore", category: "shell")
+
+    func notice(_ text: String) {
+        logger.notice("\(text, privacy: .public)")
+        FileHandle.standardError.write(Data("[pandore] \(text)\n".utf8))
+    }
+
+    func error(_ text: String) {
+        logger.error("\(text, privacy: .public)")
+        FileHandle.standardError.write(Data("[pandore] error: \(text)\n".utf8))
+    }
+
+    func debug(_ text: String) { logger.debug("\(text, privacy: .public)") }
+}
+
+let log = ShellLog()
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+    private lazy var bridge = Bridge { [weak self] message in self?.received(message) }
+    private var signalSources: [DispatchSourceSignal] = []
+    private var notch: NotchController?
+    private var settingsWindow: NSWindow?
+    private var confirmationWindow: NSWindow?
+    /// Shell preference, not core state: which module each circle opens.
+    private static let slotsKey = "circleSlots"
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        catchSignals()
+        let saved = UserDefaults.standard.stringArray(forKey: Self.slotsKey) ?? []
+        model.slots = CircleSlot.allCases.map { $0.rawValue < saved.count && !saved[$0.rawValue].isEmpty ? saved[$0.rawValue] : nil }
+        notch = NotchController(model: model, send: { [weak self] in self?.send($0) },
+                                onSettings: { [weak self] in self?.showSettings() })
+        log.notice("started, core: \(bridge.start() ? "running" : "failed")")
+    }
+
+    private func received(_ message: ShellMessage) {
+        switch message {
+        case let .addons(list):
+            log.notice("addons: \(list.map { "\($0.id)=\($0.state.rawValue)" }.joined(separator: " "))")
+        case let .tree(id, _): log.debug("tree from \(id)")
+        case let .notice(id, m): log.notice("notice \(id ?? "-"): \(m.key)")
+        default: break
+        }
+        model.apply(message)
+        notch?.modelChanged()
+        switch message {
+        case let .confirmationRequest(r): showConfirmation(r)
+        case let .importRejected(errors): showImportErrors(errors)
+        default: break
+        }
+    }
+
+    // MARK: windows
+
+    /// The app is an accessory: it activates only to show its own windows.
+    private func present(_ window: NSWindow) {
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private func window(_ title: String, _ view: some View) -> NSWindow {
+        let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+        w.title = title
+        w.isReleasedWhenClosed = false
+        return w
+    }
+
+    private func showSettings() {
+        if settingsWindow == nil {
+            let view = SettingsView(model: model,
+                                    send: { [weak self] in self?.send($0) },
+                                    setSlot: { [weak self] slot, id in self?.setSlot(slot, id) },
+                                    importAddon: { [weak self] in self?.importAddon() },
+                                    quit: { NSApp.terminate(nil) })
+            settingsWindow = window(L.text("shell.settings.title"), view)
+        }
+        present(settingsWindow!)
+    }
+
+    private func setSlot(_ slot: CircleSlot, _ id: String?) {
+        model.slots[slot.rawValue] = id
+        UserDefaults.standard.set(model.slots.map { $0 ?? "" }, forKey: Self.slotsKey)
+        notch?.modelChanged()
+    }
+
+    private func importAddon() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = L.text("shell.import.prompt")
+        panel.message = L.text("shell.import.message")
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        // The source is what the shell observed, never the manifest.
+        send(.importPackage(path: url.path, source: url.path))
+    }
+
+    private func showConfirmation(_ request: ConfirmationRequest) {
+        confirmationWindow?.close()
+        let view = ConfirmationView(request: request) { [weak self] confirm, optional, ack in
+            self?.send(.answer(token: request.token, confirm: confirm, optionalGranted: optional, nativeAcknowledged: ack))
+            self?.model.confirmation = nil
+            self?.confirmationWindow?.close()
+        }
+        let w = window(L.text("shell.confirm.title", [("name", request.name)]), view)
+        confirmationWindow = w
+        present(w)
+    }
+
+    private func showImportErrors(_ errors: [HostMessage]) {
+        let alert = NSAlert()
+        alert.messageText = L.text("shell.import.rejected")
+        alert.informativeText = errors.map { L.text($0) }.joined(separator: "\n")
+        alert.addButton(withTitle: L.text("shell.common.ok"))
+        NSApp.activate()
+        alert.runModal()
+        model.importErrors = nil
+    }
+
+    func send(_ input: ShellInput) { bridge.send(input) }
+
+    /// Joins the core off the main thread before quitting (SHELL-PLAN section 3).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        bridge.stop {
+            log.notice("core stopped")
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    /// Ctrl-C and kill go through the normal terminate path, so the core is
+    /// shut down and its threads joined (the spike skipped it).
+    private func catchSignals() {
+        for sig in [SIGINT, SIGTERM] {
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            // Terminate waits in a run loop for the core to stop; started from
+            // inside a main-queue block it would hold the main queue meanwhile.
+            source.setEventHandler {
+                RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+            }
+            source.resume()
+            signalSources.append(source)
+        }
+    }
+}

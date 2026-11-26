@@ -1,0 +1,5 @@
+module CPandore [system] {
+    header "../../../../crates/pandore-ffi/include/pandore.h"
+    link "pandore_ffi"
+    export *
+}

@@ -1,0 +1,293 @@
+import AppKit
+import Observation
+import PandoreShellCore
+import SwiftUI
+
+/// What the panel's SwiftUI root needs from the controller.
+@MainActor
+@Observable
+final class PanelLayout {
+    var window: CGRect = .zero
+    var collapsed: CGRect = .zero
+    var open = OpenLayout(shape: .zero, window: .zero, left: [], right: [], bottom: [])
+    var isOpen = false
+    /// Height of what the panel shows, measured by the view.
+    @ObservationIgnored var contentHeight: CGFloat = 0 {
+        didSet { if abs(contentHeight - oldValue) > 0.5 { onContentHeight?() } }
+    }
+    @ObservationIgnored var onContentHeight: (() -> Void)?
+}
+
+/// Owns the notch panel: geometry, open and closed, and every reason to
+/// hide (SHELL-PLAN section 4). Talks to the rest only through `AppModel`
+/// and `send`.
+@MainActor
+final class NotchController {
+    private enum HideReason: Hashable { case noScreen, asleep, sessionInactive, fullScreen }
+
+    private let model: AppModel
+    private let send: (ShellInput) -> Void
+    private let panel = NotchPanel()
+    private let layout = PanelLayout()
+    private var state = PanelState()
+    private var screen: ScreenInfo?
+    private var hidden: Set<HideReason> = []
+    private var sampler: Timer?
+    private var clickMonitor: Any?
+    private var keyMonitor: Any?
+    private var observers: [NSObjectProtocol] = []
+    private var presentation: NSKeyValueObservation?
+
+    init(model: AppModel, send: @escaping (ShellInput) -> Void, onSettings: @escaping () -> Void) {
+        self.model = model
+        self.send = send
+        let root = NotchRootView(model: model, layout: layout, send: send,
+                                 onTapClosed: { [weak self] in self?.open() },
+                                 onSettings: onSettings)
+        layout.onContentHeight = { [weak self] in self?.resize() }
+        let hosting = NotchHostingView(rootView: root)
+        hosting.onEnter = { [weak self] in self?.startSampling() }
+        panel.contentView = hosting
+        observe()
+        relayout()
+    }
+
+    // MARK: open and close
+
+    func open() {
+        guard hidden.isEmpty, screen != nil else { return }
+        state.open()
+        apply()
+    }
+
+    func close() {
+        guard state.phase == .expanded else { return }
+        state.close()
+        apply()
+    }
+
+    /// The model changed: the keyboard rule may change with the shown tree,
+    /// and the bottom row of circles with the running addons.
+    func modelChanged() {
+        updateKey()
+        if let screen, openLayout(on: screen) != layout.open { resize() }
+    }
+
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    private func openLayout(on screen: ScreenInfo) -> OpenLayout {
+        NotchGeometry.open(on: screen, contentHeight: layout.contentHeight,
+                           bottomCircles: model.circles(CircleSlot.bottom).count)
+    }
+
+    /// The content or the circles changed while open: the shape follows its
+    /// content. The window grows before the shape and shrinks after it.
+    private func resize() {
+        guard let screen else { return }
+        let next = openLayout(on: screen)
+        guard next != layout.open else { return }
+        // Closed: only remember the size, so the next opening goes straight to it.
+        guard state.phase == .expanded, layout.isOpen else {
+            layout.open = next
+            return
+        }
+        let grows = next.window.height >= layout.window.height
+        if grows { setFrame(next.window) }
+        let done = { [weak self] in
+            guard let self, self.state.phase == .expanded else { return }
+            self.setFrame(self.layout.open.window)
+        }
+        if reduceMotion {
+            layout.open = next
+            done()
+        } else {
+            afterWindowChange { [weak self] in
+                withAnimation(.easeOut(duration: 0.18)) { self?.layout.open = next } completion: { if !grows { done() } }
+            }
+        }
+    }
+
+    private func apply() {
+        guard let screen else { return }
+        let open = state.phase == .expanded
+        let collapsed = NotchGeometry.collapsed(on: screen)
+        layout.collapsed = collapsed
+        if open {
+            layout.open = openLayout(on: screen)
+            setFrame(layout.open.window)
+            if reduceMotion { layout.isOpen = true } else {
+                afterWindowChange { [weak self] in
+                    guard let self, self.state.phase == .expanded else { return }
+                    withAnimation(.easeOut(duration: 0.25)) { self.layout.isOpen = true }
+                }
+            }
+            installMonitors()
+            startSampling()
+        } else {
+            removeMonitors()
+            let shrink = { [weak self] in
+                guard let self, self.state.phase == .collapsed else { return }
+                self.setFrame(collapsed)
+                // After the animation, so giving the keyboard back does not
+                // cut it short.
+                self.updateKey()
+            }
+            if reduceMotion || !layout.isOpen {
+                layout.isOpen = false
+                shrink()
+            } else {
+                withAnimation(.easeIn(duration: 0.2)) { layout.isOpen = false } completion: { shrink() }
+            }
+            return
+        }
+        updateKey()
+    }
+
+    /// Runs `f` once the view has drawn the new window size. Animated in the
+    /// same pass, the change of window coordinates was animated too, and the
+    /// shape slid in from the left while it grew.
+    private func afterWindowChange(_ f: @escaping @MainActor () -> Void) {
+        panel.contentView?.layoutSubtreeIfNeeded()
+        DispatchQueue.main.async { MainActor.assumeIsolated(f) }
+    }
+
+    private func setFrame(_ rect: CGRect) {
+        layout.window = rect
+        panel.setFrame(rect, display: true)
+    }
+
+    /// The panel may take the keyboard only while open and showing a text
+    /// field (S6).
+    private func updateKey() {
+        let open = state.phase == .expanded
+        // While open, the panel keeps the keyboard it has: giving it back
+        // means ordering the window out, which made the content flash when a
+        // tree lost its text field (deleting a note).
+        panel.allowsKey = open && (model.wantsKeyboard || panel.isKeyWindow)
+        if !open, panel.isKeyWindow {
+            // Gives the keyboard back to the app that had it.
+            panel.orderOut(nil)
+            if hidden.isEmpty { panel.orderFrontRegardless() }
+        }
+    }
+
+    // MARK: pointer
+
+    private func startSampling() {
+        guard sampler == nil else { return }
+        sampler = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
+        }
+    }
+
+    private func sample() {
+        guard let screen else { return }
+        let p = NSEvent.mouseLocation
+        // 1 point of slack at the edges, so the top edge of the screen counts.
+        let inside = { (r: CGRect) in r.insetBy(dx: -1, dy: -1).contains(p) }
+        let changed = state.sample(inCollapsed: inside(NotchGeometry.collapsed(on: screen)),
+                                   inExpanded: inside(layout.open.window),
+                                   isKey: panel.isKeyWindow,
+                                   now: ProcessInfo.processInfo.systemUptime)
+        if changed {
+            apply()
+        }
+        if state.idle {
+            sampler?.invalidate()
+            sampler = nil
+        }
+    }
+
+    // MARK: monitors
+
+    private func installMonitors() {
+        if clickMonitor == nil {
+            // Clicks in other apps close the panel. Mouse events need no
+            // accessibility permission; no key events are monitored globally.
+            clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+                MainActor.assumeIsolated { self?.close() }
+            }
+        }
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard event.keyCode == 53 else { return event } // Escape
+                MainActor.assumeIsolated { self?.close() }
+                return nil
+            }
+        }
+    }
+
+    private func removeMonitors() {
+        if let m = clickMonitor { NSEvent.removeMonitor(m) }
+        if let m = keyMonitor { NSEvent.removeMonitor(m) }
+        clickMonitor = nil
+        keyMonitor = nil
+    }
+
+    // MARK: screens and system events
+
+    private func relayout() {
+        let screens = NSScreen.screens
+        let infos = screens.map(Self.info)
+        guard let i = NotchGeometry.pickScreen(infos) else {
+            screen = nil
+            setHidden(.noScreen, true)
+            return
+        }
+        screen = infos[i]
+        log.notice("screen \(screens[i].localizedName), notch: \(infos[i].hasNotch), closed frame \(NotchGeometry.collapsed(on: infos[i]))")
+        setHidden(.noScreen, false)
+        layout.open = openLayout(on: infos[i])
+        state.close()
+        layout.isOpen = false
+        apply()
+        updateFullScreen()
+    }
+
+    private static func info(_ s: NSScreen) -> ScreenInfo {
+        ScreenInfo(frame: s.frame, visibleFrame: s.visibleFrame, safeTop: s.safeAreaInsets.top,
+                   auxiliaryTopLeft: s.auxiliaryTopLeftArea, auxiliaryTopRight: s.auxiliaryTopRightArea,
+                   menuBarThickness: NSStatusBar.system.thickness)
+    }
+
+    private func setHidden(_ reason: HideReason, _ on: Bool) {
+        let was = hidden.isEmpty
+        if on { hidden.insert(reason) } else { hidden.remove(reason) }
+        if !hidden.isEmpty {
+            state.close()
+            layout.isOpen = false
+            removeMonitors()
+            panel.orderOut(nil)
+        } else if !was || !panel.isVisible {
+            panel.orderFrontRegardless()
+        }
+        if was != hidden.isEmpty { log.notice("panel \(hidden.isEmpty ? "shown" : "hidden: \(hidden)")") }
+    }
+
+    /// On a screen without a notch the shape would cover a full-screen app (S11).
+    private func updateFullScreen() {
+        let full = NSApp.currentSystemPresentationOptions.contains(.fullScreen)
+        setHidden(.fullScreen, full && !(screen?.hasNotch ?? true))
+    }
+
+    private func observe() {
+        let app = NotificationCenter.default
+        let ws = NSWorkspace.shared.notificationCenter
+        func on(_ center: NotificationCenter, _ name: Notification.Name, _ f: @escaping @MainActor (NotchController) -> Void) {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if let self { f(self) } }
+            })
+        }
+        on(app, NSApplication.didChangeScreenParametersNotification) { $0.relayout() }
+        on(ws, NSWorkspace.activeSpaceDidChangeNotification) { $0.close(); $0.updateFullScreen() }
+        on(ws, NSWorkspace.willSleepNotification) { $0.setHidden(.asleep, true) }
+        on(ws, NSWorkspace.screensDidSleepNotification) { $0.setHidden(.asleep, true) }
+        on(ws, NSWorkspace.didWakeNotification) { $0.setHidden(.asleep, false); $0.relayout() }
+        on(ws, NSWorkspace.screensDidWakeNotification) { $0.setHidden(.asleep, false); $0.relayout() }
+        on(ws, NSWorkspace.sessionDidResignActiveNotification) { $0.setHidden(.sessionInactive, true) }
+        on(ws, NSWorkspace.sessionDidBecomeActiveNotification) { $0.setHidden(.sessionInactive, false); $0.relayout() }
+        presentation = NSApp.observe(\.currentSystemPresentationOptions) { [weak self] _, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.updateFullScreen() } }
+        }
+    }
+}

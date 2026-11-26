@@ -1,0 +1,213 @@
+import PandoreShellCore
+import SwiftUI
+
+/// Everything inside the notch window: the black shape, which grows from the
+/// notch centre to fit its content, and when open the circles around it
+/// (layout from the owner's description, docs/shell/SHELL-FINDINGS.md).
+struct NotchRootView: View {
+    let model: AppModel
+    let layout: PanelLayout
+    let send: (ShellInput) -> Void
+    let onTapClosed: () -> Void
+    let onSettings: () -> Void
+
+    private var shape: CGRect { layout.isOpen ? layout.open.shape : layout.collapsed }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            panel
+                .frame(width: shape.width, height: shape.height)
+                // Positioned by its centre, which is the same open and closed:
+                // the shape grows evenly from the notch.
+                .position(x: shape.midX - layout.window.minX, y: shape.height / 2)
+            if layout.isOpen { circles.transition(.opacity) }
+        }
+        .frame(width: layout.window.width, height: layout.window.height, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: L.text("shell.panel.label")))
+    }
+
+    private var radius: CGFloat { layout.isOpen ? 18 : 8 }
+
+    private var panel: some View {
+        let outline = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
+        return ZStack(alignment: .top) {
+            outline.fill(.black)
+            // Always laid out at its open size, closed too: its height is
+            // known before opening, and the shape only reveals or hides it,
+            // so opening is the closing animation played backwards.
+            VStack(spacing: 0) {
+                band.frame(height: layout.collapsed.height)
+                content.padding(.bottom, NotchGeometry.bottomPadding)
+            }
+            .frame(width: layout.open.shape.width, height: layout.open.shape.height)
+            .opacity(layout.isOpen ? 1 : 0)
+            .allowsHitTesting(layout.isOpen)
+            .accessibilityHidden(!layout.isOpen)
+        }
+        .frame(width: shape.width, height: shape.height, alignment: .top)
+        .clipShape(outline)
+        .contentShape(outline)
+        .onTapGesture { if !layout.isOpen { onTapClosed() } }
+    }
+
+    // MARK: content
+
+    /// The shown module, split into the header (the band beside the camera
+    /// housing) and the rest.
+    private var split: (header: (leading: [Node], trailing: [Node])?, body: Node)? {
+        guard !model.showingList, let id = model.selected, model.addonNotices[id] == nil,
+              let tree = model.trees[id] else { return nil }
+        return tree.splitHeader
+    }
+
+    private var context: TreeContext? {
+        guard let id = model.selected, let addon = model.addons.first(where: { $0.id == id }) else { return nil }
+        return TreeContext(addonName: addon.name, package: addon.package) { event in
+            send(.widget(id: id, event: event))
+        }
+    }
+
+    /// The top band: the header's leading nodes left of the camera housing,
+    /// its trailing nodes right of it, one line each, cut when too long.
+    @ViewBuilder private var band: some View {
+        if let header = split?.header, let cx = context {
+            let side = max(0, (layout.open.shape.width - layout.collapsed.width) / 2 - 16 - 8)
+            HStack(spacing: 0) {
+                HStack(spacing: 6) { ForEach(header.leading.indices, id: \.self) { NodeView(node: header.leading[$0], cx: cx) } }
+                    .frame(width: side, alignment: .leading)
+                Spacer(minLength: 0)
+                HStack(spacing: 6) { ForEach(header.trailing.indices, id: \.self) { NodeView(node: header.trailing[$0], cx: cx) } }
+                    .frame(width: side, alignment: .trailing)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .foregroundStyle(.white)
+            .accessibilityElement(children: .contain)
+        } else {
+            Color.clear
+        }
+    }
+
+    private var content: some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 8) {
+                if model.showingList { moduleList } else { selected }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GeometryReader { g in
+                Color.clear.preference(key: ContentHeight.self, value: g.size.height)
+            })
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onPreferenceChange(ContentHeight.self) { h in
+            MainActor.assumeIsolated { layout.contentHeight = h }
+        }
+        .foregroundStyle(.white)
+    }
+
+    private var moduleList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: L.text("shell.addons.title")).font(.headline)
+            if model.running.isEmpty {
+                Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(.secondary)
+            }
+            ForEach(model.running) { addon in
+                Button { model.show(addon.id) } label: {
+                    Text(verbatim: addon.name).fontWeight(model.selected == addon.id ? .bold : .regular)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityAddTraits(model.selected == addon.id ? .isSelected : [])
+            }
+        }
+    }
+
+    @ViewBuilder private var selected: some View {
+        if let id = model.selected, model.addons.contains(where: { $0.id == id }) {
+            if let notice = model.addonNotices[id] {
+                Text(verbatim: L.text(notice)).foregroundStyle(Color(nsColor: .systemRed))
+            } else if let body = split?.body, let cx = context {
+                NodeView(node: body, cx: cx)
+            }
+        } else {
+            Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: circles
+
+    @ViewBuilder private var circles: some View {
+        let o = layout.open
+        CircleButton(symbol: "gearshape", label: L.text("shell.circle.settings"), selected: false, action: onSettings)
+            .position(o.left[0])
+        CircleButton(symbol: "square.grid.2x2", label: L.text("shell.addons.title"), selected: model.showingList) {
+            model.showingList.toggle()
+        }
+        .position(o.left[1])
+        ForEach(model.circles(CircleSlot.right), id: \.0) { slot, addon in
+            moduleCircle(addon).position(o.right[slot == .rightTop ? 0 : 1])
+        }
+        let bottom = model.circles(CircleSlot.bottom)
+        ForEach(Array(bottom.enumerated()), id: \.element.0) { i, entry in
+            if i < o.bottom.count { moduleCircle(entry.1).position(o.bottom[i]) }
+        }
+    }
+
+    private func moduleCircle(_ addon: AddonSummary) -> some View {
+        CircleButton(letter: String(addon.name.prefix(1)), label: addon.name,
+                     selected: !model.showingList && model.selected == addon.id) {
+            model.show(addon.id)
+        }
+    }
+}
+
+/// One black circle with a symbol or a letter.
+private struct CircleButton: View {
+    var symbol: String?
+    var letter: String?
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+
+    init(symbol: String, label: String, selected: Bool, action: @escaping () -> Void) {
+        self.symbol = symbol
+        self.label = label
+        self.selected = selected
+        self.action = action
+    }
+
+    init(letter: String, label: String, selected: Bool, action: @escaping () -> Void) {
+        self.letter = letter
+        self.label = label
+        self.selected = selected
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle().fill(.black)
+                Circle().strokeBorder(.white.opacity(selected ? 0.9 : 0.25), lineWidth: selected ? 2 : 1)
+                if let symbol {
+                    Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+                } else if let letter {
+                    Text(verbatim: letter).font(.system(size: 14, weight: .semibold))
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(width: NotchGeometry.circle, height: NotchGeometry.circle)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(Text(verbatim: label))
+    }
+}
+
+private struct ContentHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
