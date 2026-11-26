@@ -1,7 +1,12 @@
 # Pandore core workspace. Decided in docs/DECISIONS.md, "Build entry point for the core".
 [workspace]
 resolver = "3"
-members = ["crates/pandore-core", "crates/pandore-wasm", "crates/pandore-testshell"]
+members = [
+    "crates/pandore-core",
+    "crates/pandore-wasm",
+    "crates/pandore-testshell",
+    "crates/pandore-ffi",
+]
 # The reference addons build for wasm32 only, in their own workspace.
 exclude = ["addons"]
 
@@ -15,6 +20,7 @@ publish = false
 [workspace.dependencies]
 pandore-core = { path = "crates/pandore-core" }
 pandore-wasm = { path = "crates/pandore-wasm" }
+pandore-testshell = { path = "crates/pandore-testshell" }
 serde = { version = "=1.0.229", features = ["derive"] }
 toml = "=1.2.3"
 semver = "=1.0.28"
