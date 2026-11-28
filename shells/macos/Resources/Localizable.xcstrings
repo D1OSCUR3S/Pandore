@@ -52,6 +52,23 @@
         }
       }
     },
+    "addon.failure.exited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The addon stopped on its own (code {code})."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'extension s'est arrêtée d'elle-même (code {code})."
+          }
+        }
+      }
+    },
     "addon.failure.host": {
       "extractionState": "manual",
       "localizations": {
@@ -103,6 +120,57 @@
         }
       }
     },
+    "addon.failure.os-refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS refused to start this addon."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS a refusé de démarrer cette extension."
+          }
+        }
+      }
+    },
+    "addon.failure.protocol": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The addon did not follow the Pandore protocol and was ended."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'extension n'a pas respecté le protocole de Pandore et a été arrêtée."
+          }
+        }
+      }
+    },
+    "addon.failure.signaled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The addon was ended by the system (signal {signal})."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'extension a été arrêtée par le système (signal {signal})."
+          }
+        }
+      }
+    },
     "addon.failure.stack": {
       "extractionState": "manual",
       "localizations": {
@@ -150,6 +218,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "L'extension a rencontré une erreur et a été arrêtée."
+          }
+        }
+      }
+    },
+    "addon.failure.unresponsive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The addon stopped answering and was ended."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'extension ne répondait plus et a été arrêtée."
+          }
+        }
+      }
+    },
+    "addon.notice.binary-changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The program of this addon changed since you confirmed it. Confirm it again before it runs."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le programme de cette extension a changé depuis votre confirmation. Confirmez-le à nouveau avant qu'il tourne."
           }
         }
       }
@@ -443,6 +545,40 @@
         }
       }
     },
+    "badge.reason.bad-binary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The program in the package cannot run on this system."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le programme du paquet ne peut pas tourner sur ce système."
+          }
+        }
+      }
+    },
+    "badge.reason.binary-wrong-arch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The program in the package has no code for this processor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le programme du paquet n'a pas de code pour ce processeur."
+          }
+        }
+      }
+    },
     "badge.reason.missing-optional": {
       "extractionState": "manual",
       "localizations": {
@@ -524,6 +660,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pas de binaire pour {os} sur {arch}."
+          }
+        }
+      }
+    },
+    "badge.reason.unknown-entry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made for an addon contract this Pandore does not know ({entry})."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fait pour un contrat d'extension que ce Pandore ne connaît pas ({entry})."
           }
         }
       }
@@ -664,6 +817,23 @@
         }
       }
     },
+    "import.error.signature-invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The program's signature is broken: the file was changed after it was signed. It was not installed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La signature du programme est cassée : le fichier a été modifié après sa signature. Il n'a pas été installé."
+          }
+        }
+      }
+    },
     "import.error.unknown-request": {
       "extractionState": "manual",
       "localizations": {
@@ -711,6 +881,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le code natif tourne avec les mêmes droits que Pandore. Les permissions ci-dessous sont celles déclarées par l'auteur, pas une limite que Pandore peut imposer."
+          }
+        }
+      }
+    },
+    "import.warning.native-unsandboxed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This program is not confined by macOS. It can read your files and use the network like any app you run."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce programme n'est pas confiné par macOS. Il peut lire vos fichiers et utiliser le réseau comme toute application que vous lancez."
           }
         }
       }
@@ -1327,6 +1514,23 @@
         }
       }
     },
+    "permission.disclosed-only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taken directly from the system: Pandore cannot limit it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pris directement au système : Pandore ne peut pas le limiter."
+          }
+        }
+      }
+    },
     "permission.error.not-optional": {
       "extractionState": "manual",
       "localizations": {
@@ -1888,6 +2092,40 @@
         }
       }
     },
+    "shell.confirm.binaries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programs shipped"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programmes fournis"
+          }
+        }
+      }
+    },
+    "shell.confirm.binary-line": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{os}, {arch}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{os}, {arch}"
+          }
+        }
+      }
+    },
     "shell.confirm.declared": {
       "extractionState": "manual",
       "localizations": {
@@ -1901,6 +2139,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Déclaré par l'auteur"
+          }
+        }
+      }
+    },
+    "shell.confirm.hardened": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardened Runtime"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardened Runtime"
           }
         }
       }
@@ -1973,6 +2228,23 @@
         }
       }
     },
+    "shell.confirm.no": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "non"
+          }
+        }
+      }
+    },
     "shell.confirm.none": {
       "extractionState": "manual",
       "localizations": {
@@ -1986,6 +2258,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucune"
+          }
+        }
+      }
+    },
+    "shell.confirm.not-inspected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not inspected"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non inspecté"
           }
         }
       }
@@ -2007,6 +2296,23 @@
         }
       }
     },
+    "shell.confirm.quarantine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marked as downloaded"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marqué comme téléchargé"
+          }
+        }
+      }
+    },
     "shell.confirm.required": {
       "extractionState": "manual",
       "localizations": {
@@ -2020,6 +2326,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permissions requises"
+          }
+        }
+      }
+    },
+    "shell.confirm.sandbox-entitlement": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Sandbox entitlement"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entitlement App Sandbox"
+          }
+        }
+      }
+    },
+    "shell.confirm.sandbox-present": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "present, not verified by Pandore"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "présent, non vérifié par Pandore"
           }
         }
       }
@@ -2041,6 +2381,40 @@
         }
       }
     },
+    "shell.confirm.sha256": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SHA-256"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SHA-256"
+          }
+        }
+      }
+    },
+    "shell.confirm.signature": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signature"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signature"
+          }
+        }
+      }
+    },
     "shell.confirm.source": {
       "extractionState": "manual",
       "localizations": {
@@ -2054,6 +2428,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Source"
+          }
+        }
+      }
+    },
+    "shell.confirm.team": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team ID, as reported"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team ID, tel qu'indiqué"
+          }
+        }
+      }
+    },
+    "shell.confirm.this-mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ce Mac"
           }
         }
       }
@@ -2122,6 +2530,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version"
+          }
+        }
+      }
+    },
+    "shell.confirm.yes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "oui"
           }
         }
       }
@@ -2411,6 +2836,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réglages de Pandore"
+          }
+        }
+      }
+    },
+    "shell.signature.ad-hoc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed without an identity (ad hoc)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signé sans identité (ad hoc)"
+          }
+        }
+      }
+    },
+    "shell.signature.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broken signature"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signature cassée"
+          }
+        }
+      }
+    },
+    "shell.signature.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not signed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non signé"
+          }
+        }
+      }
+    },
+    "shell.signature.valid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signé"
           }
         }
       }

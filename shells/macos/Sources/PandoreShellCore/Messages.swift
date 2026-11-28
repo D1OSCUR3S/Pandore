@@ -83,10 +83,55 @@ public struct PermissionLine: Decodable, Equatable, Sendable {
     public let titleKey: String
     public let descriptionKey: String
     public let addonReason: String?
+    /// A native addon takes this from the OS: Pandore cannot limit it.
+    public let disclosedOnly: Bool
 
     enum CodingKeys: String, CodingKey {
         case capability, scope
         case titleKey = "title_key", descriptionKey = "description_key", addonReason = "addon_reason"
+        case disclosedOnly = "disclosed_only"
+    }
+}
+
+/// One binary a native addon ships.
+public struct BinaryLine: Decodable, Equatable, Sendable {
+    public let os: String
+    public let arch: String
+    public let local: Bool
+
+    public init(os: String, arch: String, local: Bool) {
+        self.os = os
+        self.arch = arch
+        self.local = local
+    }
+}
+
+/// What the shell read from a native binary. Reported, not proven.
+public struct BinaryInspection: Codable, Equatable, Sendable {
+    public enum Signature: String, Codable, Sendable { case none, adHoc = "ad-hoc", valid, invalid }
+    public let signature: Signature
+    public let teamId: String?
+    public let identifier: String?
+    public let hardenedRuntime: Bool
+    public let appSandbox: Bool
+    public let downloadQuarantine: Bool
+    public let sha256: String
+
+    public init(signature: Signature, teamId: String?, identifier: String?, hardenedRuntime: Bool,
+                appSandbox: Bool, downloadQuarantine: Bool, sha256: String) {
+        self.signature = signature
+        self.teamId = teamId
+        self.identifier = identifier
+        self.hardenedRuntime = hardenedRuntime
+        self.appSandbox = appSandbox
+        self.downloadQuarantine = downloadQuarantine
+        self.sha256 = sha256
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case signature, identifier, sha256
+        case teamId = "team_id", hardenedRuntime = "hardened_runtime", appSandbox = "app_sandbox"
+        case downloadQuarantine = "download_quarantine"
     }
 }
 
@@ -105,11 +150,15 @@ public struct ConfirmationRequest: Decodable, Equatable, Sendable {
     public let optional: [PermissionLine]
     public let nativeWarning: HostMessage?
     public let unsignedNotice: HostMessage
+    public let binaries: [BinaryLine]
+    public let inspection: BinaryInspection?
+    public let unsandboxedWarning: HostMessage?
 
     enum CodingKeys: String, CodingKey {
         case token, id, version, tier, name, description, authors, homepage, source, badges
-        case required, optional
+        case required, optional, binaries, inspection
         case nativeWarning = "native_warning", unsignedNotice = "unsigned_notice"
+        case unsandboxedWarning = "unsandboxed_warning"
     }
 }
 
