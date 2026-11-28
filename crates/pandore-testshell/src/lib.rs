@@ -18,12 +18,14 @@ use pandore_core::bus::{
 };
 use pandore_core::capabilities::{Arch, Os};
 use pandore_core::lifecycle::AddonState;
+use pandore_core::manifest::Tier;
 use pandore_core::services::{
-    Clipboard, HttpRequest, HttpSink, HttpTransport, MetricKind, MetricsSample, MetricsSource,
-    SecretStore, ServiceError, Services,
+    BinaryInspection, BinaryInspector, Clipboard, HttpRequest, HttpSink, HttpTransport, MetricKind,
+    MetricsSample, MetricsSource, SecretStore, ServiceError, Services, Signature,
 };
 use pandore_core::tree::ShellNode;
 use pandore_core::{Core, Platform, Settings, UserMessage};
+use pandore_native::{NativeRuntime, NativeSettings};
 use pandore_wasm::{WasmRuntime, WasmSettings};
 
 // ---- service doubles ----
@@ -133,6 +135,42 @@ impl HttpTransport for ScriptedHttp {
     }
 }
 
+/// Inspects native binaries for tests. The "hash" is FNV-1a 64 in hex, not
+/// SHA-256: enough to see a changed file. The signature and sandbox flag are
+/// whatever the test sets.
+pub struct TestInspector {
+    pub signature: Mutex<Signature>,
+    pub app_sandbox: std::sync::atomic::AtomicBool,
+}
+
+impl Default for TestInspector {
+    fn default() -> Self {
+        TestInspector {
+            signature: Mutex::new(Signature::AdHoc),
+            app_sandbox: Default::default(),
+        }
+    }
+}
+
+impl BinaryInspector for TestInspector {
+    fn inspect(&self, path: &Path) -> Result<BinaryInspection, ServiceError> {
+        let bytes = std::fs::read(path).map_err(|e| ServiceError(e.to_string()))?;
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in bytes {
+            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
+        Ok(BinaryInspection {
+            signature: *self.signature.lock().unwrap(),
+            team_id: None,
+            identifier: None,
+            hardened_runtime: false,
+            app_sandbox: self.app_sandbox.load(Ordering::Relaxed),
+            download_quarantine: false,
+            sha256: format!("{h:016x}"),
+        })
+    }
+}
+
 /// Which services the shell supplies.
 #[derive(Clone)]
 pub struct Options {
@@ -143,8 +181,11 @@ pub struct Options {
     pub secrets: bool,
     pub metrics: bool,
     pub http: bool,
+    pub inspector: bool,
     pub settings: Settings,
     pub wasm: WasmSettings,
+    /// The native runtime, or none.
+    pub native: Option<NativeSettings>,
 }
 
 impl Default for Options {
@@ -156,8 +197,10 @@ impl Default for Options {
             secrets: true,
             metrics: true,
             http: true,
+            inspector: true,
             settings: Settings::default(),
             wasm: WasmSettings::DEFAULT,
+            native: Some(NativeSettings::DEFAULT),
         }
     }
 }
@@ -171,6 +214,7 @@ pub struct TestShell {
     pub secrets: Arc<MemSecrets>,
     pub metrics: Arc<ScriptedMetrics>,
     pub http: Arc<ScriptedHttp>,
+    pub inspector: Arc<TestInspector>,
     messages: Mutex<Vec<ShellMessage>>,
     arrived: Condvar,
 }
@@ -211,6 +255,9 @@ impl Platform for TestShell {
                 .metrics
                 .then(|| self.metrics.clone() as Arc<dyn MetricsSource>),
             http: o.http.then(|| self.http.clone() as Arc<dyn HttpTransport>),
+            inspector: o
+                .inspector
+                .then(|| self.inspector.clone() as Arc<dyn BinaryInspector>),
         }
     }
 }
@@ -280,16 +327,17 @@ impl Harness {
             secrets: Arc::default(),
             metrics: Arc::default(),
             http: Arc::default(),
+            inspector: Arc::default(),
             messages: Mutex::new(vec![]),
             arrived: Condvar::new(),
             options: options.clone(),
         });
-        let core = Core::start(
-            shell.clone(),
-            vec![Box::new(WasmRuntime::new(options.wasm))],
-            options.settings,
-        )
-        .unwrap();
+        let mut runtimes: Vec<Box<dyn pandore_core::runtime::AddonRuntime>> =
+            vec![Box::new(WasmRuntime::new(options.wasm))];
+        if let Some(native) = options.native {
+            runtimes.push(Box::new(NativeRuntime::new(native, Os::Macos, Arch::Arm64)));
+        }
+        let core = Core::start(shell.clone(), runtimes, options.settings).unwrap();
         Harness { shell, core, root }
     }
 
@@ -308,7 +356,7 @@ impl Harness {
             token: request.token,
             decision: Decision::Confirm,
             optional_granted: optional_granted.iter().map(|s| s.to_string()).collect(),
-            native_acknowledged: false,
+            native_acknowledged: request.tier == Tier::Native,
         }));
         request
     }
@@ -495,6 +543,26 @@ pub fn wat_package(id: &str, wat: &str, required: &str, optional: &str) -> PathB
     let manifest = format!(
         "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\ntier = \"wasm\"\napi = \">=0.1.0, <0.2.0\"\n\
          [capabilities]\nrequired = [{required}]\noptional = [{optional}]\n[entry]\nmodule = \"addon.wasm\"\n\
+         [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"
+    );
+    std::fs::write(p.join("manifest.toml"), manifest).unwrap();
+    p
+}
+
+/// A native package around `binary` (copied to `bin/addon`), for macOS arm64.
+/// `required` and `optional` are TOML arrays of capability entries, without
+/// brackets.
+pub fn native_package(id: &str, binary: &Path, required: &str, optional: &str) -> PathBuf {
+    let p = temp("native").join(id);
+    std::fs::create_dir_all(p.join("locales")).unwrap();
+    std::fs::create_dir_all(p.join("bin")).unwrap();
+    std::fs::write(p.join("locales/en.toml"), "name = \"Test\"\n").unwrap();
+    std::fs::copy(binary, p.join("bin/addon"))
+        .unwrap_or_else(|e| panic!("{}: {e}", binary.display()));
+    let manifest = format!(
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\ntier = \"native\"\napi = \">=0.1.0, <0.2.0\"\n\
+         [capabilities]\nrequired = [{required}]\noptional = [{optional}]\n\
+         [[binaries]]\nos = \"macos\"\narch = \"arm64\"\npath = \"bin/addon\"\nentry = \"pandore-process-1\"\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"
     );
     std::fs::write(p.join("manifest.toml"), manifest).unwrap();
