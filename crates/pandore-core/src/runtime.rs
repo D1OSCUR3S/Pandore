@@ -54,6 +54,16 @@ pub enum Failure {
     StackOverflow,
     BadTree(UserMessage),
     HostPanic,
+    /// Native: the process ended without being asked to, with this code.
+    Exited(i32),
+    /// Native: the process was ended by this signal.
+    Signaled(i32),
+    /// Native: an event was not handled before the deadline.
+    Unresponsive,
+    /// Native: a frame or message that breaks the protocol.
+    Protocol(String),
+    /// Native: the system refused to start the binary.
+    OsRefused(String),
 }
 
 impl Failure {
@@ -68,6 +78,15 @@ impl Failure {
                 UserMessage::new("addon.failure.bad-tree").with("reason", m.key.clone())
             }
             Failure::HostPanic => UserMessage::new("addon.failure.host"),
+            Failure::Exited(code) => {
+                UserMessage::new("addon.failure.exited").with("code", code.to_string())
+            }
+            Failure::Signaled(signal) => {
+                UserMessage::new("addon.failure.signaled").with("signal", signal.to_string())
+            }
+            Failure::Unresponsive => UserMessage::new("addon.failure.unresponsive"),
+            Failure::Protocol(_) => UserMessage::new("addon.failure.protocol"),
+            Failure::OsRefused(_) => UserMessage::new("addon.failure.os-refused"),
         }
     }
 }

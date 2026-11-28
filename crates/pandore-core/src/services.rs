@@ -6,7 +6,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::bus::{AddonEvent, AddonSender, HttpEvent, HttpFailure};
 
@@ -101,6 +101,54 @@ pub trait HttpTransport: Send + Sync {
     fn start(&self, request: HttpRequest, sink: HttpSink);
 }
 
+/// A native binary's code signature, as the platform reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Signature {
+    /// No signature.
+    None,
+    /// Signed without an identity: integrity only.
+    AdHoc,
+    /// Signed with an identity, and the signature checks out.
+    Valid,
+    /// Signed, and the check fails: the file was changed after signing.
+    Invalid,
+}
+
+impl Signature {
+    /// Lower is worse. A change to a lower rank asks the user again.
+    pub fn rank(self) -> u8 {
+        match self {
+            Signature::Invalid => 0,
+            Signature::None => 1,
+            Signature::AdHoc => 2,
+            Signature::Valid => 3,
+        }
+    }
+}
+
+/// What the platform reads from a native binary before it runs. Every field
+/// is reported, not proven: a Team ID names a signing account, not a person.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BinaryInspection {
+    pub signature: Signature,
+    pub team_id: Option<String>,
+    pub identifier: Option<String>,
+    pub hardened_runtime: bool,
+    /// The signature carries the OS sandbox entitlement. Whether the OS
+    /// applies it when Pandore starts the binary is a separate question.
+    pub app_sandbox: bool,
+    /// The file carries the download quarantine attribute.
+    pub download_quarantine: bool,
+    /// Lowercase hex SHA-256 of the file.
+    pub sha256: String,
+}
+
+/// Reads a native binary: signature, attributes and hash. Never runs it.
+pub trait BinaryInspector: Send + Sync {
+    fn inspect(&self, path: &std::path::Path) -> Result<BinaryInspection, ServiceError>;
+}
+
 /// The services a platform supplies. `None` means not provided.
 #[derive(Clone, Default)]
 pub struct Services {
@@ -108,6 +156,8 @@ pub struct Services {
     pub secrets: Option<Arc<dyn SecretStore>>,
     pub metrics: Option<Arc<dyn MetricsSource>>,
     pub http: Option<Arc<dyn HttpTransport>>,
+    /// Native tier: without it, binaries are not inspected or pinned.
+    pub inspector: Option<Arc<dyn BinaryInspector>>,
 }
 
 /// Capabilities whose presence depends only on a service.

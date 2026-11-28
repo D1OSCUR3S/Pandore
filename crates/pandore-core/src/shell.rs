@@ -11,8 +11,8 @@ use std::thread::JoinHandle;
 
 use crate::UserMessage;
 use crate::bus::{
-    AddonEvent, AddonSender, AddonSummary, ConfirmationAnswer, ConfirmationRequest, Decision,
-    PermissionLine, SendError, ShellInput, ShellMessage, WidgetEvent, addon_queue,
+    AddonEvent, AddonSender, AddonSummary, BinaryLine, ConfirmationAnswer, ConfirmationRequest,
+    Decision, PermissionLine, SendError, ShellInput, ShellMessage, WidgetEvent, addon_queue,
 };
 use crate::capabilities::{Arch, CapabilityEntry, Catalog, Grants, Os, ProvidedSet, StaticTable};
 use crate::compatibility::{Badge, Local, badges};
@@ -23,7 +23,7 @@ use crate::lifecycle::{AddonState, Event, next};
 use crate::manifest::{self, Manifest, Tier, Validated, host_api};
 use crate::runtime::{AddonContext, AddonInstance, AddonRuntime, Failure, Report, ReportSink};
 use crate::services::Services;
-use crate::storage::{CoreState, InstalledAddon, StorageError, Store};
+use crate::storage::{CoreState, InstalledAddon, PinnedBinary, StorageError, Store};
 use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve};
 
 /// What the core needs from the platform. Implemented by each shell, and by a
@@ -136,6 +136,15 @@ impl Drop for Core {
     }
 }
 
+/// The package path of the binary that would run on this machine.
+fn local_binary(manifest: &Manifest, package: &Path, local: &Local) -> Option<PathBuf> {
+    manifest
+        .binaries
+        .iter()
+        .find(|b| b.os == local.os && b.arch == local.arch)
+        .map(|b| package.join(&b.path))
+}
+
 struct Live {
     generation: u64,
     sender: AddonSender,
@@ -154,6 +163,8 @@ struct Entry {
     badges: BTreeMap<Os, Badge>,
     token: Option<u64>,
     live: Option<Live>,
+    /// Native: the local binary as last inspected, for the pin at confirmation.
+    inspection: Option<crate::services::BinaryInspection>,
 }
 
 struct Engine {
@@ -383,7 +394,18 @@ impl Engine {
         state: AddonState,
     ) {
         let manifest = Arc::new(validated.manifest.clone());
-        let badges = badges(&manifest, &self.local, &self.table, Catalog::builtin());
+        let mut badges = badges(&manifest, &self.local, &self.table, Catalog::builtin());
+        // A local binary that cannot run here is "does not work", never spawned.
+        if let Some(path) = local_binary(&manifest, &package, &self.local)
+            && let Some(badge) = badges.get_mut(&self.local.os)
+            && badge.state.can_run()
+            && let Err(problem) = crate::binary::check(&path, self.local.os, self.local.arch)
+        {
+            *badge = crate::compatibility::Badge {
+                state: crate::compatibility::BadgeState::DoesNotWork,
+                reasons: vec![UserMessage::new(problem.key())],
+            };
+        }
         let id = manifest.id.clone();
         self.addons.insert(
             id,
@@ -397,6 +419,7 @@ impl Engine {
                 badges,
                 token: None,
                 live: None,
+                inspection: None,
             },
         );
     }
@@ -444,7 +467,51 @@ impl Engine {
         self.request_confirmation(&id);
     }
 
+    /// Inspects the local native binary. `Err` when its signature is
+    /// present but broken: such a binary is never confirmed or run.
+    fn inspect(&mut self, id: &str) -> Result<(), ()> {
+        let e = &self.addons[id];
+        let (Some(inspector), Some(path)) = (
+            self.services.inspector.clone(),
+            local_binary(&e.manifest, &e.package, &self.local),
+        ) else {
+            return Ok(());
+        };
+        let inspection = match inspector.inspect(&path) {
+            Ok(i) => Some(i),
+            Err(err) => {
+                eprintln!("pandore-core: {id}: cannot inspect the binary: {}", err.0);
+                None
+            }
+        };
+        let invalid = inspection
+            .as_ref()
+            .is_some_and(|i| i.signature == crate::services::Signature::Invalid);
+        self.addons.get_mut(id).unwrap().inspection = inspection;
+        if invalid { Err(()) } else { Ok(()) }
+    }
+
     fn request_confirmation(&mut self, id: &str) {
+        if self.addons[id].manifest.tier == Tier::Native && self.inspect(id).is_err() {
+            let message = UserMessage::new("import.error.signature-invalid");
+            if self.persisted.addons.contains_key(id) {
+                self.transition(id, Event::Disable);
+                if let Some(inst) = self.persisted.addons.get_mut(id) {
+                    inst.enabled = false;
+                }
+                self.persist();
+                self.notice(Some(id), message);
+            } else if self.addons[id].bundled {
+                self.notice(Some(id), message);
+            } else {
+                self.addons.remove(id);
+                self.platform.deliver(ShellMessage::ImportRejected {
+                    errors: vec![message],
+                });
+            }
+            self.publish();
+            return;
+        }
         if !self.transition(id, Event::RequestConfirmation) {
             return;
         }
@@ -460,10 +527,12 @@ impl Engine {
     fn confirmation_request(&self, id: &str, token: u64) -> ConfirmationRequest {
         let e = &self.addons[id];
         let m = &e.manifest;
+        let native = m.tier == Tier::Native;
         let lines = |entries: &[CapabilityEntry]| {
             entries
                 .iter()
                 .map(|c| PermissionLine {
+                    disclosed_only: crate::compatibility::from_os(m, &c.name, Catalog::builtin()),
                     capability: c.name.clone(),
                     scope: c.scope.clone(),
                     title_key: format!("permission.{}.title", c.name),
@@ -488,6 +557,18 @@ impl Engine {
             native_warning: (m.tier == Tier::Native)
                 .then(|| UserMessage::new("import.warning.native")),
             unsigned_notice: UserMessage::new("import.notice.unsigned"),
+            binaries: m
+                .binaries
+                .iter()
+                .map(|b| BinaryLine {
+                    os: b.os,
+                    arch: b.arch,
+                    local: b.os == self.local.os && b.arch == self.local.arch,
+                })
+                .collect(),
+            inspection: e.inspection.clone(),
+            unsandboxed_warning: (native && !e.inspection.as_ref().is_some_and(|i| i.app_sandbox))
+                .then(|| UserMessage::new("import.warning.native-unsandboxed")),
         }
     }
 
@@ -503,6 +584,16 @@ impl Engine {
         };
         let e = &self.addons[&id];
         let bundled = e.bundled;
+        if a.decision == Decision::Cancel && self.persisted.addons.contains_key(&id) {
+            // A new confirmation of an installed addon (changed binary) was
+            // cancelled: it stays installed, disabled.
+            self.addons.get_mut(&id).unwrap().token = None;
+            self.transition(&id, Event::Disable);
+            self.persisted.addons.get_mut(&id).unwrap().enabled = false;
+            self.persist();
+            self.publish();
+            return;
+        }
         if a.decision == Decision::Cancel {
             self.addons.get_mut(&id).unwrap().token = None;
             match next(AddonState::AwaitingConfirmation, Event::Cancel { bundled }) {
@@ -540,7 +631,17 @@ impl Engine {
             enabled: can_start.is_ok(),
             quarantined: false,
             grants,
-            failures: Vec::new(),
+            // A new confirmation keeps the failure history of the crash guard.
+            failures: self
+                .persisted
+                .addons
+                .get(&id)
+                .map(|i| i.failures.clone())
+                .unwrap_or_default(),
+            binary: e.inspection.as_ref().map(|i| PinnedBinary {
+                sha256: i.sha256.clone(),
+                signature: i.signature,
+            }),
         };
         self.persisted.addons.insert(id.clone(), installed);
         if !self.persist() {
@@ -681,6 +782,11 @@ impl Engine {
     // ---- instances ----
 
     fn start_instance(&mut self, id: &str) {
+        if self.addons[id].manifest.tier == Tier::Native && self.binary_changed(id) {
+            self.notice(Some(id), UserMessage::new("addon.notice.binary-changed"));
+            self.request_confirmation(id);
+            return;
+        }
         let Some(inst) = self.persisted.addons.get(id) else {
             return;
         };
@@ -748,6 +854,22 @@ impl Engine {
                 });
             }
             Err(err) => self.fail(id, Failure::Load(err)),
+        }
+    }
+
+    /// Whether the local binary differs from the one the user confirmed: a
+    /// new hash, or a worse signature. Without an inspector nothing is pinned.
+    fn binary_changed(&mut self, id: &str) -> bool {
+        let invalid = self.inspect(id).is_err();
+        let now = self.addons[id].inspection.clone();
+        let pinned = self.persisted.addons.get(id).and_then(|i| i.binary.clone());
+        match (pinned, now) {
+            _ if invalid => true,
+            (Some(p), Some(n)) => p.sha256 != n.sha256 || n.signature.rank() < p.signature.rank(),
+            // Pinned, but the binary can no longer be read or inspected.
+            (Some(_), None) => self.services.inspector.is_some(),
+            (None, Some(_)) => true,
+            (None, None) => false,
         }
     }
 

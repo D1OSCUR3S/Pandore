@@ -22,6 +22,9 @@ pub enum Provider {
     Core,
     Shell,
     Open,
+    /// A native addon takes it from the OS itself; the host provides nothing
+    /// and cannot limit it. A WASM addon still needs it in the provided set.
+    Os,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]

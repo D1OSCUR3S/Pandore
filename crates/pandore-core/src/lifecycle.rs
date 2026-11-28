@@ -101,6 +101,10 @@ pub fn next(from: AddonState, event: Event) -> Result<Option<AddonState>, Refuse
         (Discovered, ManifestValid) => Validated,
         (Discovered, ManifestInvalid) => Rejected,
         (Validated, RequestConfirmation) => AwaitingConfirmation,
+        // A native binary that changed since it was confirmed (N7).
+        (Starting, RequestConfirmation) => AwaitingConfirmation,
+        // An installed addon whose new confirmation was cancelled.
+        (AwaitingConfirmation, Disable) => Disabled,
         (AwaitingConfirmation, Confirm { start: true }) => Starting,
         (AwaitingConfirmation, Confirm { start: false }) => Disabled,
         (AwaitingConfirmation, Cancel { bundled: true }) => Validated,
@@ -144,6 +148,8 @@ mod tests {
         (Discovered, ManifestValid, Some(Validated)),
         (Discovered, ManifestInvalid, Some(Rejected)),
         (Validated, RequestConfirmation, Some(AwaitingConfirmation)),
+        (Starting, RequestConfirmation, Some(AwaitingConfirmation)),
+        (AwaitingConfirmation, Disable, Some(Disabled)),
         (
             AwaitingConfirmation,
             Confirm { start: true },

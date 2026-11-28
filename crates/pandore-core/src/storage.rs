@@ -68,6 +68,16 @@ pub struct InstalledAddon {
     pub grants: Grants,
     /// Failure times, seconds since the Unix epoch.
     pub failures: Vec<u64>,
+    /// Native tier: the binary as the user confirmed it (N7). A different
+    /// hash or a worse signature asks the user again before it runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binary: Option<PinnedBinary>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PinnedBinary {
+    pub sha256: String,
+    pub signature: crate::services::Signature,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
