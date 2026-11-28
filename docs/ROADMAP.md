@@ -116,6 +116,16 @@ changes, sleep and lock, among others).
 The contract for native addons (open question "Native addon contract"), how Swift native addons fit, loading,
 isolation and signing, and the import flow with confirmation.
 
+- Status: implemented, awaiting manual verification and review by the owner
+  ([native/NATIVE-PLAN.md](native/NATIVE-PLAN.md),
+  [native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md),
+  [native/NATIVE-MANUAL-CHECKS.md](native/NATIVE-MANUAL-CHECKS.md)). Verified
+  on macOS 27.0.1, arm64, Apple M5: clean build, `cargo test` and
+  `cargo test --release`, `shells/macos/build.sh test`, formatting and lints.
+  One process per addon; crash, hang, protocol, undeclared call and changed
+  binary handled; memory not limited on macOS; no evidence of an OS sandbox.
+  Gatekeeper, download quarantine and on-screen behaviour are not verified.
+  Linux and Windows not verified.
 - Needs: the core and the macOS shell.
 
 Risk: loading third-party native code is the weakest point for safety. The

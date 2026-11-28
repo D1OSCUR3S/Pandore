@@ -8,9 +8,9 @@ listed with its options in its open questions.
 ## Status
 
 The core and the WASM tier exist (Steps 3 and 4, awaiting review). The macOS
-shell exists (Step 5, awaiting manual checks and review). The Linux and Windows
-shells and the native tier do not. See "Core crates", "WASM tier" and "macOS
-shell" below for what is true today.
+shell and the native tier exist (Steps 5 and 6, awaiting manual checks and
+review). The Linux and Windows shells do not. See "Core crates", "WASM tier",
+"macOS shell" and "Native tier" below for what is true today.
 
 ## Goals
 
@@ -116,6 +116,28 @@ until the manual checks pass.
   import, quit) and the import confirmation window.
   Host strings come from a String Catalog in English and French.
 
+### Native tier
+
+Built in Step 6, plan in [native/NATIVE-PLAN.md](native/NATIVE-PLAN.md),
+findings in [native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md). Unstable
+0.x ABI. Not a sandbox: a native addon runs with the user's rights.
+
+- An addon is an executable (`binaries[].entry = "pandore-process-1"`). The
+  core checks the binary (Mach-O, architecture) and starts it as a child
+  process in its own process group, with a cleared environment.
+- `crates/pandore-native` talks to it over stdin and stdout with framed JSON;
+  every host call goes through the same `AddonHost` checks as WASM. A crash,
+  a hang past the deadline, or a protocol error ends only the child and counts
+  for the crash guard. Memory is not limited on macOS.
+- `crates/pandore-native-sdk` is the addon side: a Rust API and the C ABI
+  `include/pandore_native.h` (`libpandore_native_sdk.a`). Swift addons link it
+  and nothing of the shell.
+- The UI is the widget tree, as for WASM. No native view is embedded.
+- The macOS shell inspects the binary (signature, Hardened Runtime, App
+  Sandbox entitlement, download quarantine, SHA-256) for the confirmation;
+  the core pins the hash and asks again when it changes.
+- `addons-native/`: terminal (Rust) and music (Swift).
+
 ## Shells (native, per OS)
 
 A shell owns everything that is specific to a platform: the notch window and its
@@ -134,11 +156,12 @@ reports user input and system events back.
 |---|---|---|
 | Portability | One build for every OS | One build per OS |
 | Use | Portable addons | Complex addons that need OS-specific code |
-| Rendering | Widget tree described to the shell, which draws it | Contract open |
-| Access to the system | Only through host capabilities | Contract open |
+| Rendering | Widget tree described to the shell, which draws it | The same widget tree |
+| Access to the system | Only through host capabilities | Host capabilities, checked, plus the OS directly, not checked |
 
 Both tiers are discovered through the same host and described by the same kind of
-manifest. How a Swift native addon on macOS fits is open.
+manifest. A Swift native addon is an executable that links the native SDK's
+C ABI.
 
 ## Compatibility badges
 
