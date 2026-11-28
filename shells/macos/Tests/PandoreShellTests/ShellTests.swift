@@ -43,6 +43,21 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(m.required.first?.scope, ["cpu", "memory"])
     }
 
+    func testNativeConfirmationDecodes() throws {
+        guard case let .confirmationRequest(r) = try ShellMessage.decode(fixture("native-confirmation")) else {
+            return XCTFail()
+        }
+        XCTAssertEqual(r.tier, .native)
+        XCTAssertEqual(r.nativeWarning?.key, "import.warning.native")
+        XCTAssertEqual(r.unsandboxedWarning?.key, "import.warning.native-unsandboxed")
+        XCTAssertEqual(r.binaries, [BinaryLine(os: "macos", arch: "arm64", local: true)])
+        XCTAssertEqual(r.inspection?.signature, .adHoc)
+        XCTAssertEqual(r.inspection?.downloadQuarantine, true)
+        XCTAssertEqual(r.required.first { $0.capability == "process.pty" }?.disclosedOnly, true)
+        XCTAssertEqual(r.optional.first?.disclosedOnly, false)
+        XCTAssertEqual(r.badges["linux"]?.state, .noBinary)
+    }
+
     func testAddonListDecodesInOsOrder() throws {
         guard case let .addons(list) = try ShellMessage.decode(fixture("addons")) else { return XCTFail() }
         XCTAssertEqual(list.first?.state, .running)

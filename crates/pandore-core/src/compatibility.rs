@@ -72,6 +72,15 @@ pub fn badges(
         .collect()
 }
 
+/// A capability a native addon takes from the OS itself (provider `os`) is
+/// there wherever the addon ships a binary; the host provides nothing.
+pub fn from_os(manifest: &Manifest, name: &str, catalog: &Catalog) -> bool {
+    manifest.tier == Tier::Native
+        && catalog
+            .get(name)
+            .is_some_and(|c| c.provider == crate::capabilities::Provider::Os)
+}
+
 /// The badge for one OS. `arch` is given only for the local machine.
 pub fn badge(
     manifest: &Manifest,
@@ -107,6 +116,18 @@ pub fn badge(
             );
         }
     }
+    // A binary for another contract cannot run on any OS.
+    if manifest.tier == Tier::Native
+        && let Some(b) = manifest
+            .binaries
+            .iter()
+            .find(|b| b.os == os && b.entry != crate::binary::NATIVE_ENTRY)
+    {
+        return one(
+            BadgeState::DoesNotWork,
+            UserMessage::new("badge.reason.unknown-entry").with("entry", b.entry.clone()),
+        );
+    }
     // Row 2: provided set unknown.
     let Some(provided) = provided else {
         return one(
@@ -128,7 +149,7 @@ pub fn badge(
         .required
         .iter()
         .map(|e| e.name.as_str())
-        .filter(|n| !provided.provides(n))
+        .filter(|n| !provided.provides(n) && !from_os(manifest, n, catalog))
         .collect();
     if !missing_required.is_empty() {
         let (unknown, known): (Vec<&str>, Vec<&str>) = missing_required
@@ -157,7 +178,7 @@ pub fn badge(
         .optional
         .iter()
         .map(|e| e.name.as_str())
-        .filter(|n| !provided.provides(n))
+        .filter(|n| !provided.provides(n) && !from_os(manifest, n, catalog))
         .collect();
     if !missing_optional.is_empty() {
         return one(
@@ -216,11 +237,18 @@ mod tests {
                     os: *os,
                     arch: *arch,
                     path: "bin/a".into(),
-                    entry: "e".into(),
+                    entry: crate::binary::NATIVE_ENTRY.into(),
                 })
                 .collect(),
             default_locale: "en".into(),
             resources: "locales".into(),
+        }
+    }
+
+    fn set(names: &[&str]) -> ProvidedSet {
+        ProvidedSet {
+            api: host_api(),
+            capabilities: names.iter().map(|c| c.to_string()).collect(),
         }
     }
 
@@ -431,5 +459,37 @@ mod tests {
         assert_eq!(all[&Os::Macos].state, Works);
         assert_eq!(all[&Os::Linux].state, Unknown);
         assert_eq!(all[&Os::Windows].state, Unknown);
+    }
+
+    #[test]
+    fn a_binary_for_an_unknown_contract_does_not_work() {
+        let cat = Catalog::builtin();
+        let mut m = manifest(Tier::Native, &[], &[], &[(Os::Macos, Arch::Arm64)]);
+        m.binaries[0].entry = "something-else".into();
+        let p = set(&[]);
+        let b = badge(&m, Os::Macos, Some(Arch::Arm64), Some(&p), cat);
+        assert_eq!(b.state, DoesNotWork);
+        assert_eq!(b.reasons[0].key, "badge.reason.unknown-entry");
+    }
+
+    #[test]
+    fn capabilities_from_the_os_count_for_native_addons_only() {
+        let cat = Catalog::builtin();
+        let p = set(&[]);
+        let native = manifest(
+            Tier::Native,
+            &["process.pty"],
+            &["media.control"],
+            &[(Os::Macos, Arch::Arm64)],
+        );
+        assert_eq!(
+            badge(&native, Os::Macos, Some(Arch::Arm64), Some(&p), cat).state,
+            Works
+        );
+        let wasm = manifest(Tier::Wasm, &["process.pty"], &[], &[]);
+        assert_eq!(
+            badge(&wasm, Os::Macos, None, Some(&p), cat).state,
+            DoesNotWork
+        );
     }
 }

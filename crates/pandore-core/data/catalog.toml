@@ -1,6 +1,7 @@
 # Initial capability catalog, docs/specs/MANIFEST.md section 3.
-# provider: "core" (same code on every OS), "shell" (OS-specific), or "open"
-#   (not decided by the spec).
+# provider: "core" (same code on every OS), "shell" (OS-specific), "open"
+#   (not decided by the spec), or "os" (a native addon takes it from the OS
+#   itself; the host cannot limit it; N4 of docs/native/OPEN-QUESTIONS-STEP6.md).
 # scope: absent, "hosts" (net.http) or "metric-kinds" (system.metrics).
 # silent: granted with the addon, no prompt.
 
@@ -43,15 +44,15 @@ silent = false
 
 [[capability]]
 name = "process.pty"
-provider = "open"
+provider = "os"
 silent = false
 
 [[capability]]
 name = "media.now-playing"
-provider = "shell"
+provider = "os"
 silent = false
 
 [[capability]]
 name = "media.control"
-provider = "shell"
+provider = "os"
 silent = false

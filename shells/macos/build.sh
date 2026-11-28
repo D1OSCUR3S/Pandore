@@ -2,7 +2,8 @@
 # Pandore macOS shell: build, run or test. Run from anywhere.
 #   shells/macos/build.sh build   build the core, the addons and the shell, assemble build/Pandore.app
 #   shells/macos/build.sh run     build, then run the app in this terminal (logs stay visible)
-#   shells/macos/build.sh test    core bridge tests, shell tests, localization check
+#   shells/macos/build.sh test    core bridge tests, shell tests, localization check, Swift native addon
+#   shells/macos/build.sh native-archive   build, then zip each native package for a browser download check
 # Stop a run with Ctrl-C.
 set -eu
 
@@ -40,6 +41,34 @@ package_addon() {
     cp "$ROOT/addons/target/wasm32-unknown-unknown/release/$module" "$dest/$module"
 }
 
+# Native reference addons (docs/native/NATIVE-PLAN.md section 9), assembled
+# as packages to import. Not bundled in the app (N15). Their binaries keep the
+# linker's ad hoc signature; nothing is re-signed.
+NATIVE="$SHELL_DIR/build/native"
+
+native() {
+    echo "== native addons"
+    (cd "$ROOT" && cargo build --release --locked -p pandore-native-sdk -p pandore-terminal)
+    # N-T12: a Swift native addon links the SDK's C ABI only, never the shell.
+    if grep -nE '^import (PandoreShell|PandoreShellCore)' "$ROOT"/addons-native/music/*.swift; then
+        echo "the music addon imports a shell module" >&2
+        exit 1
+    fi
+    mkdir -p "$SHELL_DIR/build/module-cache"
+    rm -rf "$NATIVE"
+    for name in terminal music; do
+        src="$ROOT/addons-native/$name"
+        mkdir -p "$NATIVE/$name/bin"
+        cp "$src/manifest.toml" "$NATIVE/$name/"
+        cp -R "$src/locales" "$NATIVE/$name/"
+    done
+    cp "$ROOT/target/release/pandore-terminal" "$NATIVE/terminal/bin/"
+    xcrun swiftc -O -swift-version 6 -module-cache-path "$SHELL_DIR/build/module-cache" \
+        -I "$ROOT/addons-native/music/CPandoreNative" -L "$ROOT/target/release" \
+        "$ROOT/addons-native/music/main.swift" -o "$NATIVE/music/bin/pandore-music"
+    echo "native packages in $NATIVE"
+}
+
 icons() {
     res="$APP/Contents/Resources"
     set_dir="$SHELL_DIR/build/AppIcon.iconset"
@@ -72,6 +101,7 @@ build() {
     addons
     swift_build
     assemble
+    native
     echo "built $APP"
 }
 
@@ -90,9 +120,21 @@ test)
     (cd "$SHELL_DIR" && swift test -Xlinker -L -Xlinker "$ROOT/target/release")
     echo "== localization"
     swift "$SHELL_DIR/scripts/check-l10n.swift"
+    native
+    echo "== Swift native addon"
+    (cd "$ROOT" && PANDORE_MUSIC_PACKAGE="$NATIVE/music" \
+        cargo test --locked -p pandore-native-tests --test swift_music -- --ignored)
+    ;;
+native-archive)
+    build
+    for name in terminal music; do
+        rm -f "$NATIVE/pandore-$name.zip"
+        (cd "$NATIVE" && ditto -c -k --keepParent "$name" "pandore-$name.zip")
+        echo "archive $NATIVE/pandore-$name.zip"
+    done
     ;;
 *)
-    echo "usage: $0 build|run|test" >&2
+    echo "usage: $0 build|run|test|native-archive" >&2
     exit 2
     ;;
 esac

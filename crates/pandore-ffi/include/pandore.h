@@ -80,6 +80,12 @@ typedef struct {
     /* net.http. `request` is JSON {method, url, headers: [[name, value]], body},
      * already checked by the core. Returns at once; report through `sink`. */
     void (*http_start)(void *ctx, const uint8_t *request, size_t len, PandoreHttpSink *sink);
+    /* Native tier. Reads the binary at `path` (UTF-8) without running it and
+     * writes JSON to `out`: {signature: "none"|"ad-hoc"|"valid"|"invalid",
+     * team_id, identifier, hardened_runtime, app_sandbox,
+     * download_quarantine, sha256 (lowercase hex)}. Returns false on failure.
+     * Null: binaries are not inspected or pinned. */
+    bool (*inspect_binary)(void *ctx, const uint8_t *path, size_t len, PandoreBuf *out);
 } PandoreCallbacks;
 
 /*

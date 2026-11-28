@@ -9,5 +9,6 @@ publish.workspace = true
 [dependencies]
 pandore-core.workspace = true
 pandore-wasm.workspace = true
+pandore-native.workspace = true
 serde_json.workspace = true
 wat.workspace = true

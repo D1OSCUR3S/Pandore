@@ -77,6 +77,7 @@ fn callbacks(r: &Recorder, with_clipboard: bool) -> PandoreCallbacks {
         secret_delete: None,
         metrics_sample: None,
         http_start: None,
+        inspect_binary: None,
     }
 }
 
@@ -232,6 +233,36 @@ fn write_shell_fixtures() {
         // SAFETY: freed once.
         unsafe { pandore_free(h) };
     }
+    // A native confirmation. The binary is a bare arm64 Mach-O header, never
+    // run; this test has no inspector, so the inspection is filled in by hand
+    // with what the macOS shell would report for an ad hoc signed binary.
+    let r = Recorder::default();
+    let h = start(&r, true);
+    let header = pandore_testshell::temp("fixture-bin").join("terminal");
+    let mut bytes = 0xfeed_facfu32.to_le_bytes().to_vec();
+    bytes.extend(0x0100_000cu32.to_le_bytes());
+    bytes.extend([0; 24]);
+    std::fs::write(&header, bytes).unwrap();
+    let pkg = pandore_testshell::native_package(
+        "org.pandore.terminal",
+        &header,
+        r#"{ name = "process.pty" }, { name = "ui.text-input" }"#,
+        r#"{ name = "clipboard.write" }"#,
+    );
+    send(
+        h,
+        serde_json::json!({"Import": {"package": pkg, "source": "fixture"}}),
+    );
+    let mut request = r.wait("confirmation", |v| v.get("ConfirmationRequest").is_some());
+    request["ConfirmationRequest"]["source"] = "fixture".into();
+    request["ConfirmationRequest"]["inspection"] = serde_json::json!({
+        "signature": "ad-hoc", "team_id": null, "identifier": "pandore-terminal",
+        "hardened_runtime": false, "app_sandbox": false, "download_quarantine": true,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    });
+    std::fs::write(out.join("native-confirmation.json"), request.to_string()).unwrap();
+    // SAFETY: freed once.
+    unsafe { pandore_free(h) };
     // A tree from a running addon (notes needs no service the test lacks).
     let r = Recorder::default();
     let h = start(&r, true);

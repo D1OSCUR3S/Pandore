@@ -1,0 +1,16 @@
+[package]
+name = "pandore-native-tests"
+description = "Test addons for the native tier (conformance and misbehaviour) and their tests. Never shipped."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pandore-native-sdk.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+pandore-core.workspace = true
+pandore-native.workspace = true
+pandore-testshell.workspace = true

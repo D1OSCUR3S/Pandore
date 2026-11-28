@@ -8,8 +8,11 @@ anything.
 Pandore is an independent project under the MIT license: a notch app with a Rust
 core, native shells per OS and two addon tiers. The Rust core exists in
 `crates/` and the WASM tier with reference addons in `addons/` (unstable 0.x
-API and ABI), and the macOS shell in `shells/macos/` (Step 5, awaiting manual
-checks). Notch handling was studied from
+API and ABI), the macOS shell in `shells/macos/` (Step 5, awaiting manual
+checks), and the native tier in `crates/pandore-native*` with reference addons
+in `addons-native/` (Step 6, awaiting manual checks). A native addon runs with
+the user's rights: the native tier is not a sandbox, and no code, document or
+UI string may say it is. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see
 [docs/reference/vorssaint-notch.md](docs/reference/vorssaint-notch.md).
 
@@ -34,6 +37,8 @@ Other documents:
 - `docs/wasm/`: plan, open questions and findings of the WASM tier (Step 4).
 - `docs/shell/`: plan, open questions, findings and manual checks of the macOS
   shell (Step 5).
+- `docs/native/`: plan, open questions, findings and manual checks of the
+  native tier (Step 6).
 - `docs/reference/vorssaint-notch.md`: reference notes in prose.
 
 ## Clean-room policy
@@ -47,8 +52,9 @@ Other documents:
 ## Rules
 
 - Code is allowed only where a decision allows it: today the core workspace
-  (root `Cargo.toml`, `Cargo.lock`, `crates/`), `addons/`, and the macOS shell
-  in `shells/macos/` (Step 5 plan validated by the owner). `spikes/` is
+  (root `Cargo.toml`, `Cargo.lock`, `crates/`), `addons/`, `addons-native/`
+  (Step 6 plan validated by the owner), and the macOS shell in
+  `shells/macos/` (Step 5 plan validated by the owner). `spikes/` is
   read-only.
 - The macOS shell uses documented Apple APIs only, no private API, and no
   Swift package without the owner's validation.
@@ -69,7 +75,8 @@ Run from the repository root (verified on macOS 27.0.1, arm64, rustc 1.97.1):
 - `cargo clippy --workspace --all-targets -- -D warnings`
 
 `cargo build` and `cargo test` also build `addons/` for `wasm32-unknown-unknown`
-(target must be installed). From `addons/`:
+(target must be installed), and the native tier: `crates/pandore-native*`, its
+test addons and `addons-native/terminal`. From `addons/`:
 
 - `cargo fmt --all --check`
 - `cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings`
@@ -80,7 +87,9 @@ Xcode 27.2, Swift 6.4.2):
 - `shells/macos/build.sh build`: core bridge, addons, shell, `Pandore.app`
 - `shells/macos/build.sh run`: build, then run in the terminal
 - `shells/macos/build.sh test`: `pandore-ffi` tests, Swift tests, localization
-  check
+  check, then the Swift music addon and its protocol test
+- `shells/macos/build.sh native-archive`: build, then zip each native package
+  in `shells/macos/build/native/`
 
 Other rules:
 

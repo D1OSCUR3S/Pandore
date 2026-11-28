@@ -240,6 +240,18 @@ pub struct PermissionLine {
     pub description_key: String,
     /// The addon's own reason, resolved, shown below the host's description.
     pub addon_reason: Option<String>,
+    /// Native addons take this capability from the OS: Pandore cannot limit
+    /// it (`permission.disclosed-only`).
+    pub disclosed_only: bool,
+}
+
+/// One shipped binary, for the confirmation sheet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct BinaryLine {
+    pub os: Os,
+    pub arch: crate::capabilities::Arch,
+    /// The one that would run on this machine.
+    pub local: bool,
 }
 
 /// Everything the shell needs for the confirmation sheet (spec section 6).
@@ -265,6 +277,14 @@ pub struct ConfirmationRequest {
     pub native_warning: Option<UserMessage>,
     /// No package is signed today (Q16).
     pub unsigned_notice: UserMessage,
+    /// Native addons: every binary shipped. Empty for WASM.
+    pub binaries: Vec<BinaryLine>,
+    /// Native addons: what the platform read from the local binary, when it
+    /// can inspect binaries.
+    pub inspection: Option<crate::services::BinaryInspection>,
+    /// Native addons whose binary does not carry the OS sandbox entitlement
+    /// (or was not inspected): `import.warning.native-unsandboxed`.
+    pub unsandboxed_warning: Option<UserMessage>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

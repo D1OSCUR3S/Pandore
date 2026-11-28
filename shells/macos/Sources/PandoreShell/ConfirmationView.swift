@@ -17,6 +17,9 @@ struct ConfirmationView: View {
             if let warning = request.nativeWarning {
                 Text(verbatim: L.text(warning)).foregroundStyle(Color(nsColor: .systemRed)).fontWeight(.semibold)
             }
+            if let warning = request.unsandboxedWarning {
+                Text(verbatim: L.text(warning)).foregroundStyle(Color(nsColor: .systemRed))
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let d = request.description {
@@ -35,6 +38,7 @@ struct ConfirmationView: View {
                         }
                         row("shell.confirm.source", request.source)
                     }
+                    if native { NativeDetails(request: request) }
                     section("shell.confirm.badges")
                     BadgeRow(badges: request.badges.compactMap { k, v in Os(rawValue: k).map { ($0, v) } }.sorted { $0.0 < $1.0 })
                     section("shell.confirm.required")
@@ -80,6 +84,44 @@ struct ConfirmationView: View {
     }
 }
 
+/// Native addons: the programs shipped and what was read from the local one.
+private struct NativeDetails: View {
+    let request: ConfirmationRequest
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: L.text("shell.confirm.binaries")).font(.headline).padding(.top, 4)
+            ForEach(Array(request.binaries.enumerated()), id: \.offset) { _, b in
+                let line = L.text("shell.confirm.binary-line", [("os", L.text("shell.os.\(b.os)")), ("arch", b.arch)])
+                Text(verbatim: b.local ? line + " (" + L.text("shell.confirm.this-mac") + ")" : line)
+            }
+            Text(verbatim: L.text("shell.confirm.signature")).font(.headline).padding(.top, 4)
+            if let i = request.inspection {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                    row("shell.confirm.signature", L.text("shell.signature.\(i.signature.rawValue)"))
+                    if let team = i.teamId { row("shell.confirm.team", team) }
+                    row("shell.confirm.hardened", yes(i.hardenedRuntime))
+                    row("shell.confirm.sandbox-entitlement",
+                        i.appSandbox ? L.text("shell.confirm.sandbox-present") : L.text("shell.confirm.no"))
+                    row("shell.confirm.quarantine", yes(i.downloadQuarantine))
+                    row("shell.confirm.sha256", i.sha256)
+                }
+            } else {
+                Text(verbatim: L.text("shell.confirm.not-inspected"))
+            }
+        }
+    }
+
+    private func yes(_ b: Bool) -> String { L.text(b ? "shell.confirm.yes" : "shell.confirm.no") }
+
+    private func row(_ key: String, _ value: String) -> some View {
+        GridRow {
+            Text(verbatim: L.text(key)).foregroundStyle(.secondary)
+            Text(verbatim: value).textSelection(.enabled)
+        }
+    }
+}
+
 private struct PermissionView: View {
     let line: PermissionLine
 
@@ -89,6 +131,10 @@ private struct PermissionView: View {
             Text(verbatim: L.text(line.descriptionKey)).font(.callout)
             if let scope = line.scope {
                 Text(verbatim: L.text("shell.confirm.scope", [("scope", scope.joined(separator: ", "))])).font(.callout)
+            }
+            if line.disclosedOnly {
+                Text(verbatim: L.text("permission.disclosed-only")).font(.callout)
+                    .foregroundStyle(Color(nsColor: .systemOrange))
             }
             if let reason = line.addonReason {
                 Text(verbatim: reason).font(.callout).foregroundStyle(.secondary)

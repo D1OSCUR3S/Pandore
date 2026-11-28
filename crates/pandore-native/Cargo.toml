@@ -1,0 +1,18 @@
+[package]
+name = "pandore-native"
+description = "Native tier host for the Pandore core: one child process per addon. Unstable 0.x API."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pandore-core.workspace = true
+pandore-native-sdk.workspace = true
+# Only for `event_json`, so both tiers send the same event JSON.
+pandore-wasm.workspace = true
+semver.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true

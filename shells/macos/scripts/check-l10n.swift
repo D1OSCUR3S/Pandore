@@ -7,7 +7,9 @@
 // - `permission.<capability>.title` and `.description` for every entry of
 //   crates/pandore-core/data/catalog.toml;
 // - key literals in the shell's Swift sources, plus the keys it builds at
-//   run time (`shell.os.<os>`).
+//   run time (`shell.os.<os>`, `shell.signature.<state>`).
+// It also fails when a string other than the App Sandbox entitlement label
+// mentions a sandbox: no text may claim one (docs/native/NATIVE-PLAN.md).
 import Foundation
 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -28,8 +30,9 @@ func matches(_ pattern: String, in text: String) -> [String] {
 }
 
 var keys = Set<String>()
-let hostKey = #""((?:addon\.(?:state|failure|notice|error|warning|quarantined)|badge\.(?:state|reason)|import\.|manifest\.error\.|permission\.error\.|storage\.(?:corrupt|error)|tree\.error\.)[a-z0-9.-]*)""#
-for f in files("crates/pandore-core/src", "rs") + files("crates/pandore-wasm/src", "rs") {
+let hostKey = #""((?:addon\.(?:state|failure|notice|error|warning|quarantined)|badge\.(?:state|reason)|import\.|manifest\.error\.|permission\.(?:error\.|disclosed-only)|storage\.(?:corrupt|error)|tree\.error\.)[a-z0-9.-]*)""#
+for f in files("crates/pandore-core/src", "rs") + files("crates/pandore-wasm/src", "rs")
+    + files("crates/pandore-native/src", "rs") {
     keys.formUnion(matches(hostKey, in: try! String(contentsOf: f, encoding: .utf8)))
 }
 let catalog = try! String(contentsOf: root.appendingPathComponent("crates/pandore-core/data/catalog.toml"), encoding: .utf8)
@@ -40,7 +43,7 @@ for name in matches(#"name = "([a-z.-]+)""#, in: catalog) {
 var problems: [String] = []
 for f in files("shells/macos/Sources", "swift") {
     let text = try! String(contentsOf: f, encoding: .utf8)
-    keys.formUnion(matches(#""(shell\.[a-z0-9.-]+[a-z0-9])""#, in: text))
+    keys.formUnion(matches(#""((?:shell\.|permission\.disclosed-)[a-z0-9.-]*[a-z0-9])""#, in: text))
     // Visible text must go through L.text: no literal in these calls.
     for call in [#"Text\(""#, #"Button\(""#, #"Label\(""#, #"title: ""#, #"Toggle\(""#,
                  #"messageText = ""#, #"informativeText = ""#, #"prompt = ""#, #"message = ""#,
@@ -51,6 +54,7 @@ for f in files("shells/macos/Sources", "swift") {
     }
 }
 for os in ["macos", "linux", "windows"] { keys.insert("shell.os.\(os)") }
+for s in ["none", "ad-hoc", "valid", "invalid"] { keys.insert("shell.signature.\(s)") }
 
 let data = try! Data(contentsOf: shell.appendingPathComponent("Resources/Localizable.xcstrings"))
 let strings = (try! JSONSerialization.jsonObject(with: data) as! [String: Any])["strings"] as! [String: Any]
@@ -59,6 +63,17 @@ for key in keys.sorted() {
     for lang in ["en", "fr"] {
         let value = ((loc[lang] as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String
         if (value ?? "").isEmpty { problems.append("\(key): no \(lang) text") }
+    }
+}
+// Only the entitlement label may name a sandbox, and it reports what the
+// binary's signature says, nothing more.
+for (key, entry) in strings where key != "shell.confirm.sandbox-entitlement" {
+    let loc = (entry as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
+    for (lang, unit) in loc {
+        let value = ((unit as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String ?? ""
+        if value.range(of: "sandbox|bac à sable", options: [.regularExpression, .caseInsensitive]) != nil {
+            problems.append("\(key) (\(lang)) mentions a sandbox: \(value)")
+        }
     }
 }
 let unused = Set(strings.keys).subtracting(keys).sorted()

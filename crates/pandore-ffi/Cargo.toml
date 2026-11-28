@@ -12,6 +12,7 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 pandore-core.workspace = true
 pandore-wasm.workspace = true
+pandore-native.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

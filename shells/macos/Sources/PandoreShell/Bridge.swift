@@ -46,6 +46,7 @@ final class Bridge: @unchecked Sendable {
             }
         }
         services.install(into: &cb)
+        Inspector.install(into: &cb)
         handle = json.withUnsafeBytes { raw in
             withUnsafePointer(to: &cb) { cbp in
                 pandore_start(raw.bindMemory(to: UInt8.self).baseAddress, raw.count, cbp)

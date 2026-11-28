@@ -11,14 +11,18 @@ complex native addons per OS.
 ## Status
 
 The Rust core exists (Step 3 of the roadmap), the WASM tier with three
-reference addons exists (Step 4), and a macOS shell exists (Step 5); all three
-await review by the owner, and the shell awaits manual checks on a real Mac
-([docs/shell/SHELL-MANUAL-CHECKS.md](docs/shell/SHELL-MANUAL-CHECKS.md)). The
+reference addons exists (Step 4), a macOS shell exists (Step 5), and the native
+tier with two reference addons exists (Step 6, terminal in Rust and music in
+Swift); all four await review by the owner, and the shell and the native tier
+await manual checks on a real Mac
+([docs/shell/SHELL-MANUAL-CHECKS.md](docs/shell/SHELL-MANUAL-CHECKS.md),
+[docs/native/NATIVE-MANUAL-CHECKS.md](docs/native/NATIVE-MANUAL-CHECKS.md)). The
 API and the addon ABI are unstable (0.x). Nothing is released.
 
 The core builds and its tests pass on macOS 27.0.1, arm64, rustc 1.97.1, with
 the `wasm32-unknown-unknown` target installed. Other systems are not verified.
-`cargo build` and `cargo test` also build the addons in `addons/`. From the
+`cargo build` and `cargo test` also build the addons in `addons/`, the native
+tier crates, its test addons and the terminal addon. From the
 repository root:
 
 ```bash
@@ -55,6 +59,20 @@ shells/macos/build.sh run
 shells/macos/build.sh test
 ```
 
+`build` and `test` also build the Swift music addon and assemble the native
+packages in `shells/macos/build/native/`. To zip them for a browser download
+check:
+
+```bash
+shells/macos/build.sh native-archive
+```
+
+Security note: a native addon is a program that runs with your rights. It can
+read your files and use the network like any app you run. Pandore runs it in
+a separate process, asks before installing it, checks that its binary did not
+change, and stops it when it crashes or hangs, but none of that is a sandbox
+([docs/native/NATIVE-FINDINGS.md](docs/native/NATIVE-FINDINGS.md)).
+
 `spikes/first-spike/` is the first spike, kept read-only as a reference until
 Step 3 is reviewed.
 
@@ -82,6 +100,8 @@ Pandore is an independent project. Notch handling was studied from
   Step 4.
 - [Shell plan](docs/shell/SHELL-PLAN.md), [shell findings](docs/shell/SHELL-FINDINGS.md)
   and [manual checks](docs/shell/SHELL-MANUAL-CHECKS.md): Step 5.
+- [Native plan](docs/native/NATIVE-PLAN.md), [native findings](docs/native/NATIVE-FINDINGS.md)
+  and [manual checks](docs/native/NATIVE-MANUAL-CHECKS.md): Step 6.
 - [Reference notes](docs/reference/vorssaint-notch.md): how another project
   handles the notch, in prose.
 
