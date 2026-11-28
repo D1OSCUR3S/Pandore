@@ -15,11 +15,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use pandore_core::bus::{HttpFailure, ShellInput, ShellMessage};
 use pandore_core::capabilities::{Arch, Os};
+use pandore_core::services::{BinaryInspection, BinaryInspector};
 use pandore_core::services::{
     Clipboard, CpuSample, HttpRequest, HttpSink, HttpTransport, MetricKind, MetricsSample,
     MetricsSource, NetworkSample, SecretStore, ServiceError, Services, UsedTotal,
 };
 use pandore_core::{Core, Platform, Settings};
+use pandore_native::{NativeRuntime, NativeSettings};
 use pandore_wasm::{WasmRuntime, WasmSettings};
 use serde::Deserialize;
 
@@ -64,6 +66,7 @@ type SecretSet =
 type SecretDelete = extern "C" fn(*mut c_void, *const u8, usize, *const u8, usize) -> i32;
 type MetricsSampleFn = extern "C" fn(*mut c_void, u32, *mut PandoreMetrics) -> bool;
 type HttpStart = extern "C" fn(*mut c_void, *const u8, usize, *mut PandoreHttpSink);
+type InspectBinary = extern "C" fn(*mut c_void, *const u8, usize, *mut PandoreBuf) -> bool;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -76,6 +79,8 @@ pub struct PandoreCallbacks {
     pub secret_delete: Option<SecretDelete>,
     pub metrics_sample: Option<MetricsSampleFn>,
     pub http_start: Option<HttpStart>,
+    /// Native tier: reads a binary's signature, attributes and SHA-256.
+    pub inspect_binary: Option<InspectBinary>,
 }
 
 /// The callbacks with a context the shell promises is usable from any thread
@@ -147,12 +152,28 @@ impl Platform for FfiPlatform {
             http: cb
                 .http_start
                 .map(|f| Arc::new(FfiHttp(s, f)) as Arc<dyn HttpTransport>),
+            inspector: cb
+                .inspect_binary
+                .map(|f| Arc::new(FfiInspector(s, f)) as Arc<dyn BinaryInspector>),
         }
     }
 }
 
 fn failed(what: &str) -> ServiceError {
     ServiceError(format!("shell {what} failed"))
+}
+
+struct FfiInspector(Shell, InspectBinary);
+impl BinaryInspector for FfiInspector {
+    fn inspect(&self, path: &std::path::Path) -> Result<BinaryInspection, ServiceError> {
+        let path = path.to_str().ok_or_else(|| failed("binary path"))?;
+        let mut out = PandoreBuf(None);
+        if !(self.1)(self.0.0.ctx, path.as_ptr(), path.len(), &mut out) {
+            return Err(failed("binary inspection"));
+        }
+        serde_json::from_slice(&out.0.unwrap_or_default())
+            .map_err(|e| ServiceError(format!("binary inspection: {e}")))
+    }
 }
 
 struct FfiClipboard(Shell, ClipboardWrite);
@@ -322,8 +343,12 @@ pub unsafe extern "C" fn pandore_start(
             shell: Shell(*cb),
             deliver,
         });
-        let runtime = WasmRuntime::new(WasmSettings::default());
-        match Core::start(platform, vec![Box::new(runtime)], Settings::default()) {
+        let (os, arch) = (platform.config.os, platform.config.arch);
+        let runtimes: Vec<Box<dyn pandore_core::runtime::AddonRuntime>> = vec![
+            Box::new(WasmRuntime::new(WasmSettings::default())),
+            Box::new(NativeRuntime::new(NativeSettings::default(), os, arch)),
+        ];
+        match Core::start(platform, runtimes, Settings::default()) {
             Ok(core) => Box::into_raw(Box::new(PandoreHandle(core))),
             Err(e) => {
                 eprintln!("pandore-ffi: cannot start the core: {e}");
