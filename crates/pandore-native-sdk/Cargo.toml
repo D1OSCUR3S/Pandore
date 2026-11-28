@@ -1,0 +1,13 @@
+[package]
+name = "pandore-native-sdk"
+description = "Addon side of the Pandore native tier: wire protocol, Rust API and C ABI. Unstable 0.x API."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+serde_json.workspace = true

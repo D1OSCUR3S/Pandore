@@ -64,6 +64,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
+name = "libc"
+version = "0.2.191"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
 name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -90,9 +96,51 @@ name = "pandore-ffi"
 version = "0.1.0"
 dependencies = [
  "pandore-core",
+ "pandore-native",
  "pandore-testshell",
  "pandore-wasm",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "pandore-native"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "pandore-core",
+ "pandore-native-sdk",
+ "pandore-wasm",
+ "semver",
+ "serde_json",
+]
+
+[[package]]
+name = "pandore-native-sdk"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "pandore-native-tests"
+version = "0.1.0"
+dependencies = [
+ "pandore-core",
+ "pandore-native",
+ "pandore-native-sdk",
+ "pandore-testshell",
+ "serde_json",
+]
+
+[[package]]
+name = "pandore-terminal"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "pandore-core",
+ "pandore-native-sdk",
+ "pandore-testshell",
  "serde_json",
 ]
 
@@ -101,6 +149,7 @@ name = "pandore-testshell"
 version = "0.1.0"
 dependencies = [
  "pandore-core",
+ "pandore-native",
  "pandore-wasm",
  "serde_json",
  "wat",
