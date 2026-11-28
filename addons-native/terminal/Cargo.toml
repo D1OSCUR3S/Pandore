@@ -1,0 +1,16 @@
+[package]
+name = "pandore-terminal"
+description = "Reference native addon for Pandore: a line terminal on a pseudo-terminal."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pandore-native-sdk.workspace = true
+serde_json.workspace = true
+libc.workspace = true
+
+[dev-dependencies]
+pandore-core.workspace = true
+pandore-testshell.workspace = true
