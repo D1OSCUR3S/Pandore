@@ -273,6 +273,61 @@ has results.
   host key is translated too.
 - The set of capabilities macOS provides is reported at runtime only.
 
+### Native tier from Step 6
+
+Validated by the owner on 2026-11-26 (N1 to N16 of
+[native/OPEN-QUESTIONS-STEP6.md](native/OPEN-QUESTIONS-STEP6.md), `libc`, NC1 to
+NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
+2026-11-29. Evidence per rule: [native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md).
+
+- Not a sandbox: a native addon is a program that runs with the user's rights.
+  No code, document or UI string says otherwise. The process boundary, the
+  confirmation, the pins and the crash guard are mitigations.
+- Contract: one child process per native addon. Frames on its stdin and
+  stdout: a 4-byte little-endian length, then UTF-8 JSON. Standard error is the
+  addon's log. The stable surface for authors is the C ABI
+  `crates/pandore-native-sdk/include/pandore_native.h`. `binaries[].entry` names
+  the contract; `pandore-process-1` is the only one, any other value reads "does
+  not work". The UI is the widget tree, with the WASM vocabulary and limits; no
+  native view is embedded.
+- Host calls go through the same checks as WASM, with the same codes, plus -11
+  when the host is gone.
+- Swift native addons are Swift executables that link
+  `libpandore_native_sdk.a` and no shell module.
+- Before anything runs, the binary for the local OS and architecture must be a
+  regular file with code for them (Mach-O, thin or universal, on macOS);
+  otherwise the addon reads "does not work".
+- Signing: the confirmation shows the signature state as reported, the
+  Hardened Runtime and App Sandbox flags and the download quarantine. A broken
+  signature is refused. The SHA-256 of the binary and of every package file is
+  pinned at confirmation; a change, or a worse signature, asks again before
+  anything runs. Pandore never removes the download quarantine, never re-signs
+  and never adds entitlements. An OS sandbox is not required.
+- A binary that carries the download quarantine gets a notice that macOS may
+  block it. No answer to the handshake reads "did not start in time", not as a
+  hang (owner, 2026-11-28).
+- The child starts with a cleared environment plus `HOME`, `PATH`, `LANG`,
+  `LC_ALL`, `LC_CTYPE`, `TMPDIR`, `USER`, `LOGNAME` and `SHELL`, in its own
+  process group, which is killed as a whole.
+- Limits, host settings: handshake 5 s, `done` for an event 5 s (time waiting on
+  a host reply not counted), stop 2 s then kill, frame 512 KiB. No memory limit
+  on macOS: `setrlimit` was not enforced there.
+- Failures counted by the crash guard: exited (also with code 0 without
+  `stop`), signaled, unresponsive, protocol, OS refused, not started. A new
+  confirmation keeps the failure history.
+- Capability provider `os` for `process.pty`, `media.now-playing` and
+  `media.control`: provided for a native addon wherever it ships a binary,
+  never for a WASM addon unless a shell provides it. The confirmation says that
+  Pandore cannot limit it.
+- Native packages are folders, imported, not bundled.
+- Dependency: `libc` 0.2.191 (`MIT OR Apache-2.0`), native tier only.
+- Reference addon ids: `org.pandore.terminal`, `org.pandore.music`. The
+  `org.pandore` prefix assumes a domain the project is not known to own.
+- Build: `cargo build` and `cargo test` also build the native crates, their test
+  addons and `addons-native/terminal`. `shells/macos/build.sh build` and `test`
+  also build the Swift music addon and the native packages, and
+  `shells/macos/build.sh native-archive` zips them.
+
 The first spike was built and run (see its findings). The core exists in
 `crates/` (Step 3, awaiting review).
 
@@ -294,18 +349,6 @@ above. Still open:
   of a non-activating panel on macOS.
 - Animation, image size and memory limits.
 - Later additions: drag and drop, rich text, charts, a styled character grid.
-
-### Native addon contract
-
-How native addons work, and how Swift native addons fit.
-
-- Options: a C ABI loaded as a dynamic library; a separate process with IPC; a
-  Swift module that only the macOS shell loads and that talks to the core through
-  the bridge.
-- Open points: how a native addon declares what it needs, how it is isolated or
-  not, and how it is signed and loaded on each OS. Earlier notes flagged that
-  hardened-runtime builds restrict loading code signed by another party. That has
-  not been verified for this design.
 
 ### Linux and Windows shells
 
