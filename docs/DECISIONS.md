@@ -50,8 +50,10 @@ Stated by the project owner, 2026-11-25.
 - Exception, decided by the owner on 2026-11-29: the Music reference native
   addon (`addons-native/music`) may read the system Now Playing through the
   private framework MediaRemote, loaded by Apple's `/usr/bin/perl` (a process
-  macOS still answers), as a fallback when the Music app has nothing to show.
-  Read only: controls go to the Music app through Apple Events. The code is
+  macOS still answers), as a fallback when neither the Music app nor Spotify
+  has something to show. Through the same route it may send play or pause,
+  next and previous to that player, only when `media.control` is granted
+  (extended by the owner on 2026-11-29). The code is
   written for Pandore, nothing is taken from another project. The core and the
   shells stay on documented APIs. It reads what any app plays, and Apple can
   close the route in any update (evidence: docs/native/NATIVE-FINDINGS.md).
