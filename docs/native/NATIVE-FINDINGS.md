@@ -339,6 +339,22 @@ Events. Deezer offers no AppleScript dictionary known to the project.
   before this change has no package hash and is not compared until the next
   confirmation.
 
+## Music: Spotify, controls, optional toggles (owner's requests, 2026-11-29)
+
+- The Music addon also reads and controls Spotify through Apple Events
+  (Spotify publishes an AppleScript dictionary). Order: a playing app among
+  the Music app and Spotify, then a paused one, then the system Now Playing.
+- The DECISIONS.md exception now also allows play or pause, next and
+  previous through MediaRemote (`MRMediaRemoteSendCommand`, loaded in
+  `/usr/bin/perl`) for other players, only when `media.control` is granted.
+  Owner, 2026-11-29: with Spotify playing and `media.control` turned on with
+  the new toggle, title, artist and the three buttons work. The MediaRemote
+  commands for other players (Deezer) are not seen working yet.
+- The addon list now shows a toggle per optional capability of an installed
+  addon (SHELL-FINDINGS item 6): `AddonSummary.optional`, and a grant change
+  republishes the list. Test
+  `the_addon_list_shows_optional_grants_and_their_changes`.
+
 ## Residual risks, in plain words
 
 - A native addon can do anything a program you run can do: read and send
