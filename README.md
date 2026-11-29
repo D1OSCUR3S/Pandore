@@ -93,10 +93,15 @@ Pandore is an independent project. Notch handling was studied from
 
 ## Documents
 
+- [Documentation index](docs/README.md): every document, the step table and
+  the status words.
 - [Decisions](docs/DECISIONS.md): source of truth, with the open questions.
-- [Architecture](docs/ARCHITECTURE.md): the target architecture.
-- [Roadmap](docs/ROADMAP.md): proposed order of work.
+- [Architecture](docs/ARCHITECTURE.md): what exists and the target.
+- [Roadmap](docs/ROADMAP.md): proposed order of work, and step status.
 - [Manifest and capabilities](docs/specs/MANIFEST.md): addon specification.
+- [First spike plan](docs/spikes/first-spike-plan.md),
+  [findings](docs/spikes/first-spike-findings.md) and
+  [manual checks](docs/spikes/FIRST-SPIKE-MANUAL-CHECKS.md): Step 2.
 - [Core plan](docs/core/CORE-PLAN.md) and [core findings](docs/core/CORE-FINDINGS.md):
   Step 3.
 - [WASM plan](docs/wasm/WASM-PLAN.md) and [WASM findings](docs/wasm/WASM-FINDINGS.md):

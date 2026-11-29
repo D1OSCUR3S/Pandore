@@ -29,7 +29,7 @@ information that is no longer valid and write the new one, in the same change.
 Do not invent decisions. What is not decided goes under "Open questions", with the
 options considered.
 
-Other documents:
+Other documents (index: `docs/README.md`):
 
 - `docs/ARCHITECTURE.md`: current and target architecture.
 - `docs/ROADMAP.md`: proposed order of work, and the source of truth for step
