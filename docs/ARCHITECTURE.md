@@ -197,6 +197,8 @@ specification ([specs/MANIFEST.md](specs/MANIFEST.md), sections 2 to 7 decided):
 ## Open points
 
 See the open questions in [DECISIONS.md](DECISIONS.md). They cover the widget
-vocabulary details for WASM addons, the native addon contract, the Linux and
-Windows shells, the build entry point for the shells, license enforcement, addon
-removal and update, and the long-term WASM runtime.
+vocabulary details for WASM addons, the Linux and Windows shells, what is left
+of the build entry point for the shells, license enforcement, addon update, the
+long-term WASM runtime, `system.metrics` on macOS, keyboard access to the
+panel, HTTP headers and blocking services, package format and trust, and a few
+limits.

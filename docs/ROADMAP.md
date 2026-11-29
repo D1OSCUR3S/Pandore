@@ -51,7 +51,7 @@ A Rust host, one WASM addon and a minimal macOS notch shell.
 - Goal: find out whether the architecture holds, before the core is built for
   real.
 - Questions it can answer: the bridge choice and callback threading (now decided: DECISIONS.md "Rust to Swift bridge"),
-  the widget round trip, the WASM runtime (now decided: DECISIONS.md "WASM runtime for Step 3"; long term
+  the widget round trip, the WASM runtime (now decided: DECISIONS.md "WASM runtime"; long term
   still open), and which notch window
   behaviours need which APIs.
 - Needs first: build entry point (now decided: DECISIONS.md "Build entry point for the core") and dependency license check
@@ -72,10 +72,8 @@ lifecycle, crash guard, addon host.
   formatting and lints clean. Linux and Windows not
   verified.
 - Needs: answers from the spike, the specification from Step 1.
-- Open: addon removal and update (open question "Addon removal and update").
-  Removal was answered by the owner on 2026-11-28
-  ([native/OPEN-QUESTIONS-STEP6.md](native/OPEN-QUESTIONS-STEP6.md), N8), not yet
-  in DECISIONS.md.
+- Open: addon update (open question "Addon update"). Removal is decided
+  (DECISIONS.md "Addon removal", owner, 2026-11-28).
 
 Risk: freezing an interface to the shells too early.
 
@@ -121,7 +119,7 @@ changes, sleep and lock, among others).
 
 ## Step 6: Native tier
 
-The contract for native addons (open question "Native addon contract"), how Swift native addons fit, loading,
+The contract for native addons (now decided: DECISIONS.md "Native tier from Step 6"), how Swift native addons fit, loading,
 isolation and signing, and the import flow with confirmation.
 
 - Status: implemented, awaiting manual verification and review by the owner
