@@ -607,7 +607,7 @@ touched. Not pushed: the push was refused by the session's permission check.
 | R16, R17 | applied | `docs(native): mark superseded now playing statements` |
 | R18 | applied | `docs(shell): mark replaced answers` |
 | R19 | **blocked**: the probe addon has no way to fail (`addons/probe/src/lib.rs`: one button per host call, no trap), so the planned quarantine check cannot be written as a real procedure. Crash-guard quarantine through the shell is covered by native check 19 | none |
-| D1 to D18 | not started, waiting for the owner | none |
+| D1 to D18 | see "D items" below | |
 
 Phase D checks on the result:
 
@@ -625,3 +625,34 @@ Phase D checks on the result:
 
 Still open after R: everything in D, the findings in categories c and d, and
 section 8. Content moved or removed: none; every change rewords or adds.
+
+### D items (owner: "fais les D", 2026-11-29)
+
+Applied on branch `docs/cleanup-audit`. `docs/DECISIONS.md` is edited with its
+own maintenance rule (`docs/DECISIONS.md:9-15`: once the owner confirms, the
+old text is deleted and the new one written), which differs from the brief's
+"only a status line may be added". The brief was written for numbered ADRs,
+which this file does not have.
+
+| Item | Status | Commit |
+|---|---|---|
+| D1, D7 heading | applied. W15 was left out of the decided list: it has no answer | `docs(decisions): record the step 4 answers` |
+| D2 | applied, except S6 (focus, waits on manual checks), `system.metrics` (open question) and the macOS `platforms.toml` entry (waits on manual checks) | `docs(decisions): record the step 5 answers` |
+| D3 | applied; open question "Native addon contract" removed | `docs(decisions): record the native addon contract` |
+| D4 | applied; open question renamed "Addon update" | `docs(decisions): record the addon removal rule` |
+| D5 | applied, checked against `crates/pandore-core/src/shell.rs:671-682` | `docs(decisions): update the rule for native addons without a runtime` |
+| D6, D7 | applied | `docs(decisions): align dated and summary lines with the current state` |
+| D8 | applied: 6 new open-question sections, 3 extended | `docs(decisions): add the open questions left in working files` |
+| D18 | applied | `docs(decisions): state the cost of the now playing exception` |
+| D17 | applied | `docs(claude): cite the decisions that allow the shell and native code` |
+| D14 | applied | `docs(spec): do not call the wasm tier a sandbox` |
+| D15 | applied: open markers, `api` examples, `entry`, provider `os`, section 7 native and quarantine rules, native confirmation fields, a note on code states. Limits, colors and events stay in DECISIONS.md | `docs(spec): align open points with the recorded decisions` |
+| Follow-up | references to the renamed headings in ROADMAP and ARCHITECTURE; status lines in working files | `docs: follow the recorded decisions in roadmap and architecture`, `docs: mark findings edits as recorded in decisions`, `docs(decisions): keep the spike note under first spike code` |
+| D9 | **not applied**: only the owner can say whether Steps 3 to 5 are reviewed | |
+| D10 | **not applied**: depends on D9 | |
+| D11, D12, D13, D16 | **not applied**, as recommended (code comments and the build point to these paths; answered questions stay as history) | |
+
+Checks after D: 220 relative links, 0 broken; 0 files changed outside Markdown;
+0 em or en dashes added. Lines removed from `docs/DECISIONS.md`: 34, all
+replaced in the same change (see `git diff origin/dev -- docs/DECISIONS.md`).
+No decision was added that is not in a working file as validated by the owner.
