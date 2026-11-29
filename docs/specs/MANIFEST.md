@@ -280,7 +280,8 @@ is a capability.
 
 ### How a platform declares what it provides
 
-This answers part of the open question "Compatibility badges".
+This answers part of the badge question, now decided (DECISIONS.md "Addon
+specification").
 
 - Options considered:
   1. Each shell reports its provided set at runtime to the core.
@@ -375,7 +376,8 @@ undocumented APIs for these, that is a cost DECISIONS.md asks to avoid or isolat
 
 ## 4. Compatibility badges
 
-Answers part of the open question "Compatibility badges". All of this section is
+Answers part of the badge question, now decided (DECISIONS.md "Addon
+specification"). All of this section is
 **proposed**.
 
 ### States
@@ -727,7 +729,8 @@ and how the crash guard counts native failures. No answer proposed.
 
 ### Already open in DECISIONS.md and touched here
 
-- "Compatibility badges": proposed answers in section 3 (runtime and static
+- Compatibility badges (decided since, DECISIONS.md "Addon specification"):
+  proposed answers in section 3 (runtime and static
   table), section 4 (states, computation, where shown) and section 3 (version
   comparison through the API version).
 - "Widget vocabulary for WASM addons": proposed answers in section 5.

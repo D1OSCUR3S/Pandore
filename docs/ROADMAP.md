@@ -29,8 +29,9 @@ Write the addon specification, from the ideas kept in DECISIONS.md.
 - Manifest: fields, validation rules, versioning, how it differs between tiers.
 - Capabilities: the list the host offers, how an addon requires or optionally
   uses each one, and how permissions relate to capabilities.
-- Compatibility badges: the computation (open question "Compatibility badges").
-- Widget vocabulary and limits for WASM addons (open question "Widget vocabulary"), at least at the level
+- Compatibility badges: the computation (now decided in specs/MANIFEST.md
+  section 4).
+- Widget vocabulary and limits for WASM addons (open question "Widget vocabulary for WASM addons"), at least at the level
   needed for the first spike.
 - Import and confirmation flow, and the crash guard rules per tier.
 
@@ -41,18 +42,19 @@ what only the spike can answer.
 
 ## Step 2: First spike
 
-A Rust host, one WASM addon and a minimal macOS notch shell (open question "First spike").
+A Rust host, one WASM addon and a minimal macOS notch shell.
 
 - Status: findings reviewed by the owner on 2026-11-25, answers written in
   DECISIONS.md ([spikes/first-spike-findings.md](spikes/first-spike-findings.md)).
 
 - Goal: find out whether the architecture holds, before the core is built for
   real.
-- Questions it can answer: the bridge choice and callback threading (open question "Rust to Swift bridge"),
-  the widget round trip, the WASM runtime (open question "WASM runtime"), and which notch window
+- Questions it can answer: the bridge choice and callback threading (now decided: DECISIONS.md "Rust to Swift bridge"),
+  the widget round trip, the WASM runtime (now decided: DECISIONS.md "WASM runtime for Step 3"; long term
+  still open), and which notch window
   behaviours need which APIs.
-- Needs first: build entry point (open question "Build entry point") and dependency license check
-  (open question "Dependency licenses") for what the spike uses.
+- Needs first: build entry point (now decided: DECISIONS.md "Build entry point for the core") and dependency license check
+  (now decided: DECISIONS.md "Dependency licenses") for what the spike uses.
 - Open: whether the spike code is kept or discarded.
 
 Risk: notch window behaviour that cannot be reached with documented APIs only.
