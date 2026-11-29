@@ -4,12 +4,17 @@
 // call only inside some Apple processes, so the addon loads this library into
 // /usr/bin/perl; the call runs when the library loads and prints two lines,
 // `title=` and `artist=`, then `playing=0|1`. Empty output: nothing playing.
+// With PANDORE_NOW_PLAYING_COMMAND set (2 toggle, 4 next, 5 previous), it
+// first sends that command to the player, then reads.
 #include <CoreFoundation/CoreFoundation.h>
 #include <dispatch/dispatch.h>
 #include <dlfcn.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 typedef void (*GetInfo)(dispatch_queue_t, void (^)(CFDictionaryRef));
+typedef Boolean (*SendCommand)(int, CFDictionaryRef);
 
 static void line(CFDictionaryRef d, const char *name, CFStringRef key) {
     CFTypeRef v = CFDictionaryGetValue(d, key);
@@ -26,6 +31,16 @@ __attribute__((constructor)) static void now_playing(void) {
     void *h = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
     GetInfo get = h ? (GetInfo)dlsym(h, "MRMediaRemoteGetNowPlayingInfo") : NULL;
     if (!get) return;
+    const char *command = getenv("PANDORE_NOW_PLAYING_COMMAND");
+    SendCommand send = (SendCommand)dlsym(h, "MRMediaRemoteSendCommand");
+    // Only the three commands the addon offers.
+    if (command && send) {
+        int c = atoi(command);
+        if (c == 2 || c == 4 || c == 5) {
+            send(c, NULL);
+            usleep(300 * 1000); // let the player update before reading
+        }
+    }
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     get(dispatch_get_global_queue(0, 0), ^(CFDictionaryRef d) {
         if (d) {
