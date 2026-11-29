@@ -206,6 +206,11 @@ To [../specs/MANIFEST.md](../specs/MANIFEST.md).
 
 ## Proposed DECISIONS.md edits, one by one
 
+Status, 2026-11-29: edits 1 to 9 and 11 are recorded in DECISIONS.md ("Native
+tier from Step 6"). Edit 10 is replaced by the removal rule ("Addon removal").
+Edit 12 is done (Step 4 and 5 entries). Spec gaps 1, 3, 5, 7 and 9 are applied
+to the spec; 2, 4, 6 and 8 are in DECISIONS.md only.
+
 Each needs the owner's validation.
 
 1. **Native addon contract** (replaces the open question): one child process

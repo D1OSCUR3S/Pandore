@@ -293,6 +293,12 @@ so the agent used System Events and `screencapture` only.
 
 ## Proposed DECISIONS.md edits, one by one
 
+Status, 2026-11-29: edits 1, 2, 3, 5 and 6 are recorded in DECISIONS.md ("macOS
+shell from Step 5"). Edit 4 stays open until manual checks 14 to 16 pass, and
+edit 7 is an open question ("`system.metrics` on macOS"). Edit 8: the palette
+and the event list are in DECISIONS.md, alt text is an open point. Edit 9 waits
+on the manual checks.
+
 1. **Build entry point for the macOS shell** (from "Build entry point for the
    shells", open): "SwiftPM package in `shells/macos`, driven by
    `shells/macos/build.sh build|run|test`, which builds the `pandore-ffi`

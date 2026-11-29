@@ -2,6 +2,7 @@
 
 > Working file of Step 5, kept as history. Decisions:
 > [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+> Status, 2026-11-29: the validated answers are now recorded in DECISIONS.md.
 
 Questions found while planning the macOS shell ([SHELL-PLAN.md](SHELL-PLAN.md)).
 On 2026-11-26 the owner asked for the best option to be chosen, then

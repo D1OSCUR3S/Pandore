@@ -2,6 +2,7 @@
 
 > Working file of Step 4, kept as history. Decisions:
 > [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+> Status, 2026-11-29: the validated answers are now recorded in DECISIONS.md.
 
 Questions that DECISIONS.md, the spec and the validated findings do not settle,
 found while planning the WASM tier ([WASM-PLAN.md](WASM-PLAN.md)). "Proposed" is
