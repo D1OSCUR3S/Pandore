@@ -1,5 +1,8 @@
 # First spike: plan
 
+> Working file of Step 2, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Proposal for Step 2 of [../ROADMAP.md](../ROADMAP.md): a Rust host, one WASM
 addon and a minimal macOS notch shell. Everything below is proposed and waits
 for the owner's validation. Nothing is installed, built or run yet.

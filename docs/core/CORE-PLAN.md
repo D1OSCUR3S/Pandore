@@ -1,5 +1,8 @@
 # Rust core: plan for Step 3
 
+> Working file of Step 3, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Plan for Step 3 of [../ROADMAP.md](../ROADMAP.md): the core as a real component.
 Everything here is a proposal for the owner to validate. Nothing is built.
 Questions the inputs do not settle are in

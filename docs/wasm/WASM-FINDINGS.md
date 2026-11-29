@@ -1,5 +1,8 @@
 # WASM tier: findings of Step 4
 
+> Working file of Step 4, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 What building the WASM tier showed. Everything here is a proposal. Nothing in
 [../DECISIONS.md](../DECISIONS.md) or [../specs/MANIFEST.md](../specs/MANIFEST.md)
 was changed by this step.
@@ -212,6 +215,10 @@ To [../specs/MANIFEST.md](../specs/MANIFEST.md) unless noted.
     false in `granted`. The spec covers it as "unavailable". No change.
 
 ## Proposed DECISIONS.md edits, one by one
+
+Status, 2026-11-29: edits 1 to 11 are recorded in DECISIONS.md ("WASM runtime",
+"Widget tree", "WASM tier from Step 4", "Build entry point for the core",
+"Dependency licenses"). The spec gaps above are not copied into the spec.
 
 Each needs the owner's validation. The evidence is the test named.
 

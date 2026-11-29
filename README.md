@@ -10,17 +10,21 @@ complex native addons per OS.
 
 ## Status
 
-The Rust core exists (Step 3 of the roadmap), the WASM tier with three
-reference addons exists (Step 4), a macOS shell exists (Step 5), and the native
-tier with two reference addons exists (Step 6, terminal in Rust and music in
-Swift); all four await review by the owner, and the shell and the native tier
-await manual checks on a real Mac
-([docs/shell/SHELL-MANUAL-CHECKS.md](docs/shell/SHELL-MANUAL-CHECKS.md),
-[docs/native/NATIVE-MANUAL-CHECKS.md](docs/native/NATIVE-MANUAL-CHECKS.md)). The
-API and the addon ABI are unstable (0.x). Nothing is released.
+Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 
-The core builds and its tests pass on macOS 27.0.1, arm64, rustc 1.97.1, with
-the `wasm32-unknown-unknown` target installed. Other systems are not verified.
+- Steps 3 to 6 exist: the Rust core, the WASM tier with three reference
+  addons, the macOS shell, and the native tier with two reference addons
+  (terminal in Rust, music in Swift). The owner reviewed Steps 3 and 4 and the
+  findings of Step 5 on 2026-11-29. Step 6 awaits review.
+- The shell and the native tier also await manual checks on a real Mac
+  ([docs/shell/SHELL-MANUAL-CHECKS.md](docs/shell/SHELL-MANUAL-CHECKS.md),
+  [docs/native/NATIVE-MANUAL-CHECKS.md](docs/native/NATIVE-MANUAL-CHECKS.md)).
+- Step 7 (Linux and Windows) is not started.
+- The API and the addon ABI are unstable (0.x). Nothing is released.
+
+The core builds and its tests pass when run by the agent on macOS 27.0.1,
+arm64, rustc 1.97.1, with the `wasm32-unknown-unknown` target installed
+(output in the findings of each step). Other systems are not verified.
 `cargo build` and `cargo test` also build the addons in `addons/`, the native
 tier crates, its test addons and the terminal addon. From the
 repository root:
@@ -43,8 +47,8 @@ For the addons, from `addons/`:
 cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings
 ```
 
-The macOS shell, from the repository root (needs Xcode; verified on macOS
-27.0.1, arm64, Xcode 27.2): build `shells/macos/build/Pandore.app`, run it in the
+The macOS shell, from the repository root (needs Xcode; run by the agent on
+macOS 27.0.1, arm64, Xcode 27.2): build `shells/macos/build/Pandore.app`, run it in the
 terminal, or run its tests.
 
 ```bash
@@ -73,8 +77,8 @@ a separate process, asks before installing it, checks that its binary did not
 change, and stops it when it crashes or hangs, but none of that is a sandbox
 ([docs/native/NATIVE-FINDINGS.md](docs/native/NATIVE-FINDINGS.md)).
 
-`spikes/first-spike/` is the first spike, kept read-only as a reference until
-Step 3 is reviewed.
+The first spike's code was deleted after the Step 3 review; it stays in the git
+history, and its documents are in `docs/spikes/`.
 
 Pandore is an independent project. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see
@@ -90,10 +94,15 @@ Pandore is an independent project. Notch handling was studied from
 
 ## Documents
 
+- [Documentation index](docs/README.md): every document, the step table and
+  the status words.
 - [Decisions](docs/DECISIONS.md): source of truth, with the open questions.
-- [Architecture](docs/ARCHITECTURE.md): the target architecture.
-- [Roadmap](docs/ROADMAP.md): proposed order of work.
+- [Architecture](docs/ARCHITECTURE.md): what exists and the target.
+- [Roadmap](docs/ROADMAP.md): proposed order of work, and step status.
 - [Manifest and capabilities](docs/specs/MANIFEST.md): addon specification.
+- [First spike plan](docs/spikes/first-spike-plan.md),
+  [findings](docs/spikes/first-spike-findings.md) and
+  [manual checks](docs/spikes/FIRST-SPIKE-MANUAL-CHECKS.md): Step 2.
 - [Core plan](docs/core/CORE-PLAN.md) and [core findings](docs/core/CORE-FINDINGS.md):
   Step 3.
 - [WASM plan](docs/wasm/WASM-PLAN.md) and [WASM findings](docs/wasm/WASM-FINDINGS.md):

@@ -1,5 +1,8 @@
 # Native tier: findings of Step 6
 
+> Working file of Step 6, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 What building the native tier showed. Everything here is a proposal. Nothing
 in [../DECISIONS.md](../DECISIONS.md) or [../specs/MANIFEST.md](../specs/MANIFEST.md)
 was changed by this step.
@@ -203,6 +206,11 @@ To [../specs/MANIFEST.md](../specs/MANIFEST.md).
 
 ## Proposed DECISIONS.md edits, one by one
 
+Status, 2026-11-29: edits 1 to 9 and 11 are recorded in DECISIONS.md ("Native
+tier from Step 6"). Edit 10 is replaced by the removal rule ("Addon removal").
+Edit 12 is done (Step 4 and 5 entries). Spec gaps 1, 3, 5, 7 and 9 are applied
+to the spec; 2, 4, 6 and 8 are in DECISIONS.md only.
+
 Each needs the owner's validation.
 
 1. **Native addon contract** (replaces the open question): one child process
@@ -322,7 +330,8 @@ Events. Deezer offers no AppleScript dictionary known to the project.
   and it is applied: when the Music app has nothing to show, the addon runs
   `/usr/bin/perl` to load `lib/nowplaying.dylib` (from
   `addons-native/music/nowplaying.c`, built by `build.sh`), which prints the
-  title, artist and playing state. Read only: no controls are shown for that
+  title, artist and playing state. Read only (superseded on 2026-11-29, see "Music: Spotify,
+  controls, optional toggles" below): no controls are shown for that
   source. Evidence: `build.sh` then
   `PANDORE_MUSIC_EXPECT=Suzume cargo test -p pandore-native-tests --test swift_music -- --ignored --nocapture`
   with Deezer playing showed the tree "Music", "Suzume", "Kokwak" and no

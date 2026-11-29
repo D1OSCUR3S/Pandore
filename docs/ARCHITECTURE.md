@@ -1,15 +1,16 @@
 # Architecture
 
-Target architecture of Pandore. There is no code yet, so this document describes
-what is intended, not what exists. Every choice here comes from
+Architecture of Pandore: what exists today, and what is intended where nothing
+exists yet. Every choice here comes from
 [DECISIONS.md](DECISIONS.md). Anything not decided there is marked open and is
 listed with its options in its open questions.
 
 ## Status
 
-The core and the WASM tier exist (Steps 3 and 4, awaiting review). The macOS
-shell and the native tier exist (Steps 5 and 6, awaiting manual checks and
-review). The Linux and Windows shells do not. See "Core crates", "WASM tier",
+The core and the WASM tier exist (Steps 3 and 4, reviewed). The macOS shell
+exists (Step 5, findings reviewed, awaiting manual checks) and the native tier
+exists (Step 6, awaiting manual checks and review). The Linux and Windows shells do not
+(Step 7, not started). See "Core crates", "WASM tier",
 "macOS shell" and "Native tier" below for what is true today.
 
 ## Goals
@@ -105,15 +106,19 @@ until the manual checks pass.
 - One non-activating panel at the status bar level, on the notch or, on a
   screen without one, as a notch-like shape at the top centre. It opens on
   hover or click, grows to fit its content, shows circles around it (settings,
-  module list, and modules the user assigns), and hides on sleep, user switching and
+  addon list, and addons the user assigns), and hides on sleep, user switching and
   full screen on a screen without a notch. Documented APIs only.
 - It renders the resolved widget tree in SwiftUI, with an addon's `header`
   node beside the camera housing, sends widget events back by
   node `id`, and provides `ui.text-input`, `clipboard.write`, `storage.secret`
   (keychain) and `net.http` (`URLSession`, no redirects). Not `system.metrics`
   (see the findings).
-- A settings window (circle assignments, addon list with one badge per OS,
-  import, quit) and the import confirmation window.
+- A settings window (circle assignments, addon list with one badge per OS
+  and a toggle per optional capability, import, uninstall, quit) and the import
+  confirmation window.
+- Uninstall applies to imported addons of both tiers: the addon is stopped,
+  its data and keychain items are deleted, its import folder is never touched.
+  Bundled addons can only be disabled.
   Host strings come from a String Catalog in English and French.
 
 ### Native tier
@@ -134,8 +139,8 @@ findings in [native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md). Unstable
   and nothing of the shell.
 - The UI is the widget tree, as for WASM. No native view is embedded.
 - The macOS shell inspects the binary (signature, Hardened Runtime, App
-  Sandbox entitlement, download quarantine, SHA-256) for the confirmation;
-  the core pins the hash and asks again when it changes.
+  Sandbox entitlement, download quarantine, SHA-256 of the binary and of every package file)
+  for the confirmation; the core pins the hash and asks again when it changes.
 - `addons-native/`: terminal (Rust) and music (Swift).
 
 ## Shells (native, per OS)
@@ -166,9 +171,12 @@ C ABI.
 ## Compatibility badges
 
 The host shows a badge per OS next to each addon, so the user sees where it
-works. How badges are computed is open. The inputs under consideration are the
-capabilities an addon requires, the capabilities each shell provides, and, for
-native addons, the binaries that are shipped.
+works. Badges are computed as in [specs/MANIFEST.md](specs/MANIFEST.md) section 4
+(decided), from the capabilities an addon requires or uses optionally, the
+capabilities each shell provides, the host API version and, for native addons,
+the binaries shipped. The code is `crates/pandore-core/src/compatibility.rs`.
+The static table for other OSes (`crates/pandore-core/data/platforms.toml`) has
+no entry yet, so every OS other than the running one reads "unknown".
 
 ## Kept from the earlier design
 
@@ -189,6 +197,8 @@ specification ([specs/MANIFEST.md](specs/MANIFEST.md), sections 2 to 7 decided):
 ## Open points
 
 See the open questions in [DECISIONS.md](DECISIONS.md). They cover the widget
-vocabulary details for WASM addons, the native addon contract, the Linux and
-Windows shells, the build entry point for the shells, license enforcement, addon
-removal and update, and the long-term WASM runtime.
+vocabulary details for WASM addons, the Linux and Windows shells, what is left
+of the build entry point for the shells, license enforcement, addon update, the
+long-term WASM runtime, `system.metrics` on macOS, keyboard access to the
+panel, HTTP headers and blocking services, package format and trust, and a few
+limits.

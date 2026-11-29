@@ -1,5 +1,8 @@
 # Step 6: manual checks on a real Mac
 
+> Manual checklist of Step 6, filled by the owner. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Checks for the owner. Every item is **unverified** until its result is filled
 in. Plan: [NATIVE-PLAN.md](NATIVE-PLAN.md). Findings:
 [NATIVE-FINDINGS.md](NATIVE-FINDINGS.md).
@@ -50,16 +53,16 @@ checks: that would test something other than what users get.
 | 13 | Valid identity (only if the owner has one; do not create one for this) | Sign a copy with that identity and import it. | "Signed" and the Team ID shown as reported. | |
 | 14 | Music | Download `pandore-music.zip` with Safari, extract, import. | Confirmation as in 3; both media permissions carry the orange line. | |
 | 15 | Music installed, Music app closed | Open the panel. | "The Music app is not open." No Automation prompt. | |
-| 16 | | Open the Music app (not another player: Deezer and other non-scriptable apps are not read, see findings) and play a song. Wait 2 s. | Note the Automation prompt: which app it names (Pandore, osascript, or another). After allowing: title and artist. After refusing: "macOS did not allow access…". | |
-| 16b | Music app closed, Deezer (or another player) playing | Open the panel, wait 2 s. | The title and artist from the system Now Playing, no control buttons (DECISIONS.md exception). | |
+| 16 | | Open the Music app (other players: see 16b) and play a song. Wait 2 s. | Note the Automation prompt: which app it names (Pandore, osascript, or another). After allowing: title and artist. After refusing: "macOS did not allow access…". | |
+| 16b | Music app closed, Deezer (or another player) playing | Open the panel, wait 2 s. | The title and artist from the system Now Playing (DECISIONS.md exception). Control buttons only when `media.control` is granted (see 17). | |
 | 17 | media.control granted | Press Next, Play or pause. | Music changes track or pauses. With the toggle off, no buttons. | Owner, 2026-11-29: works with Spotify, the Music app and Deezer (system route), toggle turned on in the addon list; the panel updates with a visible delay. |
 | 18 | Revoke | In System Settings, Privacy and Security, Automation, turn off the entry from item 16. | The addon shows the "did not allow" text within a few seconds. | |
 | 19 | Crash recovery | Import the crash fixture package written by `cargo test -p pandore-native-tests` (under the system temporary folder, `pandore-testshell/<pid>-native-*/org.example.crash`), confirm. Enable it again twice from the settings. | "The addon was ended by the system (signal 6)." each time; Pandore stays up; the third failure shows it quarantined; enabling again asks for the warning first. | |
 | 20 | Hang | Same with the hang fixture (`org.example.hang`). | After about 5 s: "The addon stopped answering and was ended." `pgrep` finds no fixture process. | |
 | 21 | Wrong architecture | Import the `org.example.lie` package from the same test run. | Badge macOS "Does not work", reason "no code for this processor"; enabling refused; never started. | |
 | 22 | System language French | Repeat 3 and 15. | Every visible text French; no key shown. | |
-| 24 | An imported addon (terminal or AI chat) with stored data | Settings, Uninstall… on it, read the alert, confirm. | The alert says the import folder is kept. The addon leaves the list, its import folder is still there, `ls ~/Library/Application\ Support/io.github.d1oscur3s.pandore/addons/` no longer lists its id, and for AI chat Keychain Access no longer shows its item. Importing the folder again asks for confirmation again. Bundled Notes has no Uninstall button. | |
 | 23 | VoiceOver on | Move through the confirmation window of 3. | Each warning, binary line and signature row is read. | |
+| 24 | An imported addon (terminal or AI chat) with stored data | Settings, Uninstall… on it, read the alert, confirm. | The alert says the import folder is kept. The addon leaves the list, its import folder is still there, `ls ~/Library/Application\ Support/io.github.d1oscur3s.pandore/addons/` no longer lists its id, and for AI chat Keychain Access no longer shows its item. Importing the folder again asks for confirmation again. Bundled Notes has no Uninstall button. | |
 
 ## Not covered here
 

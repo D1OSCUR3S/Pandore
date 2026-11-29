@@ -1,5 +1,8 @@
 # macOS shell: findings of Step 5
 
+> Working file of Step 5, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 What building the macOS shell showed. Everything here is a proposal. Nothing
 in [../DECISIONS.md](../DECISIONS.md) or [../specs/MANIFEST.md](../specs/MANIFEST.md)
 was changed by this step.
@@ -79,7 +82,8 @@ removed.
     `AppModel`, notch geometry, the open and close state machine, host string
     lookup.
   - `PandoreShell`: the bridge, services, the notch panel and controller, the
-    tree renderer, the addon list, the confirmation window, the status item.
+    tree renderer, the addon list, the confirmation window, the status item
+    (removed later, see "Owner feedback").
   - `Resources/Localizable.xcstrings`: 159 keys, en and fr, compiled into the
     app by `xcstringstool`. `Info.plist`. App and status icons are made from
     `docs/assets/brand` at build time.
@@ -288,6 +292,12 @@ so the agent used System Events and `screencapture` only.
   platform conditionals.
 
 ## Proposed DECISIONS.md edits, one by one
+
+Status, 2026-11-29: edits 1, 2, 3, 5 and 6 are recorded in DECISIONS.md ("macOS
+shell from Step 5"). Edit 4 stays open until manual checks 14 to 16 pass, and
+edit 7 is an open question ("`system.metrics` on macOS"). Edit 8: the palette
+and the event list are in DECISIONS.md, alt text is an open point. Edit 9 waits
+on the manual checks.
 
 1. **Build entry point for the macOS shell** (from "Build entry point for the
    shells", open): "SwiftPM package in `shells/macos`, driven by

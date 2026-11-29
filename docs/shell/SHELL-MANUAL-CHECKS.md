@@ -1,5 +1,8 @@
 # Step 5: manual checks on a real Mac
 
+> Manual checklist of Step 5, filled by the owner. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Checks for the owner. Every item is **unverified** until its result is filled
 in. Plan: [SHELL-PLAN.md](SHELL-PLAN.md). Findings: [SHELL-FINDINGS.md](SHELL-FINDINGS.md).
 
@@ -17,7 +20,7 @@ at the screen. They still need the owner's result.
    `~/Library/Application Support/io.github.d1oscur3s.pandore`.
 3. For the AI chat and quarantine checks, the packages are assembled by the
    test shell: run `cargo test -p pandore-testshell` once, then import a
-   package folder (see items 30 and 34).
+   package folder (see item 37).
 4. Quit with Ctrl-C in the terminal or "Quit Pandore" in the settings window
    (top left circle of the open panel).
 

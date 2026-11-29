@@ -1,5 +1,9 @@
 # Step 5: open questions
 
+> Working file of Step 5, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+> Status, 2026-11-29: the validated answers are now recorded in DECISIONS.md.
+
 Questions found while planning the macOS shell ([SHELL-PLAN.md](SHELL-PLAN.md)).
 On 2026-11-26 the owner asked for the best option to be chosen, then
 validated the plan with every "Proposed" answer below. They are used by the
@@ -135,6 +139,8 @@ Open in DECISIONS.md.
 - Options: one addon shown at a time with a selector row; all stacked; one
   addon per display.
 - Proposed: one at a time with a selector row of buttons.
+
+Replaced by the owner on 2026-11-26: circles around the open panel (see S7).
 
 ## S15. Host string parameters
 

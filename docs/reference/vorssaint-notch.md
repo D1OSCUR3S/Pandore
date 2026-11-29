@@ -156,4 +156,5 @@ They are pointers, not decisions:
 - Core Animation for animating a shape separately from layout.
 
 Whether the same behaviour is reachable with documented APIs only is a question
-for the first spike (see the open question "First spike" in [../DECISIONS.md](../DECISIONS.md)).
+for the first spike (see Step 2 in [../ROADMAP.md](../ROADMAP.md) and the
+[first spike findings](../spikes/first-spike-findings.md)).

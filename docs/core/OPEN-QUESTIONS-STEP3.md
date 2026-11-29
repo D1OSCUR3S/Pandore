@@ -1,5 +1,8 @@
 # Step 3: open questions
 
+> Working file of Step 3, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Questions the specification, DECISIONS.md and the spike findings do not settle,
 found while planning the core ([CORE-PLAN.md](CORE-PLAN.md)).
 
