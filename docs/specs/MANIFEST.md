@@ -170,7 +170,7 @@ The manifest is the same for both tiers (decided). Only these points differ:
 |---|---|---|
 | What is shipped | One module for every OS. | One binary per OS and architecture. |
 | Entry point | `entry.module` | `binaries[].entry`, meaning open. |
-| Capability enforcement | The host is the only way out of the sandbox, so a capability not granted cannot be used. | Native code can call the OS directly. Declared capabilities are a disclosure the user consents to. Whether the host can enforce them depends on the native addon contract (open). |
+| Capability enforcement | The host functions are the only way out of the module, so a capability not granted cannot be used. | Native code can call the OS directly. Declared capabilities are a disclosure the user consents to. Whether the host can enforce them depends on the native addon contract (open). |
 | Badge input | Capabilities only. | Capabilities and shipped binaries. |
 
 This difference in enforcement is why the import confirmation shows a stronger
