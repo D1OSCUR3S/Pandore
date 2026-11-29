@@ -31,7 +31,7 @@ Other documents:
 
 ## Decided
 
-Stated by the project owner, 2026-11-25.
+Stated by the project owner on 2026-11-25, unless an entry gives another date.
 
 ### Project and license
 
@@ -76,8 +76,8 @@ Stated by the project owner, 2026-11-25.
   permissions as any other addon.
 - The confirmation before an imported addon is installed shows a stronger warning
   for native addons.
-- Reference addons planned to test the specification against: terminal, notes,
-  metrics, music, AI chat.
+- Reference addons to test the specification against: notes, metrics and AI
+  chat (WASM), terminal and music (native). All five exist.
 
 ### Kept from the earlier design
 
@@ -342,8 +342,8 @@ Decided by the owner on 2026-11-28, for both tiers
 - A bundled addon cannot be uninstalled, only disabled.
 - Importing an addon whose `id` is installed is refused.
 
-The first spike was built and run (see its findings). The core exists in
-`crates/` (Step 3, awaiting review).
+The first spike was built and run (see its findings). Step status is in
+[ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -353,15 +353,15 @@ Nothing below is decided. Options are listed to frame the choice.
 
 ### Widget vocabulary for WASM addons
 
-The model, the node list and the limits are decided in
-[specs/MANIFEST.md](specs/MANIFEST.md) section 5, with the widget tree rules
-above. Still open:
+The model and the node list are decided in [specs/MANIFEST.md](specs/MANIFEST.md)
+section 5, with the widget tree rules above. The limits and the color palette
+are decided under "WASM tier from Step 4". Still open:
 
 - A diff or the whole tree for large or fast-changing trees (a terminal grid, a
   log), and the update rate the round trip supports.
 - How keyboard focus moves into the panel for `text-input`, given the focus rules
   of a non-activating panel on macOS.
-- Animation, image size and memory limits.
+- Animation and image size limits.
 - Later additions: drag and drop, rich text, charts, a styled character grid.
 
 ### Linux and Windows shells
