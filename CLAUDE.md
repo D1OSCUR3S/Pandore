@@ -61,7 +61,8 @@ Other documents:
 - Never claim that something was built, run or tested unless it was run in the
   same session, with the command, its output and the machine.
 - Dependencies follow the decided license list in `docs/DECISIONS.md`, pinned
-  exactly, each listed with its license in `docs/core/CORE-PLAN.md`.
+  exactly, each listed with its license in `docs/core/CORE-PLAN.md` section 6,
+  and `libc` in `docs/native/NATIVE-PLAN.md` section 12.
 - Every string the core shows to users is a localization key plus parameters.
 
 ## Commands

@@ -105,7 +105,7 @@ until the manual checks pass.
 - One non-activating panel at the status bar level, on the notch or, on a
   screen without one, as a notch-like shape at the top centre. It opens on
   hover or click, grows to fit its content, shows circles around it (settings,
-  module list, and modules the user assigns), and hides on sleep, user switching and
+  addon list, and addons the user assigns), and hides on sleep, user switching and
   full screen on a screen without a notch. Documented APIs only.
 - It renders the resolved widget tree in SwiftUI, with an addon's `header`
   node beside the camera housing, sends widget events back by
@@ -134,8 +134,8 @@ findings in [native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md). Unstable
   and nothing of the shell.
 - The UI is the widget tree, as for WASM. No native view is embedded.
 - The macOS shell inspects the binary (signature, Hardened Runtime, App
-  Sandbox entitlement, download quarantine, SHA-256) for the confirmation;
-  the core pins the hash and asks again when it changes.
+  Sandbox entitlement, download quarantine, SHA-256 of the binary and of every package file)
+  for the confirmation; the core pins the hash and asks again when it changes.
 - `addons-native/`: terminal (Rust) and music (Swift).
 
 ## Shells (native, per OS)

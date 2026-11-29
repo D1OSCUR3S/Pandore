@@ -88,7 +88,7 @@ the UI description they produce.
 - Needs: widget vocabulary decided, runtime chosen.
 - Output: a small set of reference addons, written to prove the capabilities:
   notes, metrics and AI chat. Terminal does not fit the WASM tier; music was
-  not built.
+  not built as a WASM addon (it is a native addon, Step 6).
 
 Risk: a vocabulary too small to be useful, or too large to keep portable.
 
