@@ -10,14 +10,16 @@ complex native addons per OS.
 
 ## Status
 
-The Rust core exists (Step 3 of the roadmap), the WASM tier with three
-reference addons exists (Step 4), a macOS shell exists (Step 5), and the native
-tier with two reference addons exists (Step 6, terminal in Rust and music in
-Swift); all four await review by the owner, and the shell and the native tier
-await manual checks on a real Mac
-([docs/shell/SHELL-MANUAL-CHECKS.md](docs/shell/SHELL-MANUAL-CHECKS.md),
-[docs/native/NATIVE-MANUAL-CHECKS.md](docs/native/NATIVE-MANUAL-CHECKS.md)). The
-API and the addon ABI are unstable (0.x). Nothing is released.
+Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
+
+- Steps 3 to 6 exist and await review by the owner: the Rust core, the WASM
+  tier with three reference addons, the macOS shell, and the native tier with
+  two reference addons (terminal in Rust, music in Swift).
+- The shell and the native tier also await manual checks on a real Mac
+  ([docs/shell/SHELL-MANUAL-CHECKS.md](docs/shell/SHELL-MANUAL-CHECKS.md),
+  [docs/native/NATIVE-MANUAL-CHECKS.md](docs/native/NATIVE-MANUAL-CHECKS.md)).
+- Step 7 (Linux and Windows) is not started.
+- The API and the addon ABI are unstable (0.x). Nothing is released.
 
 The core builds and its tests pass when run by the agent on macOS 27.0.1,
 arm64, rustc 1.97.1, with the `wasm32-unknown-unknown` target installed
