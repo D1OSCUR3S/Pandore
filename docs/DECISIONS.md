@@ -47,6 +47,14 @@ Stated by the project owner, 2026-11-25.
 - Clean-room policy: upstream code is never pasted into this repository or into
   prompts. Implementation starts from Apple documentation and the reference notes.
   Any exception is written here first.
+- Exception, decided by the owner on 2026-11-29: the Music reference native
+  addon (`addons-native/music`) may read the system Now Playing through the
+  private framework MediaRemote, loaded by Apple's `/usr/bin/perl` (a process
+  macOS still answers), as a fallback when the Music app has nothing to show.
+  Read only: controls go to the Music app through Apple Events. The code is
+  written for Pandore, nothing is taken from another project. The core and the
+  shells stay on documented APIs. It reads what any app plays, and Apple can
+  close the route in any update (evidence: docs/native/NATIVE-FINDINGS.md).
 
 ### Technology
 
