@@ -648,11 +648,14 @@ which this file does not have.
 | D14 | applied | `docs(spec): do not call the wasm tier a sandbox` |
 | D15 | applied: open markers, `api` examples, `entry`, provider `os`, section 7 native and quarantine rules, native confirmation fields, a note on code states. Limits, colors and events stay in DECISIONS.md | `docs(spec): align open points with the recorded decisions` |
 | Follow-up | references to the renamed headings in ROADMAP and ARCHITECTURE; status lines in working files | `docs: follow the recorded decisions in roadmap and architecture`, `docs: mark findings edits as recorded in decisions`, `docs(decisions): keep the spike note under first spike code` |
-| D9 | **not applied**: only the owner can say whether Steps 3 to 5 are reviewed | |
-| D10 | **not applied**: depends on D9 | |
+| D9 | applied after the owner's answer (2026-11-29: yes for Steps 3, 4 and 5). Step 5 stays "awaiting manual verification"; Step 6 stays "awaiting review" | `docs(roadmap): mark steps 3 and 4 and the step 5 findings as reviewed` |
+| D10 | applied: `spikes/first-spike/` deleted (26 files), `docs/spikes/` kept | `chore(spikes): delete the first spike after the step 3 review` |
 | D11, D12, D13, D16 | **not applied**, as recommended (code comments and the build point to these paths; answered questions stay as history) | |
 
 Checks after D: 220 relative links, 0 broken; 0 files changed outside Markdown;
 0 em or en dashes added. Lines removed from `docs/DECISIONS.md`: 34, all
 replaced in the same change (see `git diff origin/dev -- docs/DECISIONS.md`).
 No decision was added that is not in a working file as validated by the owner.
+
+The stale untracked copy of this report in the old local checkout
+(`/home/user/pandore/docs/CLEANUP-REPORT.md`) was deleted on the owner's request.
