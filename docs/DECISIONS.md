@@ -328,6 +328,19 @@ NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
   also build the Swift music addon and the native packages, and
   `shells/macos/build.sh native-archive` zips them.
 
+### Addon removal
+
+Decided by the owner on 2026-11-28, for both tiers
+([native/OPEN-QUESTIONS-STEP6.md](native/OPEN-QUESTIONS-STEP6.md), N8). Evidence:
+[native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md), "Uninstall".
+
+- An imported addon can be uninstalled: it is stopped, its grants, pins and
+  failure history are forgotten, its `storage.kv` data is deleted, and the
+  shell deletes its keychain items. The folder it was imported from is never
+  touched.
+- A bundled addon cannot be uninstalled, only disabled.
+- Importing an addon whose `id` is installed is refused.
+
 The first spike was built and run (see its findings). The core exists in
 `crates/` (Step 3, awaiting review).
 
@@ -372,11 +385,11 @@ The accepted list and the lock file check are decided above. Still open: the too
 that enforces it in continuous integration, and how Swift dependencies are
 checked.
 
-### Addon removal and update
+### Addon update
 
-Whether a WASM addon can be unloaded or replaced while the app runs, and what a
-native addon needs, is open. It also decides grants after an update that adds
-capabilities, and whether an update clears quarantine.
+Removal is decided above. Still open: how an installed addon is updated, whether
+a WASM addon can be replaced while the app runs, grants after an update that adds
+capabilities, and whether an update clears the crash-guard quarantine.
 
 ### WASM runtime and module format, long term
 
