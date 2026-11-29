@@ -6,6 +6,10 @@
 // without breaking it. `media.now-playing` and `media.control` are taken from
 // the OS: Pandore cannot limit them, and the addon only respects the
 // `media.control` toggle because it chooses to.
+//
+// Fallback (exception in docs/DECISIONS.md, 2026-11-29): when the Music app
+// has nothing to show, it reads the system Now Playing (any player) through
+// nowplaying.dylib loaded into /usr/bin/perl. Read only.
 
 import CPandoreNative
 import Foundation
@@ -15,6 +19,8 @@ struct Now {
     var status = "music.not-running"
     var title: String?
     var artist: String?
+    /// Read from the system Now Playing, not the Music app: no controls.
+    var fromSystem = false
 }
 
 nonisolated(unsafe) var now = Now()
@@ -52,7 +58,7 @@ func render() {
         children.append(["type": "text", "text": key(now.status), "color": "secondary"])
     }
     let (_, granted) = call("granted", ["name": "media.control"])
-    if granted as? Bool == true, now.title != nil {
+    if granted as? Bool == true, now.title != nil, !now.fromSystem {
         children.append(["type": "row", "children": [
             ["type": "button", "id": "previous", "label": key("music.previous")],
             ["type": "button", "id": "play-pause", "label": key("music.play-pause")],
@@ -109,8 +115,33 @@ func refresh() {
         case let .failure(e) where e.number == -1743: now = Now(status: "music.not-allowed")
         case .failure: now = Now(status: "music.error")
         }
+        if now.title == nil, let system = systemNowPlaying() { now = system }
         render()
     }
+}
+
+/// The fallback of the DECISIONS.md exception: the system Now Playing, read
+/// by nowplaying.dylib inside /usr/bin/perl. Nil when nothing plays or the
+/// route stopped working.
+func systemNowPlaying() -> Now? {
+    let lib = FileManager.default.currentDirectoryPath + "/lib/nowplaying.dylib"
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+    p.arguments = ["-e", "use DynaLoader; DynaLoader::dl_load_file($ARGV[0], 0) or exit 1;", lib]
+    let out = Pipe()
+    p.standardOutput = out
+    p.standardError = FileHandle.nullDevice
+    do { try p.run() } catch { return nil }
+    let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    p.waitUntilExit()
+    var fields: [String: String] = [:]
+    for line in text.split(separator: "\n") {
+        let pair = line.split(separator: "=", maxSplits: 1)
+        if pair.count == 2 { fields[String(pair[0])] = String(pair[1]) }
+    }
+    guard let title = fields["title"], !title.isEmpty else { return nil }
+    return Now(status: fields["playing"] == "1" ? "music.playing" : "music.paused",
+               title: title, artist: fields["artist"], fromSystem: true)
 }
 
 func control(_ command: String) {

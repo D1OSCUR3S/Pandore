@@ -141,6 +141,7 @@ impl HttpTransport for ScriptedHttp {
 pub struct TestInspector {
     pub signature: Mutex<Signature>,
     pub app_sandbox: std::sync::atomic::AtomicBool,
+    pub download_quarantine: std::sync::atomic::AtomicBool,
 }
 
 impl Default for TestInspector {
@@ -148,16 +149,44 @@ impl Default for TestInspector {
         TestInspector {
             signature: Mutex::new(Signature::AdHoc),
             app_sandbox: Default::default(),
+            download_quarantine: Default::default(),
         }
     }
 }
 
 impl BinaryInspector for TestInspector {
-    fn inspect(&self, path: &Path) -> Result<BinaryInspection, ServiceError> {
-        let bytes = std::fs::read(path).map_err(|e| ServiceError(e.to_string()))?;
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for b in bytes {
-            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+    fn inspect(&self, path: &Path, package: &Path) -> Result<BinaryInspection, ServiceError> {
+        let fnv = |bytes: &[u8], mut h: u64| {
+            for b in bytes {
+                h = (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3);
+            }
+            h
+        };
+        let read = |p: &Path| std::fs::read(p).map_err(|e| ServiceError(e.to_string()));
+        let h = fnv(&read(path)?, 0xcbf2_9ce4_8422_2325);
+        let mut files = Vec::new();
+        let mut dirs = vec![package.to_path_buf()];
+        while let Some(d) = dirs.pop() {
+            for e in std::fs::read_dir(&d).map_err(|e| ServiceError(e.to_string()))? {
+                let p = e.map_err(|e| ServiceError(e.to_string()))?.path();
+                if p.is_dir() {
+                    dirs.push(p)
+                } else {
+                    files.push(p)
+                }
+            }
+        }
+        files.sort();
+        let mut ph: u64 = 0xcbf2_9ce4_8422_2325;
+        for f in files {
+            ph = fnv(
+                f.strip_prefix(package)
+                    .unwrap()
+                    .to_string_lossy()
+                    .as_bytes(),
+                ph,
+            );
+            ph = fnv(&read(&f)?, ph);
         }
         Ok(BinaryInspection {
             signature: *self.signature.lock().unwrap(),
@@ -165,8 +194,9 @@ impl BinaryInspector for TestInspector {
             identifier: None,
             hardened_runtime: false,
             app_sandbox: self.app_sandbox.load(Ordering::Relaxed),
-            download_quarantine: false,
+            download_quarantine: self.download_quarantine.load(Ordering::Relaxed),
             sha256: format!("{h:016x}"),
+            package_sha256: format!("{ph:016x}"),
         })
     }
 }
@@ -186,6 +216,8 @@ pub struct Options {
     pub wasm: WasmSettings,
     /// The native runtime, or none.
     pub native: Option<NativeSettings>,
+    /// The bundled addons folder, if any.
+    pub bundled: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -201,6 +233,7 @@ impl Default for Options {
             settings: Settings::default(),
             wasm: WasmSettings::DEFAULT,
             native: Some(NativeSettings::DEFAULT),
+            bundled: None,
         }
     }
 }
@@ -224,7 +257,7 @@ impl Platform for TestShell {
         self.data.clone()
     }
     fn bundled_dir(&self) -> Option<PathBuf> {
-        None
+        self.options.bundled.clone()
     }
     fn user_locales(&self) -> Vec<String> {
         self.options.locales.clone()

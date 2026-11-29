@@ -14,9 +14,31 @@ import Security
 /// says nothing about whether macOS applies it to a child of Pandore (the
 /// test N-T11 saw such a child ended at start).
 enum Inspector {
-    static func inspect(path: String) -> BinaryInspection? {
+    /// SHA-256 over every regular file of the package: each relative path,
+    /// a NUL, its bytes, a NUL, in path order (pandore.h). Nil if one cannot
+    /// be read.
+    static func packageHash(_ package: URL) -> String? {
+        let root = package.standardizedFileURL.path
+        let e = FileManager.default.enumerator(at: package, includingPropertiesForKeys: [.isRegularFileKey])
+        var files: [(String, URL)] = []
+        while let url = e?.nextObject() as? URL {
+            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+            let rel = String(url.standardizedFileURL.path.dropFirst(root.count + 1))
+            files.append((rel, url))
+        }
+        var hash = SHA256()
+        for (rel, url) in files.sorted(by: { $0.0 < $1.0 }) {
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+            hash.update(data: Data(rel.utf8) + [0])
+            hash.update(data: data + [0])
+        }
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func inspect(path: String, package: String) -> BinaryInspection? {
         let url = URL(fileURLWithPath: path)
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+              let packageSha256 = packageHash(URL(fileURLWithPath: package)) else { return nil }
         let sha256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         let quarantined = (try? url.resourceValues(forKeys: [.quarantinePropertiesKey]))?
             .quarantineProperties != nil
@@ -51,14 +73,17 @@ enum Inspector {
         }
         return BinaryInspection(signature: signature, teamId: teamId, identifier: identifier,
                                 hardenedRuntime: hardened, appSandbox: sandbox,
-                                downloadQuarantine: quarantined, sha256: sha256)
+                                downloadQuarantine: quarantined, sha256: sha256,
+                                packageSha256: packageSha256)
     }
 
     static func install(into cb: inout PandoreCallbacks) {
         cb.inspect_binary = { _, ptr, len, out in
             guard let ptr else { return false }
-            let path = String(decoding: UnsafeBufferPointer(start: ptr, count: len), as: UTF8.self)
-            guard let result = Inspector.inspect(path: path),
+            let request = Data(UnsafeBufferPointer(start: ptr, count: len))
+            guard let paths = try? JSONSerialization.jsonObject(with: request) as? [String: String],
+                  let binary = paths["binary"], let package = paths["package"],
+                  let result = Inspector.inspect(path: binary, package: package),
                   let json = try? JSONEncoder().encode(result) else { return false }
             json.withUnsafeBytes { raw in
                 pandore_buf_set(out, raw.bindMemory(to: UInt8.self).baseAddress, raw.count)

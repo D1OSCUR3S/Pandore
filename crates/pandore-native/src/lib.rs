@@ -363,7 +363,7 @@ fn run(
                 return fail(&mut process, f);
             }
             Ok(Inbox::BadFrame(e)) => return fail(&mut process, Failure::Protocol(e)),
-            Err(RecvTimeoutError::Timeout) => return fail(&mut process, Failure::Unresponsive),
+            Err(RecvTimeoutError::Timeout) => return fail(&mut process, Failure::NotStarted),
         }
     };
     if let Err(why) = check_hello(&answer, &api_req) {

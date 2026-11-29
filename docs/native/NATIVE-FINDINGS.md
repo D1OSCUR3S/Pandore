@@ -230,6 +230,115 @@ Each needs the owner's validation.
 12. **Step 4 and 5 edits** still pending: the 11 of WASM-FINDINGS and the 9
     of SHELL-FINDINGS.
 
+## Owner manual checks, 2026-11-28
+
+- **Download quarantine** (check 2): a zip downloaded with Safari and
+  extracted with Archive Utility keeps `com.apple.quarantine` on the binary.
+- **Gatekeeper** (check 4): macOS blocked the ad hoc signed, downloaded
+  `pandore-terminal` with its dialog "Apple could not verify…". Pandore was
+  not affected and counted one failure.
+- **Inspector on a real binary** (seen by the agent): the pinned SHA-256 and
+  `ad-hoc` match `shasum -a 256` and `codesign -dv`.
+
+### Gatekeeper block reads as a hang
+
+While macOS holds the blocked binary, it never answers the handshake. After
+5 s the core ends it as `Unresponsive`, and the user reads "The addon stopped
+answering and was ended.", which blames the addon for what the system did.
+The core cannot tell a Gatekeeper block from a slow start with documented
+APIs. Options, for the owner:
+
+1. A separate failure for "no answer to the handshake", with a text that
+   names both causes ("did not start in time; macOS may have blocked it, see
+   its message").
+2. Before starting a binary that carries the download quarantine, show that
+   macOS may block it, in the confirmation.
+3. Both.
+
+Owner's choice, 2026-11-28: 3, applied. `Failure::NotStarted`
+(`addon.failure.not-started`, "The addon did not start in time. If macOS
+showed a message about it, macOS blocked it.") for a handshake timeout, test
+`no_handshake_is_not_started_not_unresponsive`; and
+`ConfirmationRequest.quarantine_notice` (`import.notice.may-be-blocked`) when
+the binary carries the download quarantine, test
+`a_downloaded_binary_gets_the_may_be_blocked_notice`. Manual check 4 is to
+run again with this build.
+
+## Uninstall (owner's request, 2026-11-28)
+
+Manual checks showed no way to remove an imported addon. The owner chose:
+for imported addons, forget it and delete its data, but never touch the
+folder it was imported from; bundled addons can only be disabled.
+
+- Core: `ShellInput::Uninstall { id }` stops the addon, clears its marker,
+  deletes `addons/<id>/`, forgets its state, and sends
+  `ShellMessage::Uninstalled { id }`. A bundled addon gets
+  `addon.error.cannot-uninstall-bundled`. An addon with a confirmation open
+  is left alone. Tests: `crates/pandore-testshell/tests/uninstall.rs`
+  (data deleted, state forgotten, import folder kept, import asks again;
+  bundled refused).
+- Shell: an "Uninstall…" button on imported addons, an alert saying the
+  import folder is kept, then the addon's keychain items are deleted
+  (`SecItemDelete` on its service). Not run on screen; Swift test
+  `testUninstallRoundTrip` checks the messages only.
+- Applies to both tiers. Proposed DECISIONS.md edit: replace the open
+  question "Addon removal and update" with this rule for removal; update
+  stays open.
+
+## Music: which players can be read (owner check, 2026-11-28)
+
+The owner played music in Deezer and the Music addon showed nothing. That is
+the addon's limit, not a failure: it reads only the Music app, through Apple
+Events. Deezer offers no AppleScript dictionary known to the project.
+
+- Reading what any app plays (the system "Now Playing") needs MediaRemote, a
+  private framework. The rules forbid it, and no documented API was found:
+  `MPNowPlayingInfoCenter` only publishes the calling app's own playback.
+- So on macOS, with documented APIs only, `media.now-playing` and
+  `media.control` work only for players that are scriptable through Apple
+  Events. The Music addon covers the Music app; Spotify is scriptable too
+  but is not added (owner's choice, 2026-11-28). Deezer, web players and other
+  non-scriptable apps cannot be read.
+- Proposed spec change, section 3: for macOS, the plausibility of
+  `media.now-playing` and `media.control` reads "only for players scriptable
+  through Apple Events; the system Now Playing needs a private framework".
+- Using the system Now Playing would need an exception to "no private API",
+  written in DECISIONS.md first. Not proposed: on 2026-11-29 a probe outside
+  the repository (macOS 27.0.1, arm64) loaded MediaRemote and called
+  `MRMediaRemoteGetNowPlayingInfo` while Deezer was playing and shown in
+  Control Center. It answered with an empty dictionary: macOS does not give
+  this data to an ordinary process. The known way around it has an
+  Apple-signed tool load the framework for the app, borrowing that tool's
+  access; that weakens a macOS restriction, so the option is stopped, as the
+  Step 6 rules require.
+- On the owner's request, the same day, that route was tested once, outside
+  the repository, with code written for the test (nothing taken from another
+  project): a small library that calls `MRMediaRemoteGetNowPlayingInfo` when
+  it loads, loaded by `/usr/bin/perl`. With Deezer playing, the direct call
+  answered with 0 keys, and the call made inside `/usr/bin/perl` answered with
+  13 keys, including the title and artist. So the route works on macOS 27.0.1
+  today.
+- The owner then decided an exception, written in DECISIONS.md (2026-11-29),
+  and it is applied: when the Music app has nothing to show, the addon runs
+  `/usr/bin/perl` to load `lib/nowplaying.dylib` (from
+  `addons-native/music/nowplaying.c`, built by `build.sh`), which prints the
+  title, artist and playing state. Read only: no controls are shown for that
+  source. Evidence: `build.sh` then
+  `PANDORE_MUSIC_EXPECT=Suzume cargo test -p pandore-native-tests --test swift_music -- --ignored --nocapture`
+  with Deezer playing showed the tree "Music", "Suzume", "Kokwak" and no
+  buttons, although `media.control` was granted.
+- Risks of this exception: Apple can close the route in any macOS update
+  (the addon then falls back to "not open"); and it reads what any app plays.
+- Every file of a native package is now pinned, not only the binary (owner's
+  request, 2026-11-29): `BinaryInspection.package_sha256`, SHA-256 over each
+  regular file's relative path and bytes in path order, computed by the
+  shell, stored with the grants and compared at each start. A changed
+  `lib/nowplaying.dylib`, manifest or string file asks again. Test
+  `a_changed_package_file_asks_again` (test inspector, FNV). The Swift hash
+  itself is not run by any test: manual check 11 covers it. State written
+  before this change has no package hash and is not compared until the next
+  confirmation.
+
 ## Residual risks, in plain words
 
 - A native addon can do anything a program you run can do: read and send

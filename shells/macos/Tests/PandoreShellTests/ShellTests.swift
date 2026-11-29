@@ -50,12 +50,20 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(r.tier, .native)
         XCTAssertEqual(r.nativeWarning?.key, "import.warning.native")
         XCTAssertEqual(r.unsandboxedWarning?.key, "import.warning.native-unsandboxed")
+        XCTAssertEqual(r.quarantineNotice?.key, "import.notice.may-be-blocked")
         XCTAssertEqual(r.binaries, [BinaryLine(os: "macos", arch: "arm64", local: true)])
         XCTAssertEqual(r.inspection?.signature, .adHoc)
         XCTAssertEqual(r.inspection?.downloadQuarantine, true)
         XCTAssertEqual(r.required.first { $0.capability == "process.pty" }?.disclosedOnly, true)
         XCTAssertEqual(r.optional.first?.disclosedOnly, false)
         XCTAssertEqual(r.badges["linux"]?.state, .noBinary)
+    }
+
+    func testUninstallRoundTrip() throws {
+        let m = try ShellMessage.decode(Data(#"{"Uninstalled":{"id":"org.x.y"}}"#.utf8))
+        XCTAssertEqual(m, .uninstalled(id: "org.x.y"))
+        let json = String(decoding: ShellInput.uninstall(id: "org.x.y").json(), as: UTF8.self)
+        XCTAssertEqual(json, #"{"Uninstall":{"id":"org.x.y"}}"#)
     }
 
     func testAddonListDecodesInOsOrder() throws {

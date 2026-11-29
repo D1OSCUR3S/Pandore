@@ -18,6 +18,23 @@
         }
       }
     },
+    "addon.error.cannot-uninstall-bundled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Addons that come with Pandore cannot be uninstalled. Disable it instead."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les extensions fournies avec Pandore ne peuvent pas être désinstallées. Désactivez-la plutôt."
+          }
+        }
+      }
+    },
     "addon.failure.bad-tree": {
       "extractionState": "manual",
       "localizations": {
@@ -116,6 +133,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "L'extension a utilisé plus de mémoire que permis et a été arrêtée."
+          }
+        }
+      }
+    },
+    "addon.failure.not-started": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The addon did not start in time. If macOS showed a message about it, macOS blocked it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'extension n'a pas démarré à temps. Si macOS a affiché un message à son sujet, c'est macOS qui l'a bloquée."
           }
         }
       }
@@ -847,6 +881,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cette confirmation n'est plus valide."
+          }
+        }
+      }
+    },
+    "import.notice.may-be-blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This program was downloaded. macOS may block it when it starts; Pandore does not change that."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce programme a été téléchargé. macOS peut le bloquer au démarrage ; Pandore n'y change rien."
           }
         }
       }
@@ -1973,6 +2024,23 @@
         }
       }
     },
+    "shell.addons.uninstall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uninstall…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désinstaller…"
+          }
+        }
+      }
+    },
     "shell.addons.version": {
       "extractionState": "manual",
       "localizations": {
@@ -3040,6 +3108,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "WASM"
+          }
+        }
+      }
+    },
+    "shell.uninstall.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uninstall"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désinstaller"
+          }
+        }
+      }
+    },
+    "shell.uninstall.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pandore stops it, forgets its permissions, and deletes its data and keychain items. The folder it was imported from is kept: {path}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pandore l'arrête, oublie ses permissions, et supprime ses données et ses éléments de trousseau. Le dossier d'origine de l'import est gardé : {path}"
+          }
+        }
+      }
+    },
+    "shell.uninstall.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uninstall {name}?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désinstaller {name} ?"
           }
         }
       }

@@ -60,6 +60,9 @@ pub enum Failure {
     Signaled(i32),
     /// Native: an event was not handled before the deadline.
     Unresponsive,
+    /// Native: no answer to the handshake in time. A slow start, or macOS
+    /// holding the binary (Gatekeeper); the core cannot tell them apart.
+    NotStarted,
     /// Native: a frame or message that breaks the protocol.
     Protocol(String),
     /// Native: the system refused to start the binary.
@@ -85,6 +88,7 @@ impl Failure {
                 UserMessage::new("addon.failure.signaled").with("signal", signal.to_string())
             }
             Failure::Unresponsive => UserMessage::new("addon.failure.unresponsive"),
+            Failure::NotStarted => UserMessage::new("addon.failure.not-started"),
             Failure::Protocol(_) => UserMessage::new("addon.failure.protocol"),
             Failure::OsRefused(_) => UserMessage::new("addon.failure.os-refused"),
         }

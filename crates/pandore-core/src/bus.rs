@@ -205,6 +205,11 @@ pub enum ShellInput {
     Disable {
         id: String,
     },
+    /// Imported addons only: stop it, forget its grants and history, delete
+    /// its data. The package folder the user imported is left untouched.
+    Uninstall {
+        id: String,
+    },
     SetOptional {
         id: String,
         capability: String,
@@ -285,6 +290,9 @@ pub struct ConfirmationRequest {
     /// Native addons whose binary does not carry the OS sandbox entitlement
     /// (or was not inspected): `import.warning.native-unsandboxed`.
     pub unsandboxed_warning: Option<UserMessage>,
+    /// Native addons whose binary carries the download quarantine: macOS may
+    /// block it when it starts (`import.notice.may-be-blocked`).
+    pub quarantine_notice: Option<UserMessage>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -318,6 +326,11 @@ pub enum ShellMessage {
     Notice {
         id: Option<String>,
         message: UserMessage,
+    },
+    /// The core forgot the addon and deleted its data; the shell deletes what
+    /// it stored for it (keychain items).
+    Uninstalled {
+        id: String,
     },
 }
 

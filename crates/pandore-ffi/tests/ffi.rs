@@ -258,8 +258,11 @@ fn write_shell_fixtures() {
     request["ConfirmationRequest"]["inspection"] = serde_json::json!({
         "signature": "ad-hoc", "team_id": null, "identifier": "pandore-terminal",
         "hardened_runtime": false, "app_sandbox": false, "download_quarantine": true,
-        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "package_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
     });
+    request["ConfirmationRequest"]["quarantine_notice"] =
+        serde_json::json!({"key": "import.notice.may-be-blocked", "params": []});
     std::fs::write(out.join("native-confirmation.json"), request.to_string()).unwrap();
     // SAFETY: freed once.
     unsafe { pandore_free(h) };

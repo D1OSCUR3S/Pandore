@@ -116,9 +116,10 @@ public struct BinaryInspection: Codable, Equatable, Sendable {
     public let appSandbox: Bool
     public let downloadQuarantine: Bool
     public let sha256: String
+    public let packageSha256: String
 
     public init(signature: Signature, teamId: String?, identifier: String?, hardenedRuntime: Bool,
-                appSandbox: Bool, downloadQuarantine: Bool, sha256: String) {
+                appSandbox: Bool, downloadQuarantine: Bool, sha256: String, packageSha256: String) {
         self.signature = signature
         self.teamId = teamId
         self.identifier = identifier
@@ -126,12 +127,13 @@ public struct BinaryInspection: Codable, Equatable, Sendable {
         self.appSandbox = appSandbox
         self.downloadQuarantine = downloadQuarantine
         self.sha256 = sha256
+        self.packageSha256 = packageSha256
     }
 
     enum CodingKeys: String, CodingKey {
         case signature, identifier, sha256
         case teamId = "team_id", hardenedRuntime = "hardened_runtime", appSandbox = "app_sandbox"
-        case downloadQuarantine = "download_quarantine"
+        case downloadQuarantine = "download_quarantine", packageSha256 = "package_sha256"
     }
 }
 
@@ -153,12 +155,13 @@ public struct ConfirmationRequest: Decodable, Equatable, Sendable {
     public let binaries: [BinaryLine]
     public let inspection: BinaryInspection?
     public let unsandboxedWarning: HostMessage?
+    public let quarantineNotice: HostMessage?
 
     enum CodingKeys: String, CodingKey {
         case token, id, version, tier, name, description, authors, homepage, source, badges
         case required, optional, binaries, inspection
         case nativeWarning = "native_warning", unsignedNotice = "unsigned_notice"
-        case unsandboxedWarning = "unsandboxed_warning"
+        case unsandboxedWarning = "unsandboxed_warning", quarantineNotice = "quarantine_notice"
     }
 }
 
@@ -168,15 +171,19 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
     case importRejected([HostMessage])
     case tree(id: String, tree: Node)
     case notice(id: String?, message: HostMessage)
+    /// The core forgot an imported addon and deleted its data.
+    case uninstalled(id: String)
 
     enum Tag: String, CodingKey {
         case addons = "Addons", confirmationRequest = "ConfirmationRequest"
         case importRejected = "ImportRejected", tree = "Tree", notice = "Notice"
+        case uninstalled = "Uninstalled"
     }
 
     private struct Rejected: Decodable { let errors: [HostMessage] }
     private struct TreeBody: Decodable { let id: String; let tree: Node }
     private struct NoticeBody: Decodable { let id: String?; let message: HostMessage }
+    private struct UninstalledBody: Decodable { let id: String }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Tag.self)
@@ -194,6 +201,9 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
         case .notice:
             let b = try c.decode(NoticeBody.self, forKey: tag)
             self = .notice(id: b.id, message: b.message)
+        case .uninstalled:
+            let b = try c.decode(UninstalledBody.self, forKey: tag)
+            self = .uninstalled(id: b.id)
         }
     }
 
@@ -224,6 +234,7 @@ public enum ShellInput: Equatable, Sendable {
     case answer(token: UInt64, confirm: Bool, optionalGranted: [String], nativeAcknowledged: Bool)
     case enable(id: String, warningAcknowledged: Bool)
     case disable(id: String)
+    case uninstall(id: String)
     case setOptional(id: String, capability: String, granted: Bool)
     case widget(id: String, event: WidgetEvent)
 
@@ -241,6 +252,8 @@ public enum ShellInput: Equatable, Sendable {
             value = ["Enable": ["id": id, "warning_acknowledged": ack] as [String: Any]]
         case let .disable(id):
             value = ["Disable": ["id": id]]
+        case let .uninstall(id):
+            value = ["Uninstall": ["id": id]]
         case let .setOptional(id, capability, granted):
             value = ["SetOptional": ["id": id, "capability": capability, "granted": granted] as [String: Any]]
         case let .widget(id, event):

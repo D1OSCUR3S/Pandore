@@ -78,6 +78,9 @@ pub struct InstalledAddon {
 pub struct PinnedBinary {
     pub sha256: String,
     pub signature: crate::services::Signature,
+    /// Absent in state written before every package file was pinned.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package_sha256: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -145,6 +148,16 @@ impl Store {
 
     /// The `storage.kv` store of one addon. There is no way to name another
     /// addon's store from inside an addon: the core opens it by the addon's id.
+    /// Deletes everything stored for one addon (its `addons/<id>` folder).
+    pub fn remove_addon_data(&self, id: &str) -> Result<(), StorageError> {
+        checked_id(id)?;
+        let dir = self.root.join("addons").join(id);
+        match std::fs::remove_dir_all(&dir) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(io_err(&dir)(e)),
+            _ => Ok(()),
+        }
+    }
+
     pub fn kv(&self, id: &str) -> Result<Loaded<KvStore>, StorageError> {
         checked_id(id)?;
         let dir = self.root.join("addons").join(id);

@@ -125,6 +125,8 @@ fn spawn_shell() -> std::io::Result<(File, Child)> {
         .stdin(slave.try_clone()?)
         .stdout(slave.try_clone()?)
         .stderr(slave)
+        // The core starts addons in their package folder; a shell starts home.
+        .current_dir(std::env::var_os("HOME").unwrap_or_else(|| "/".into()))
         .env("TERM", "dumb")
         .env("PS1", "$ ");
     // SAFETY: only async-signal-safe calls between fork and exec.

@@ -1,4 +1,5 @@
 import AppKit
+import Security
 import os
 import PandoreShellCore
 import SwiftUI
@@ -55,8 +56,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch message {
         case let .confirmationRequest(r): showConfirmation(r)
         case let .importRejected(errors): showImportErrors(errors)
+        case let .uninstalled(id): deleteSecrets(id: id)
         default: break
         }
+    }
+
+    /// After the core forgot an imported addon: its keychain items go too.
+    /// The folder it was imported from is the user's and is left untouched.
+    private func deleteSecrets(id: String) {
+        var query = Keychain.query(addon: id, key: "")
+        query.removeValue(forKey: kSecAttrAccount as String)
+        let status = SecItemDelete(query as CFDictionary)
+        if status != errSecSuccess && status != errSecItemNotFound { Keychain.logFailure("delete all", status) }
+        log.notice("uninstalled \(id)")
     }
 
     // MARK: windows

@@ -165,10 +165,14 @@ fn failed(what: &str) -> ServiceError {
 
 struct FfiInspector(Shell, InspectBinary);
 impl BinaryInspector for FfiInspector {
-    fn inspect(&self, path: &std::path::Path) -> Result<BinaryInspection, ServiceError> {
-        let path = path.to_str().ok_or_else(|| failed("binary path"))?;
+    fn inspect(
+        &self,
+        binary: &std::path::Path,
+        package: &std::path::Path,
+    ) -> Result<BinaryInspection, ServiceError> {
+        let request = serde_json::json!({"binary": binary, "package": package}).to_string();
         let mut out = PandoreBuf(None);
-        if !(self.1)(self.0.0.ctx, path.as_ptr(), path.len(), &mut out) {
+        if !(self.1)(self.0.0.ctx, request.as_ptr(), request.len(), &mut out) {
             return Err(failed("binary inspection"));
         }
         serde_json::from_slice(&out.0.unwrap_or_default())

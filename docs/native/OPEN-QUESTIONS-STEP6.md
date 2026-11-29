@@ -72,6 +72,10 @@ Open in DECISIONS.md.
   warning shown again, the crash-guard quarantine cleared or not.
 - Proposed: (a) for Step 6. (b) and (c) need the owner's answer for both
   tiers.
+- Owner's answer, 2026-11-28, removal only, both tiers: "Uninstall" for
+  imported addons stops it, forgets grants, hash and history, deletes its kv
+  data, and the shell deletes its keychain items. The folder it was imported
+  from is never touched. Bundled addons can only be disabled. Update stays (a).
 
 ## N9. Environment of the child process
 

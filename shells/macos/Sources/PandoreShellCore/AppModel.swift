@@ -38,6 +38,10 @@ public final class AppModel {
             addonNotices[id] = message
             trees[id] = nil
         case let .notice(nil, message): notices.append(message)
+        case let .uninstalled(id):
+            trees[id] = nil
+            addonNotices[id] = nil
+            slots = slots.map { $0 == id ? nil : $0 }
         }
     }
 
