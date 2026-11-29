@@ -239,6 +239,40 @@ Validated by the owner on 2026-11-25 (W1 to W13 of
   nodes, depth 32, 64 KiB per string; HTTP 2 open requests, 64 KiB request
   body, 4 MiB response, 16 KiB chunks, 60 s timeout.
 
+### macOS shell from Step 5
+
+Validated by the owner on 2026-11-26 (S1 to S16 of
+[shell/OPEN-QUESTIONS-STEP5.md](shell/OPEN-QUESTIONS-STEP5.md), C0 to C3), with
+the owner's feedback of the same day, written here on 2026-11-29. Evidence per
+rule: [shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md). On-screen behaviour
+is unverified until [shell/SHELL-MANUAL-CHECKS.md](shell/SHELL-MANUAL-CHECKS.md)
+has results.
+
+- Build entry point: a SwiftPM package in `shells/macos`, driven by
+  `shells/macos/build.sh build|run|test`. It builds the `pandore-ffi` static
+  library and the addons with cargo, builds the shell with SwiftPM, assembles
+  `Pandore.app` and signs it ad hoc. Arm64 only.
+- Identity: bundle identifier `io.github.d1oscur3s.pandore`, ad hoc signing for
+  development, no entitlements, no App Sandbox, macOS 14 or later.
+- Bridge shape: the C ABI of `crates/pandore-ffi/include/pandore.h`, one JSON
+  message channel each way, platform services as optional callbacks.
+- Widget tree in the shell: the whole tree is replaced on each render, SwiftUI
+  identity follows the node `id`, and a focused text field is not overwritten
+  by a new tree.
+- The HTTP transport refuses redirects; the addon receives the 3xx response.
+- The panel opens on hover or on a click on the notch. There is no menu bar
+  item. Circles around the open panel open the settings, the list of running
+  addons, and the addons the user assigns to them.
+- Full screen: the panel hides only on a display without a notch.
+- Screen lock, screen saver and Mission Control get no handling: no documented
+  notification exists.
+- Bundled addons: notes and metrics.
+- `storage.secret`: one keychain item per addon key, service
+  `io.github.d1oscur3s.pandore.addon.<addon id>`.
+- Host strings: translations use `{name}` for parameters; a parameter that is a
+  host key is translated too.
+- The set of capabilities macOS provides is reported at runtime only.
+
 The first spike was built and run (see its findings). The core exists in
 `crates/` (Step 3, awaiting review).
 
@@ -285,10 +319,9 @@ How native addons work, and how Swift native addons fit.
 
 ### Build entry point for the shells
 
-The core's workspace is decided above. Still open: how the macOS shell consumes
-the core, the `.app` bundle and signing, the single command for contributors,
-where continuous integration runs, and universal binaries. The first spike used a
-script over cargo and SwiftPM, which works for development only.
+The core's workspace and the macOS shell's build are decided above. Still open:
+where continuous integration runs, universal binaries, distribution signing
+(Developer ID, notarization), and the builds of the Linux and Windows shells.
 
 ### Dependency licenses: enforcement
 
