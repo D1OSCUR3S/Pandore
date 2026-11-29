@@ -360,9 +360,14 @@ are decided under "WASM tier from Step 4". Still open:
 - A diff or the whole tree for large or fast-changing trees (a terminal grid, a
   log), and the update rate the round trip supports.
 - How keyboard focus moves into the panel for `text-input`, given the focus rules
-  of a non-activating panel on macOS.
+  of a non-activating panel on macOS. The macOS shell uses S6 of
+  [shell/OPEN-QUESTIONS-STEP5.md](shell/OPEN-QUESTIONS-STEP5.md) (the panel
+  becomes key only while open with a text field); it is unverified until shell
+  manual checks 14 to 16 have results.
 - Animation and image size limits.
-- Later additions: drag and drop, rich text, charts, a styled character grid.
+- Later additions: drag and drop, rich text, charts, a styled character grid
+  (a full-screen terminal needs it, N6), alt text for `image`.
+- Label parameters, so that a number with a unit can be localized (W9).
 
 ### Linux and Windows shells
 
@@ -383,8 +388,10 @@ where continuous integration runs, universal binaries, distribution signing
 ### Dependency licenses: enforcement
 
 The accepted list and the lock file check are decided above. Still open: the tool
-that enforces it in continuous integration, and how Swift dependencies are
-checked.
+that enforces it in continuous integration, how Swift dependencies are
+checked, and whether crates that are in a lock file but never built need the
+owner's validation by name ([core/CORE-FINDINGS.md](core/CORE-FINDINGS.md),
+"Lock file check").
 
 ### Addon update
 
@@ -396,3 +403,48 @@ capabilities, and whether an update clears the crash-guard quarantine.
 
 wasmi with plain modules is decided (above). Still open: the component
 model versus plain modules, and with it wasmtime versus wasmi.
+
+### `system.metrics` on macOS
+
+The macOS shell does not provide it: CPU and memory statistics need a host port
+from `mach_host_self`, which has no Apple documentation page
+([shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md), "Unreachable with documented
+APIs"). Options: accept `mach_host_self` as documented by the SDK header and the
+Kernel pages that take its result; read only what `sysctl` offers (no CPU
+load); keep the capability unprovided on macOS. The metrics addon reads "does
+not work" on macOS until then. A related point: the capability is all or
+nothing, a shell cannot provide some kinds only.
+
+### Keyboard and VoiceOver access to the panel
+
+Without a menu bar item, the panel cannot be opened with the keyboard alone or
+with VoiceOver (S17). Options: a global keyboard shortcut (needs the
+accessibility permission); a setting that brings back a menu bar item; accept
+the gap for now.
+
+### HTTP response headers and blocking services
+
+- Which response headers an addon sees: all, an allow list, or none (W15).
+  Today the transport passes all of them.
+- A secret store or metrics service that blocks (a keychain prompt) stalls the
+  addon's thread, and the fuel limit does not count that time (W16). Options:
+  accept and document; a per-call time limit; make these calls asynchronous.
+
+### Package format and trust
+
+- Package format: a folder today. Options: a zip archive that Pandore extracts;
+  an installer package (spec section 8, N11).
+- Trust for WASM addons: no signing today; the confirmation says the package is
+  not signed. Options are in spec section 8.
+
+### Limits and versioning left open
+
+- No size limit for an addon's storage (Q5 of
+  [core/OPEN-QUESTIONS-STEP3.md](core/OPEN-QUESTIONS-STEP3.md)). Options: none;
+  a fixed cap; a host setting.
+- Capabilities are versioned by the host API version, but the catalog records
+  no version per capability yet. Open: whether a manifest naming a capability
+  newer than its `api` range is invalid or only gets a badge reason
+  ([core/CORE-FINDINGS.md](core/CORE-FINDINGS.md), gap 5).
+- Spec section 8 also leaves open the capability granularity and how optional
+  capabilities degrade; both have a proposed answer there, not validated.
