@@ -6,6 +6,7 @@ struct AddonsView: View {
     let model: AppModel
     let send: (ShellInput) -> Void
     @State private var askQuarantine: AddonSummary?
+    @State private var askUninstall: AddonSummary?
 
     var body: some View {
         List {
@@ -13,9 +14,8 @@ struct AddonsView: View {
                 Text(verbatim: L.text("shell.addons.empty")).foregroundStyle(.secondary)
             }
             ForEach(model.addons) { addon in
-                AddonRow(addon: addon, notice: model.addonNotices[addon.id], send: send) {
-                    askQuarantine = addon
-                }
+                AddonRow(addon: addon, notice: model.addonNotices[addon.id], send: send,
+                         askQuarantine: { askQuarantine = addon }, askUninstall: { askUninstall = addon })
             }
             if !model.notices.isEmpty {
                 Section {
@@ -38,6 +38,16 @@ struct AddonsView: View {
         } message: { _ in
             Text(verbatim: L.text("addon.warning.quarantined"))
         }
+        .alert(Text(verbatim: L.text("shell.uninstall.title", [("name", askUninstall?.name ?? "")])),
+               isPresented: Binding(get: { askUninstall != nil }, set: { if !$0 { askUninstall = nil } }),
+               presenting: askUninstall) { addon in
+            Button(role: .destructive) {
+                send(.uninstall(id: addon.id))
+            } label: { Text(verbatim: L.text("shell.uninstall.confirm")) }
+            Button(role: .cancel) {} label: { Text(verbatim: L.text("shell.common.cancel")) }
+        } message: { addon in
+            Text(verbatim: L.text("shell.uninstall.message", [("path", addon.package)]))
+        }
     }
 }
 
@@ -46,6 +56,7 @@ private struct AddonRow: View {
     let notice: HostMessage?
     let send: (ShellInput) -> Void
     let askQuarantine: () -> Void
+    let askUninstall: () -> Void
 
     private var tier: String { L.text(addon.tier == .wasm ? "shell.tier.wasm" : "shell.tier.native") }
     private var canDisable: Bool { [.running, .starting, .failed].contains(addon.state) }
@@ -66,6 +77,9 @@ private struct AddonRow: View {
                     Button {
                         addon.state == .quarantined ? askQuarantine() : send(.enable(id: addon.id, warningAcknowledged: false))
                     } label: { Text(verbatim: L.text("shell.addons.enable")) }
+                }
+                if !addon.bundled && addon.state != .awaitingConfirmation {
+                    Button(role: .destructive) { askUninstall() } label: { Text(verbatim: L.text("shell.addons.uninstall")) }
                 }
             }
             BadgeRow(badges: addon.orderedBadges)

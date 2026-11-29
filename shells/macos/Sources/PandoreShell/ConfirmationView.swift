@@ -20,6 +20,9 @@ struct ConfirmationView: View {
             if let warning = request.unsandboxedWarning {
                 Text(verbatim: L.text(warning)).foregroundStyle(Color(nsColor: .systemRed))
             }
+            if let notice = request.quarantineNotice {
+                Text(verbatim: L.text(notice)).foregroundStyle(Color(nsColor: .systemOrange))
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let d = request.description {

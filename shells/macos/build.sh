@@ -66,6 +66,10 @@ native() {
     xcrun swiftc -O -swift-version 6 -module-cache-path "$SHELL_DIR/build/module-cache" \
         -I "$ROOT/addons-native/music/CPandoreNative" -L "$ROOT/target/release" \
         "$ROOT/addons-native/music/main.swift" -o "$NATIVE/music/bin/pandore-music"
+    # Now Playing fallback (DECISIONS.md exception, 2026-11-29).
+    mkdir -p "$NATIVE/music/lib"
+    xcrun clang -O2 -dynamiclib -fblocks -framework CoreFoundation \
+        "$ROOT/addons-native/music/nowplaying.c" -o "$NATIVE/music/lib/nowplaying.dylib"
     echo "native packages in $NATIVE"
 }
 
