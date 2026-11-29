@@ -150,6 +150,7 @@ Choose the shells (open question "Linux and Windows shells"), starting with spik
 Wayland first, since it is the least certain. Then the shells, and the
 compatibility badges for these systems.
 
+- Status: not started.
 - Needs: the core and the capability model stable enough to be implemented a
   second and third time.
 

@@ -9,7 +9,8 @@ listed with its options in its open questions.
 
 The core and the WASM tier exist (Steps 3 and 4, awaiting review). The macOS
 shell and the native tier exist (Steps 5 and 6, awaiting manual checks and
-review). The Linux and Windows shells do not. See "Core crates", "WASM tier",
+review). The Linux and Windows shells do not
+(Step 7, not started). See "Core crates", "WASM tier",
 "macOS shell" and "Native tier" below for what is true today.
 
 ## Goals
