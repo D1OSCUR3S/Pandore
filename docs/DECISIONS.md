@@ -113,9 +113,10 @@ These ideas are still valid. Their details are written in
 - No panic crosses the boundary.
 - Freeing the host joins its threads, so no callback runs after it.
 
-### WASM runtime for Step 3
+### WASM runtime
 
-- wasmi 2.0.3, plain modules, with a hand-written ABI.
+- wasmi 2.0.3, plain modules, with a hand-written ABI. Decided for Step 3 and
+  kept for Step 4 and after (owner, 2026-11-25).
 - A fuel budget per call into the addon stops runaway code. Running out counts as
   a failure for the crash guard. The budget is a host setting, not part of the
   spec.
@@ -138,7 +139,14 @@ These ideas are still valid. Their details are written in
   the shell. A key missing in every locale is shown as the key itself.
 - The tree and the events cross the WASM boundary as JSON. Events have `type`
   first: `start`, `stop`, `grants-changed`, or `widget` with `node`, `kind`
-  (`press`, `change`, `submit`, `focus`, `blur`) and `value` for text.
+  (`press`, `change`, `submit`, `focus`, `blur`) and `value` for text. Step 4
+  adds `timer` and, for `net.http`, `http-head`, `http-chunk`, `http-end` and
+  `http-error`, also with `type` first.
+- An identical tree is not sent to the shell again. An event for an `id` that
+  is not in the current tree is dropped.
+- `text` takes a `color`: `default`, `secondary` or `error`.
+- A `text-input` node in the tree of an addon without `ui.text-input` is a bad
+  tree.
 
 ### Dependency licenses
 
@@ -147,7 +155,7 @@ These ideas are still valid. Their details are written in
   with at least one accepted branch.
 - MPL, LGPL and GPL are refused, unless the owner decides otherwise for one crate.
 - Every package in the lock file is checked, from `cargo metadata`, not only the
-  crates that are built.
+  crates that are built. This covers `addons/Cargo.lock` as well.
 
 ### Build entry point for the core
 
@@ -155,6 +163,10 @@ These ideas are still valid. Their details are written in
   `cargo build`, `cargo test`, `cargo test --release` (the fuel limit must hold
   in the shipping profile), `cargo fmt --all --check` and
   `cargo clippy --workspace --all-targets -- -D warnings`.
+- `cargo build` and `cargo test` also build the WASM addons in `addons/`,
+  through the build script of `crates/pandore-testshell`. The `addons/`
+  workspace has two more commands, run in `addons/`: `cargo fmt --all --check`
+  and `cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings`.
 
 ### First spike code
 
@@ -187,16 +199,45 @@ per rule: [core/CORE-FINDINGS.md](core/CORE-FINDINGS.md).
   launch or until the user enables it again. A quarantined addon is enabled again
   only after the warning.
 - WASM limits: exceeding the memory cap traps and counts as a failure. Fuel per
-  call and the memory cap are host settings with no decided default.
+  call and the memory cap are host settings, with the defaults of "WASM tier
+  from Step 4".
 - Event bus: one bounded queue per addon. Lifecycle events are never dropped;
-  widget events are dropped when the queue is full. Its size is a host setting
-  with no decided default. Addons cannot send events to other addons.
+  widget events are dropped when the queue is full. Its size is a host setting,
+  with the default of "WASM tier from Step 4". Addons cannot send events to
+  other addons.
 - Step 3 builds the generic addon host and `storage.kv`; the other capabilities
   and the reference addons are Step 4.
 - Native addons validate, get badges and can be confirmed, but are installed
   disabled with a notice until the native tier exists.
 - Every confirmation request carries a notice that the package is not signed.
 - An addon failure is shown as a host string in place of the addon's UI.
+
+### WASM tier from Step 4
+
+Validated by the owner on 2026-11-25 (W1 to W13 of
+[wasm/OPEN-QUESTIONS-STEP4.md](wasm/OPEN-QUESTIONS-STEP4.md)), written here on
+2026-11-29. Evidence per rule: [wasm/WASM-FINDINGS.md](wasm/WASM-FINDINGS.md).
+
+- Platform services (clipboard, secret store, metrics, HTTP transport) sit
+  behind traits that a shell implements. A capability backed by a service is
+  provided only when the shell supplies that service. For `net.http`, the core
+  owns the policy (scope, limits, events) and the shell the transport.
+- Base API timers: `timer_set` and `timer_clear`, at most 4 per addon, an
+  interval of at least 250 ms.
+- The host API stays `0.1.0` until a first release.
+- `clipboard.write` works only while the addon handles a `press` event.
+- HTTP bodies are text only.
+- No spacing property and no preferred size in the tree: the shell chooses.
+  No label parameters yet: a number with a unit is not localizable.
+- `system.metrics` sample: one JSON entry per granted kind: `cpu` (`load` 0 to
+  1), `memory` (`used`, `total` bytes), `network` (`rx`, `tx` bytes per second),
+  `disk` (`used`, `total` bytes).
+- `power.battery`, `media.now-playing`, `media.control` and `process.pty` have no
+  host call in the WASM tier.
+- Defaults, all host settings: fuel 10,000,000 per call, memory 32 MiB, queue
+  64 events, 200 host calls per second per addon; tree 256 KiB encoded, 1,000
+  nodes, depth 32, 64 KiB per string; HTTP 2 open requests, 64 KiB request
+  body, 4 MiB response, 16 KiB chunks, 60 s timeout.
 
 The first spike was built and run (see its findings). The core exists in
 `crates/` (Step 3, awaiting review).
@@ -263,5 +304,5 @@ capabilities, and whether an update clears quarantine.
 
 ### WASM runtime and module format, long term
 
-wasmi with plain modules is decided for Step 3 (above). Still open: the component
+wasmi with plain modules is decided (above). Still open: the component
 model versus plain modules, and with it wasmtime versus wasmi.
