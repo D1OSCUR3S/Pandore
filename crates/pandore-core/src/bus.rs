@@ -306,6 +306,17 @@ pub struct AddonSummary {
     /// The package directory, so a shell can find files a tree names (`image`).
     pub package: String,
     pub badges: BTreeMap<Os, Badge>,
+    /// Installed addons: each optional capability and whether it is granted,
+    /// so the user can change it later (`ShellInput::SetOptional`).
+    pub optional: Vec<OptionalGrant>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OptionalGrant {
+    pub capability: String,
+    /// Host string key `permission.<capability>.title`.
+    pub title_key: String,
+    pub granted: bool,
 }
 
 /// From the core to the shell. Delivered on the core thread, never the main

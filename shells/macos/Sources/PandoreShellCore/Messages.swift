@@ -70,10 +70,23 @@ public struct AddonSummary: Decodable, Equatable, Sendable, Identifiable {
     public let bundled: Bool
     public let package: String
     public let badges: [String: Badge]
+    /// Optional capabilities of an installed addon, each with its grant.
+    public let optional: [OptionalGrant]
 
     /// Badges in a fixed OS order.
     public var orderedBadges: [(Os, Badge)] {
         badges.compactMap { k, v in Os(rawValue: k).map { ($0, v) } }.sorted { $0.0 < $1.0 }
+    }
+}
+
+public struct OptionalGrant: Decodable, Equatable, Sendable {
+    public let capability: String
+    public let titleKey: String
+    public let granted: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case capability, granted
+        case titleKey = "title_key"
     }
 }
 

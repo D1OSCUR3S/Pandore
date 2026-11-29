@@ -72,6 +72,9 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(list.first?.state.key, "addon.state.enabled")
         XCTAssertEqual(list.first?.orderedBadges.map(\.0), [.macos, .linux, .windows])
         XCTAssertEqual(list.first?.package, "/fixture/notes")
+        XCTAssertEqual(list.first?.optional.first?.capability, "clipboard.write")
+        XCTAssertEqual(list.first?.optional.first?.titleKey, "permission.clipboard.write.title")
+        XCTAssertEqual(list.first?.optional.first?.granted, true)
     }
 
     func testTextInputAndMeterDecode() throws {
@@ -262,7 +265,7 @@ final class PanelStateTests: XCTestCase {
 @MainActor
 final class ModelTests: XCTestCase {
     private func summary(_ id: String, _ state: AddonState) throws -> AddonSummary {
-        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","state":"\#(state.rawValue)","bundled":true,"package":"/p","badges":{}}"#
+        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","state":"\#(state.rawValue)","bundled":true,"package":"/p","badges":{},"optional":[]}"#
         return try JSONDecoder().decode(AddonSummary.self, from: Data(json.utf8))
     }
 

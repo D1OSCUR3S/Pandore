@@ -147,3 +147,26 @@ fn timers_fire_and_are_bounded() {
     let h = probe(Options::default(), ALL);
     assert_eq!(run(&h, "timers-many"), "ok,ok,ok,ok,-9");
 }
+
+/// The addon list carries each optional capability and its grant, and a
+/// change is published, so a shell can offer a toggle after installation.
+#[test]
+fn the_addon_list_shows_optional_grants_and_their_changes() {
+    use pandore_core::bus::ShellMessage;
+    let h = probe(Options::default(), &["clipboard.write"]);
+    let granted = |cap: &str, on: bool| {
+        h.shell.wait("optional grant in the list", |m| match m {
+            ShellMessage::Addons(l) => l
+                .iter()
+                .find(|a| a.id == PROBE)
+                .and_then(|a| a.optional.iter().find(|o| o.capability == cap))
+                .filter(|o| o.granted == on && o.title_key == format!("permission.{cap}.title"))
+                .map(|_| ()),
+            _ => None,
+        })
+    };
+    h.set_optional(PROBE, "storage.secret", true);
+    granted("storage.secret", true);
+    h.set_optional(PROBE, "clipboard.write", false);
+    granted("clipboard.write", false);
+}

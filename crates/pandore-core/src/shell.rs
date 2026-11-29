@@ -784,6 +784,7 @@ impl Engine {
         }
         let grants = Arc::new(inst.grants.clone());
         self.persist();
+        self.publish();
         if let Some(live) = &self.addons[id].live {
             let _ = live
                 .sender
@@ -1060,6 +1061,22 @@ impl Engine {
                 bundled: e.bundled,
                 package: e.package.display().to_string(),
                 badges: e.badges.clone(),
+                optional: self
+                    .persisted
+                    .addons
+                    .get(id)
+                    .map(|inst| {
+                        e.manifest
+                            .optional
+                            .iter()
+                            .map(|c| crate::bus::OptionalGrant {
+                                capability: c.name.clone(),
+                                title_key: format!("permission.{}.title", c.name),
+                                granted: inst.grants.is_granted(&c.name),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
             })
             .collect();
         self.platform.deliver(ShellMessage::Addons(list));

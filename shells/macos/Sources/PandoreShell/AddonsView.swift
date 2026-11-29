@@ -83,6 +83,17 @@ private struct AddonRow: View {
                 }
             }
             BadgeRow(badges: addon.orderedBadges)
+            if !addon.optional.isEmpty {
+                Text(verbatim: L.text("shell.confirm.optional")).font(.callout).foregroundStyle(.secondary)
+                ForEach(addon.optional, id: \.capability) { grant in
+                    Toggle(isOn: Binding(get: { grant.granted },
+                                         set: { send(.setOptional(id: addon.id, capability: grant.capability, granted: $0)) })) {
+                        Text(verbatim: L.text(grant.titleKey))
+                    }
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                }
+            }
             if let notice { Text(verbatim: L.text(notice)).font(.callout).foregroundStyle(.secondary) }
         }
         .padding(.vertical, 4)
