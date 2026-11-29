@@ -56,7 +56,9 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   (extended by the owner on 2026-11-29). The code is
   written for Pandore, nothing is taken from another project. The core and the
   shells stay on documented APIs. It reads what any app plays, and Apple can
-  close the route in any update (evidence: docs/native/NATIVE-FINDINGS.md).
+  close the route in any update. The route borrows the access of an
+  Apple-signed tool, which weakens a macOS restriction; the owner accepted that
+  cost (evidence: docs/native/NATIVE-FINDINGS.md).
 
 ### Technology
 
