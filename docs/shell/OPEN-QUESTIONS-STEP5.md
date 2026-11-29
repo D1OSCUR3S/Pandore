@@ -1,5 +1,8 @@
 # Step 5: open questions
 
+> Working file of Step 5, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Questions found while planning the macOS shell ([SHELL-PLAN.md](SHELL-PLAN.md)).
 On 2026-11-26 the owner asked for the best option to be chosen, then
 validated the plan with every "Proposed" answer below. They are used by the

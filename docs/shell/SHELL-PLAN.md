@@ -1,5 +1,8 @@
 # Step 5: macOS shell plan
 
+> Working file of Step 5, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Plan for Step 5 of [../ROADMAP.md](../ROADMAP.md). Everything here is a
 proposal for the owner to validate. Nothing in [../DECISIONS.md](../DECISIONS.md)
 or [../specs/MANIFEST.md](../specs/MANIFEST.md) is changed by it. No shell file

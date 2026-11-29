@@ -1,5 +1,8 @@
 # Native tier: plan for Step 6
 
+> Working file of Step 6, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Validated by the owner on 2026-11-26 with every proposal, N1 to N16, the
 `libc` dependency and the changes NC1 to NC6 and NS1 to NS3 ("Oui, tout
 validé"). The answers are not in DECISIONS.md yet: the edits are proposed in

@@ -1,5 +1,8 @@
 # Step 5: manual checks on a real Mac
 
+> Manual checklist of Step 5, filled by the owner. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Checks for the owner. Every item is **unverified** until its result is filled
 in. Plan: [SHELL-PLAN.md](SHELL-PLAN.md). Findings: [SHELL-FINDINGS.md](SHELL-FINDINGS.md).
 

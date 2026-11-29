@@ -1,5 +1,8 @@
 # First spike: findings
 
+> Working file of Step 2, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Results of Step 2 of [../ROADMAP.md](../ROADMAP.md), built as validated in
 [first-spike-plan.md](first-spike-plan.md). Code: `spikes/first-spike/`.
 Manual checks for the owner: [FIRST-SPIKE-MANUAL-CHECKS.md](FIRST-SPIKE-MANUAL-CHECKS.md).

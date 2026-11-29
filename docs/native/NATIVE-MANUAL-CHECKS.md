@@ -1,5 +1,8 @@
 # Step 6: manual checks on a real Mac
 
+> Manual checklist of Step 6, filled by the owner. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Checks for the owner. Every item is **unverified** until its result is filled
 in. Plan: [NATIVE-PLAN.md](NATIVE-PLAN.md). Findings:
 [NATIVE-FINDINGS.md](NATIVE-FINDINGS.md).

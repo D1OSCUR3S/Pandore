@@ -1,5 +1,8 @@
 # WASM tier: plan for Step 4
 
+> Working file of Step 4, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Proposals only. Nothing here is decided until the owner validates it. Nothing in
 [../DECISIONS.md](../DECISIONS.md) or [../specs/MANIFEST.md](../specs/MANIFEST.md)
 is changed by this file. Questions with options: [OPEN-QUESTIONS-STEP4.md](OPEN-QUESTIONS-STEP4.md)

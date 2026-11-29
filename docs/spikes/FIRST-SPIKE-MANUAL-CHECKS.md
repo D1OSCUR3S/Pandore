@@ -1,5 +1,8 @@
 # First spike: manual checks
 
+> Manual checklist of Step 2, filled by the owner. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 Checks for the owner to run on a real Mac. Every item is **unverified** until
 its result is filled in. Findings: [first-spike-findings.md](first-spike-findings.md).
 

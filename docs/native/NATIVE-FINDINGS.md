@@ -1,5 +1,8 @@
 # Native tier: findings of Step 6
 
+> Working file of Step 6, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 What building the native tier showed. Everything here is a proposal. Nothing
 in [../DECISIONS.md](../DECISIONS.md) or [../specs/MANIFEST.md](../specs/MANIFEST.md)
 was changed by this step.

@@ -1,5 +1,8 @@
 # WASM tier: findings of Step 4
 
+> Working file of Step 4, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 What building the WASM tier showed. Everything here is a proposal. Nothing in
 [../DECISIONS.md](../DECISIONS.md) or [../specs/MANIFEST.md](../specs/MANIFEST.md)
 was changed by this step.

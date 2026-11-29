@@ -1,5 +1,8 @@
 # Rust core: findings of Step 3
 
+> Working file of Step 3, kept as history. Decisions:
+> [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
+
 What building the core revealed about the specification and the decisions.
 Everything here is a proposal. Nothing in [../DECISIONS.md](../DECISIONS.md) or
 [../specs/MANIFEST.md](../specs/MANIFEST.md) was changed by this file.
