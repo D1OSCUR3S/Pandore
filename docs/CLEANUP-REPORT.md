@@ -580,3 +580,48 @@ Content of the step unchanged. Places that must agree:
   which of the 8 files it takes was not checked.
 - **Working tree**: the audit used `git show origin/dev:<path>`; files were not
   checked out, so nothing was opened in an editor or rendered.
+
+---
+
+## 10. Phase C and D log
+
+Applied on 2026-11-29 on top of `origin/dev` (`e974825`), in a detached
+worktree, one commit per concern. The old local `dev` (`552d554`) was not
+touched. Not pushed: the push was refused by the session's permission check.
+
+| Item | Status | Commit |
+|---|---|---|
+| Report | applied | `docs: add documentation cleanup report` |
+| S1, S2, S9 | applied | `docs: point stale open-question references to their decisions` |
+| S3 to S6 | applied | `docs: correct facts and paths in roadmap, architecture and claude` |
+| S7, S8 | applied | `docs: fix item order and references in manual checklists` |
+| R1, R2, R3, R5 | applied | `docs(roadmap): align step statements with decisions and findings` |
+| R4 | applied | `docs: say which results were run by the agent` |
+| R6 (and `docs/ARCHITECTURE.md:13`) | applied | `docs(roadmap): mark step 7 as not started` |
+| R7 | applied | `docs(readme): shorten the status and point to the roadmap` |
+| R9 | applied | `docs(claude): point to the roadmap for step status` |
+| R10, R11, R12 | applied | `docs(architecture): describe what exists today` |
+| R13 | applied | `docs(spec): note what decisions settled since the spec` |
+| R14 | applied. Manual checklists get "Manual checklist of Step N, filled by the owner" instead of "kept as history" | `docs: mark step working files as history` |
+| R8, R15 | applied | `docs: add a docs index and link it from the readme` |
+| R16, R17 | applied | `docs(native): mark superseded now playing statements` |
+| R18 | applied | `docs(shell): mark replaced answers` |
+| R19 | **blocked**: the probe addon has no way to fail (`addons/probe/src/lib.rs`: one button per host call, no trap), so the planned quarantine check cannot be written as a real procedure. Crash-guard quarantine through the shell is covered by native check 19 | none |
+| D1 to D18 | not started, waiting for the owner | none |
+
+Phase D checks on the result:
+
+| Check | Before | After |
+|---|---|---|
+| Relative links, broken | 0 of 131 | 0 of 206 |
+| Dangling references to open questions (H1 to H3) | 3 | 0 |
+| "Verified" in README, CLAUDE.md, ROADMAP, ARCHITECTURE | 9 | 0 |
+| Step 7 status stated (ROADMAP, README, CLAUDE.md, ARCHITECTURE, index) | 0 of 5 | 5 of 5 |
+| `docs/DECISIONS.md` lines changed | | 0 |
+| Files changed outside Markdown | | 0 |
+| Em or en dashes added | | 0 |
+| `TODO`, `TBD`, `FIXME` added | | 0 (two lines of this report name them) |
+| "Vorssaint" added | | only in this report (sections 0 and 2i) and links to the reference notes |
+
+Still open after R: everything in D, the findings in categories c and d, and
+section 8. Content moved or removed: none; every change rewords or adds.
