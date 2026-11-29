@@ -1,5 +1,5 @@
 "addon.name" = "Music"
-"addon.description" = "Shows what the Music app plays, and controls it."
+"addon.description" = "Shows what the Music app plays and controls it. For other players, shows the system Now Playing, without controls."
 "reason.now-playing" = "To read the title and artist from the Music app, through Apple Events."
 "reason.control" = "To send play, pause, next and previous to the Music app."
 "music.not-running" = "The Music app is not open."

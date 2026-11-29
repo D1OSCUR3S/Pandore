@@ -1,0 +1,43 @@
+// Reads the system Now Playing for the Music addon (exception in
+// docs/DECISIONS.md, 2026-11-29). MediaRemote is a private framework: it is
+// looked up at run time, and nothing is linked against it. macOS answers this
+// call only inside some Apple processes, so the addon loads this library into
+// /usr/bin/perl; the call runs when the library loads and prints two lines,
+// `title=` and `artist=`, then `playing=0|1`. Empty output: nothing playing.
+#include <CoreFoundation/CoreFoundation.h>
+#include <dispatch/dispatch.h>
+#include <dlfcn.h>
+#include <stdio.h>
+
+typedef void (*GetInfo)(dispatch_queue_t, void (^)(CFDictionaryRef));
+
+static void line(CFDictionaryRef d, const char *name, CFStringRef key) {
+    CFTypeRef v = CFDictionaryGetValue(d, key);
+    char buf[1024];
+    if (v && CFGetTypeID(v) == CFStringGetTypeID() &&
+        CFStringGetCString(v, buf, sizeof buf, kCFStringEncodingUTF8)) {
+        // One line per field: line breaks inside a title are dropped.
+        for (char *c = buf; *c; c++) if (*c == '\n' || *c == '\r') *c = ' ';
+        printf("%s=%s\n", name, buf);
+    }
+}
+
+__attribute__((constructor)) static void now_playing(void) {
+    void *h = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
+    GetInfo get = h ? (GetInfo)dlsym(h, "MRMediaRemoteGetNowPlayingInfo") : NULL;
+    if (!get) return;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    get(dispatch_get_global_queue(0, 0), ^(CFDictionaryRef d) {
+        if (d) {
+            line(d, "title", CFSTR("kMRMediaRemoteNowPlayingInfoTitle"));
+            line(d, "artist", CFSTR("kMRMediaRemoteNowPlayingInfoArtist"));
+            CFTypeRef rate = CFDictionaryGetValue(d, CFSTR("kMRMediaRemoteNowPlayingInfoPlaybackRate"));
+            double r = 0;
+            if (rate && CFGetTypeID(rate) == CFNumberGetTypeID()) CFNumberGetValue(rate, kCFNumberDoubleType, &r);
+            printf("playing=%d\n", r > 0);
+        }
+        fflush(stdout);
+        dispatch_semaphore_signal(done);
+    });
+    dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC));
+}
