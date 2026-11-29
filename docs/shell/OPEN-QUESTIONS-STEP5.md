@@ -139,6 +139,8 @@ Open in DECISIONS.md.
   addon per display.
 - Proposed: one at a time with a selector row of buttons.
 
+Replaced by the owner on 2026-11-26: circles around the open panel (see S7).
+
 ## S15. Host string parameters
 
 - `UserMessage` has named parameters, some of which are host keys themselves.

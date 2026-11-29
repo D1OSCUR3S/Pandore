@@ -82,7 +82,8 @@ removed.
     `AppModel`, notch geometry, the open and close state machine, host string
     lookup.
   - `PandoreShell`: the bridge, services, the notch panel and controller, the
-    tree renderer, the addon list, the confirmation window, the status item.
+    tree renderer, the addon list, the confirmation window, the status item
+    (removed later, see "Owner feedback").
   - `Resources/Localizable.xcstrings`: 159 keys, en and fr, compiled into the
     app by `xcstringstool`. `Info.plist`. App and status icons are made from
     `docs/assets/brand` at build time.
