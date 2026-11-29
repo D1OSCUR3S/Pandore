@@ -207,8 +207,9 @@ per rule: [core/CORE-FINDINGS.md](core/CORE-FINDINGS.md).
   other addons.
 - Step 3 builds the generic addon host and `storage.kv`; the other capabilities
   and the reference addons are Step 4.
-- Native addons validate, get badges and can be confirmed, but are installed
-  disabled with a notice until the native tier exists.
+- A native addon runs when a runtime for the native tier is registered.
+  Without one, it validates, gets badges and can be confirmed, but is installed
+  disabled with a notice (changed by NC2, Step 6).
 - Every confirmation request carries a notice that the package is not signed.
 - An addon failure is shown as a host string in place of the addon's UI.
 
