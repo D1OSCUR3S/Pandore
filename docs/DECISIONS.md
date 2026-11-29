@@ -174,9 +174,9 @@ These ideas are still valid. Their details are written in
 
 - The spike code is discarded. The core is written from the specification and the
   spike findings, not by promoting spike code.
-- `spikes/first-spike/` stays as a read-only reference until Step 3 is reviewed,
-  then it is deleted. Step 3 is implemented, so the deletion waits only on that
-  review.
+- `spikes/first-spike/` was deleted on 2026-11-29, after the owner reviewed
+  Step 3. Its code stays in the git history; its plan, findings and manual
+  checks stay in `docs/spikes/`.
 
 The first spike was built and run (see its findings). Step status is in
 [ROADMAP.md](ROADMAP.md).

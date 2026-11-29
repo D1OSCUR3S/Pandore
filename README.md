@@ -77,8 +77,8 @@ a separate process, asks before installing it, checks that its binary did not
 change, and stops it when it crashes or hangs, but none of that is a sandbox
 ([docs/native/NATIVE-FINDINGS.md](docs/native/NATIVE-FINDINGS.md)).
 
-`spikes/first-spike/` is the first spike, kept read-only as a reference until
-Step 3 is reviewed.
+The first spike's code was deleted after the Step 3 review; it stays in the git
+history, and its documents are in `docs/spikes/`.
 
 Pandore is an independent project. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see

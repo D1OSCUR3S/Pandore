@@ -37,8 +37,8 @@ applies.
 | 6. Native tier | Implemented, awaiting manual verification and review by the owner | [plan](native/NATIVE-PLAN.md) | [N1 to N16](native/OPEN-QUESTIONS-STEP6.md) | [findings](native/NATIVE-FINDINGS.md) | [checks](native/NATIVE-MANUAL-CHECKS.md) |
 | 7. Linux and Windows | Not started | | | | |
 
-The first spike code is in `spikes/first-spike/` at the repository root
-([its README](../spikes/first-spike/README.md)).
+The first spike code was deleted on 2026-11-29 (DECISIONS.md "First spike
+code"); it stays in the git history.
 
 ## Status words
 

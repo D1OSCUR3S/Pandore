@@ -1,5 +1,0 @@
-module CPandoreHost [system] {
-    header "../../../host/include/pandore_host.h"
-    link "pandore_spike_host"
-    export *
-}
