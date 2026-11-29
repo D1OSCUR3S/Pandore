@@ -10,7 +10,8 @@ core, native shells per OS and two addon tiers. The Rust core exists in
 `crates/` and the WASM tier with reference addons in `addons/` (unstable 0.x
 API and ABI), the macOS shell in `shells/macos/` (Step 5, awaiting manual
 checks), and the native tier in `crates/pandore-native*` with reference addons
-in `addons-native/` (Step 6, awaiting manual checks). A native addon runs with
+in `addons-native/` (Step 6, awaiting manual checks). Step 7 (Linux and
+Windows) is not started. A native addon runs with
 the user's rights: the native tier is not a sandbox, and no code, document or
 UI string may say it is. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see
@@ -30,8 +31,10 @@ options considered.
 
 Other documents:
 
-- `docs/ARCHITECTURE.md`: target architecture.
-- `docs/ROADMAP.md`: proposed order of work.
+- `docs/ARCHITECTURE.md`: current and target architecture.
+- `docs/ROADMAP.md`: proposed order of work, and the source of truth for step
+  status.
+- `docs/spikes/`: plan, findings and manual checks of the first spike (Step 2).
 - `docs/specs/MANIFEST.md`: addon specification.
 - `docs/core/`: plan, open questions and findings of the core (Step 3).
 - `docs/wasm/`: plan, open questions and findings of the WASM tier (Step 4).
