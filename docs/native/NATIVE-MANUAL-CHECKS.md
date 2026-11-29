@@ -58,8 +58,8 @@ checks: that would test something other than what users get.
 | 20 | Hang | Same with the hang fixture (`org.example.hang`). | After about 5 s: "The addon stopped answering and was ended." `pgrep` finds no fixture process. | |
 | 21 | Wrong architecture | Import the `org.example.lie` package from the same test run. | Badge macOS "Does not work", reason "no code for this processor"; enabling refused; never started. | |
 | 22 | System language French | Repeat 3 and 15. | Every visible text French; no key shown. | |
-| 24 | An imported addon (terminal or AI chat) with stored data | Settings, Uninstall… on it, read the alert, confirm. | The alert says the import folder is kept. The addon leaves the list, its import folder is still there, `ls ~/Library/Application\ Support/io.github.d1oscur3s.pandore/addons/` no longer lists its id, and for AI chat Keychain Access no longer shows its item. Importing the folder again asks for confirmation again. Bundled Notes has no Uninstall button. | |
 | 23 | VoiceOver on | Move through the confirmation window of 3. | Each warning, binary line and signature row is read. | |
+| 24 | An imported addon (terminal or AI chat) with stored data | Settings, Uninstall… on it, read the alert, confirm. | The alert says the import folder is kept. The addon leaves the list, its import folder is still there, `ls ~/Library/Application\ Support/io.github.d1oscur3s.pandore/addons/` no longer lists its id, and for AI chat Keychain Access no longer shows its item. Importing the folder again asks for confirmation again. Bundled Notes has no Uninstall button. | |
 
 ## Not covered here
 
