@@ -65,7 +65,7 @@ Risk: notch window behaviour that cannot be reached with documented APIs only.
 The core as a real component: manifest handling, storage, permissions, event bus,
 lifecycle, crash guard, addon host.
 
-- Status: implemented, awaiting review by the owner
+- Status: implemented, reviewed by the owner on 2026-11-29
   ([core/CORE-PLAN.md](core/CORE-PLAN.md), [core/CORE-FINDINGS.md](core/CORE-FINDINGS.md)).
   Run by the agent on macOS 27.0.1, arm64 (commands and output in the
   findings): clean build, `cargo test` and `cargo test --release` pass,
@@ -82,7 +82,7 @@ Risk: freezing an interface to the shells too early.
 The portable tier: loading WASM addons, the host capabilities they can call, and
 the UI description they produce.
 
-- Status: implemented, awaiting review by the owner
+- Status: implemented, reviewed by the owner on 2026-11-29
   ([wasm/WASM-PLAN.md](wasm/WASM-PLAN.md), [wasm/WASM-FINDINGS.md](wasm/WASM-FINDINGS.md)).
   Run by the agent on macOS 27.0.1, arm64 (commands and output in the
   findings): clean build, `cargo test` and `cargo test --release` pass with the
@@ -102,7 +102,8 @@ The Swift shell: the notch window and its behaviours (see the reference notes),
 rendering of the widget description, input, system events, and the compatibility
 badge in the addon list.
 
-- Status: implemented, awaiting manual verification and review by the owner
+- Status: implemented, findings reviewed by the owner on 2026-11-29;
+  awaiting manual verification
   ([shell/SHELL-PLAN.md](shell/SHELL-PLAN.md),
   [shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md),
   [shell/SHELL-MANUAL-CHECKS.md](shell/SHELL-MANUAL-CHECKS.md)). Run by the

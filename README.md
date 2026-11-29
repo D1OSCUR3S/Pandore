@@ -12,9 +12,10 @@ complex native addons per OS.
 
 Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 
-- Steps 3 to 6 exist and await review by the owner: the Rust core, the WASM
-  tier with three reference addons, the macOS shell, and the native tier with
-  two reference addons (terminal in Rust, music in Swift).
+- Steps 3 to 6 exist: the Rust core, the WASM tier with three reference
+  addons, the macOS shell, and the native tier with two reference addons
+  (terminal in Rust, music in Swift). The owner reviewed Steps 3 and 4 and the
+  findings of Step 5 on 2026-11-29. Step 6 awaits review.
 - The shell and the native tier also await manual checks on a real Mac
   ([docs/shell/SHELL-MANUAL-CHECKS.md](docs/shell/SHELL-MANUAL-CHECKS.md),
   [docs/native/NATIVE-MANUAL-CHECKS.md](docs/native/NATIVE-MANUAL-CHECKS.md)).

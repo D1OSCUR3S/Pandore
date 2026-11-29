@@ -31,9 +31,9 @@ applies.
 | 0. Documentation baseline | Reviewed by the owner | | | | |
 | 1. Specification | Reviewed by the owner on 2026-11-25 | | | [specs/MANIFEST.md](specs/MANIFEST.md) | |
 | 2. First spike | Findings reviewed by the owner on 2026-11-25 | [plan](spikes/first-spike-plan.md) | | [findings](spikes/first-spike-findings.md) | [checks](spikes/FIRST-SPIKE-MANUAL-CHECKS.md) |
-| 3. Rust core | Implemented, awaiting review by the owner | [plan](core/CORE-PLAN.md) | [Q1 to Q18](core/OPEN-QUESTIONS-STEP3.md) | [findings](core/CORE-FINDINGS.md) | |
-| 4. WASM tier | Implemented, awaiting review by the owner | [plan](wasm/WASM-PLAN.md) | [W1 to W16](wasm/OPEN-QUESTIONS-STEP4.md) | [findings](wasm/WASM-FINDINGS.md) | |
-| 5. macOS shell | Implemented, awaiting manual verification and review by the owner | [plan](shell/SHELL-PLAN.md) | [S1 to S17](shell/OPEN-QUESTIONS-STEP5.md) | [findings](shell/SHELL-FINDINGS.md) | [checks](shell/SHELL-MANUAL-CHECKS.md) |
+| 3. Rust core | Implemented, reviewed by the owner on 2026-11-29 | [plan](core/CORE-PLAN.md) | [Q1 to Q18](core/OPEN-QUESTIONS-STEP3.md) | [findings](core/CORE-FINDINGS.md) | |
+| 4. WASM tier | Implemented, reviewed by the owner on 2026-11-29 | [plan](wasm/WASM-PLAN.md) | [W1 to W16](wasm/OPEN-QUESTIONS-STEP4.md) | [findings](wasm/WASM-FINDINGS.md) | |
+| 5. macOS shell | Implemented, findings reviewed by the owner on 2026-11-29; awaiting manual verification | [plan](shell/SHELL-PLAN.md) | [S1 to S17](shell/OPEN-QUESTIONS-STEP5.md) | [findings](shell/SHELL-FINDINGS.md) | [checks](shell/SHELL-MANUAL-CHECKS.md) |
 | 6. Native tier | Implemented, awaiting manual verification and review by the owner | [plan](native/NATIVE-PLAN.md) | [N1 to N16](native/OPEN-QUESTIONS-STEP6.md) | [findings](native/NATIVE-FINDINGS.md) | [checks](native/NATIVE-MANUAL-CHECKS.md) |
 | 7. Linux and Windows | Not started | | | | |
 
