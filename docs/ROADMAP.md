@@ -67,8 +67,9 @@ lifecycle, crash guard, addon host.
 
 - Status: implemented, awaiting review by the owner
   ([core/CORE-PLAN.md](core/CORE-PLAN.md), [core/CORE-FINDINGS.md](core/CORE-FINDINGS.md)).
-  Verified on macOS 27.0.1, arm64: clean build, `cargo test` and
-  `cargo test --release` pass, formatting and lints clean. Linux and Windows not
+  Run by the agent on macOS 27.0.1, arm64 (commands and output in the
+  findings): clean build, `cargo test` and `cargo test --release` pass,
+  formatting and lints clean. Linux and Windows not
   verified.
 - Needs: answers from the spike, the specification from Step 1.
 - Open: addon removal and update (open question "Addon removal and update").
@@ -85,8 +86,9 @@ the UI description they produce.
 
 - Status: implemented, awaiting review by the owner
   ([wasm/WASM-PLAN.md](wasm/WASM-PLAN.md), [wasm/WASM-FINDINGS.md](wasm/WASM-FINDINGS.md)).
-  Verified on macOS 27.0.1, arm64: clean build, `cargo test` and
-  `cargo test --release` pass with the reference addons built from source,
+  Run by the agent on macOS 27.0.1, arm64 (commands and output in the
+  findings): clean build, `cargo test` and `cargo test --release` pass with the
+  reference addons built from source,
   formatting and lints clean in both workspaces. Rendering, input and timing
   need a real shell (Step 5). Linux and Windows not verified.
 - Needs: widget vocabulary decided, runtime chosen.
@@ -105,8 +107,8 @@ badge in the addon list.
 - Status: implemented, awaiting manual verification and review by the owner
   ([shell/SHELL-PLAN.md](shell/SHELL-PLAN.md),
   [shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md),
-  [shell/SHELL-MANUAL-CHECKS.md](shell/SHELL-MANUAL-CHECKS.md)). Verified on
-  macOS 27.0.1, arm64, Apple M5, notch display only: clean build, Rust and
+  [shell/SHELL-MANUAL-CHECKS.md](shell/SHELL-MANUAL-CHECKS.md)). Run by the
+  agent on macOS 27.0.1, arm64, Apple M5, notch display only: clean build, Rust and
   Swift tests, localization check; the agent saw placement, the addon list,
   install and a press through accessibility. Hover, typing, displays, Spaces,
   full screen, sleep and lock are not verified.
@@ -125,8 +127,8 @@ isolation and signing, and the import flow with confirmation.
 - Status: implemented, awaiting manual verification and review by the owner
   ([native/NATIVE-PLAN.md](native/NATIVE-PLAN.md),
   [native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md),
-  [native/NATIVE-MANUAL-CHECKS.md](native/NATIVE-MANUAL-CHECKS.md)). Verified
-  on macOS 27.0.1, arm64, Apple M5: clean build, `cargo test` and
+  [native/NATIVE-MANUAL-CHECKS.md](native/NATIVE-MANUAL-CHECKS.md)). Run by
+  the agent on macOS 27.0.1, arm64, Apple M5: clean build, `cargo test` and
   `cargo test --release`, `shells/macos/build.sh test`, formatting and lints.
   One process per addon; crash, hang, protocol, undeclared call and changed
   binary handled; memory not limited on macOS; no evidence of an OS sandbox.

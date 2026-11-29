@@ -67,7 +67,8 @@ Other documents:
 
 ## Commands
 
-Run from the repository root (verified on macOS 27.0.1, arm64, rustc 1.97.1):
+Run from the repository root (run by the agent on macOS 27.0.1, arm64, rustc
+1.97.1):
 
 - `cargo build`
 - `cargo test`, and `cargo test --release` (the fuel limit must hold in the
@@ -82,8 +83,8 @@ test addons and `addons-native/terminal`. From `addons/`:
 - `cargo fmt --all --check`
 - `cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings`
 
-The macOS shell, from the repository root (verified on macOS 27.0.1, arm64,
-Xcode 27.2, Swift 6.4.2):
+The macOS shell, from the repository root (run by the agent on macOS 27.0.1,
+arm64, Xcode 27.2, Swift 6.4.2):
 
 - `shells/macos/build.sh build`: core bridge, addons, shell, `Pandore.app`
 - `shells/macos/build.sh run`: build, then run in the terminal

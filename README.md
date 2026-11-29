@@ -19,8 +19,9 @@ await manual checks on a real Mac
 [docs/native/NATIVE-MANUAL-CHECKS.md](docs/native/NATIVE-MANUAL-CHECKS.md)). The
 API and the addon ABI are unstable (0.x). Nothing is released.
 
-The core builds and its tests pass on macOS 27.0.1, arm64, rustc 1.97.1, with
-the `wasm32-unknown-unknown` target installed. Other systems are not verified.
+The core builds and its tests pass when run by the agent on macOS 27.0.1,
+arm64, rustc 1.97.1, with the `wasm32-unknown-unknown` target installed
+(output in the findings of each step). Other systems are not verified.
 `cargo build` and `cargo test` also build the addons in `addons/`, the native
 tier crates, its test addons and the terminal addon. From the
 repository root:
@@ -43,8 +44,8 @@ For the addons, from `addons/`:
 cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings
 ```
 
-The macOS shell, from the repository root (needs Xcode; verified on macOS
-27.0.1, arm64, Xcode 27.2): build `shells/macos/build/Pandore.app`, run it in the
+The macOS shell, from the repository root (needs Xcode; run by the agent on
+macOS 27.0.1, arm64, Xcode 27.2): build `shells/macos/build/Pandore.app`, run it in the
 terminal, or run its tests.
 
 ```bash
