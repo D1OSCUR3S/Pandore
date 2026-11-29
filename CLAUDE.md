@@ -56,8 +56,8 @@ Other documents (index: `docs/README.md`):
 
 - Code is allowed only where a decision allows it: today the core workspace
   (root `Cargo.toml`, `Cargo.lock`, `crates/`), `addons/`, `addons-native/`
-  (Step 6 plan validated by the owner), and the macOS shell in
-  `shells/macos/` (Step 5 plan validated by the owner). `spikes/` is
+  (DECISIONS.md "Native tier from Step 6"), and the macOS shell in
+  `shells/macos/` (DECISIONS.md "macOS shell from Step 5"). `spikes/` is
   read-only.
 - The macOS shell uses documented Apple APIs only, no private API, and no
   Swift package without the owner's validation.
