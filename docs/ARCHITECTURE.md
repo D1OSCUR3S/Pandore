@@ -1,7 +1,7 @@
 # Architecture
 
-Target architecture of Pandore. There is no code yet, so this document describes
-what is intended, not what exists. Every choice here comes from
+Architecture of Pandore: what exists today, and what is intended where nothing
+exists yet. Every choice here comes from
 [DECISIONS.md](DECISIONS.md). Anything not decided there is marked open and is
 listed with its options in its open questions.
 
@@ -113,8 +113,12 @@ until the manual checks pass.
   node `id`, and provides `ui.text-input`, `clipboard.write`, `storage.secret`
   (keychain) and `net.http` (`URLSession`, no redirects). Not `system.metrics`
   (see the findings).
-- A settings window (circle assignments, addon list with one badge per OS,
-  import, quit) and the import confirmation window.
+- A settings window (circle assignments, addon list with one badge per OS
+  and a toggle per optional capability, import, uninstall, quit) and the import
+  confirmation window.
+- Uninstall applies to imported addons of both tiers: the addon is stopped,
+  its data and keychain items are deleted, its import folder is never touched.
+  Bundled addons can only be disabled.
   Host strings come from a String Catalog in English and French.
 
 ### Native tier
@@ -167,9 +171,12 @@ C ABI.
 ## Compatibility badges
 
 The host shows a badge per OS next to each addon, so the user sees where it
-works. How badges are computed is open. The inputs under consideration are the
-capabilities an addon requires, the capabilities each shell provides, and, for
-native addons, the binaries that are shipped.
+works. Badges are computed as in [specs/MANIFEST.md](specs/MANIFEST.md) section 4
+(decided), from the capabilities an addon requires or uses optionally, the
+capabilities each shell provides, the host API version and, for native addons,
+the binaries shipped. The code is `crates/pandore-core/src/compatibility.rs`.
+The static table for other OSes (`crates/pandore-core/data/platforms.toml`) has
+no entry yet, so every OS other than the running one reads "unknown".
 
 ## Kept from the earlier design
 
