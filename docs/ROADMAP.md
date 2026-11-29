@@ -1,8 +1,9 @@
 # Roadmap
 
-Proposed order of work for Pandore. This is a proposal, not a decision: the
-decisions are in [DECISIONS.md](DECISIONS.md), and the architecture is in
-[ARCHITECTURE.md](ARCHITECTURE.md). There are no dates. Nothing has started.
+Proposed order of work for Pandore. The order is a proposal, not a decision:
+the decisions are in [DECISIONS.md](DECISIONS.md), and the architecture is in
+[ARCHITECTURE.md](ARCHITECTURE.md). There are no dates. Each step has a status
+line, and this file is the source of truth for step status.
 
 A step ends when its outputs are reviewed. A step that needs an open question
 answered writes the answer in DECISIONS.md first, and removes the question.
@@ -55,7 +56,7 @@ A Rust host, one WASM addon and a minimal macOS notch shell.
   behaviours need which APIs.
 - Needs first: build entry point (now decided: DECISIONS.md "Build entry point for the core") and dependency license check
   (now decided: DECISIONS.md "Dependency licenses") for what the spike uses.
-- Open: whether the spike code is kept or discarded.
+- Decided: the spike code is discarded (DECISIONS.md "First spike code").
 
 Risk: notch window behaviour that cannot be reached with documented APIs only.
 
@@ -71,6 +72,9 @@ lifecycle, crash guard, addon host.
   verified.
 - Needs: answers from the spike, the specification from Step 1.
 - Open: addon removal and update (open question "Addon removal and update").
+  Removal was answered by the owner on 2026-11-28
+  ([native/OPEN-QUESTIONS-STEP6.md](native/OPEN-QUESTIONS-STEP6.md), N8), not yet
+  in DECISIONS.md.
 
 Risk: freezing an interface to the shells too early.
 
@@ -128,6 +132,11 @@ isolation and signing, and the import flow with confirmation.
   binary handled; memory not limited on macOS; no evidence of an OS sandbox.
   Gatekeeper, download quarantine and on-screen behaviour are not verified.
   Linux and Windows not verified.
+  Added since: uninstall of imported addons (both tiers), a pin over every
+  package file, optional grant toggles in the addon list, and the Now Playing
+  exception of DECISIONS.md. Owner's manual results (2026-11-28 and
+  2026-11-29): checks 2, 5 and 17 have a result, check 4 is partial and is to
+  run again, the other checks have none.
 - Needs: the core and the macOS shell.
 
 Risk: loading third-party native code is the weakest point for safety. The
