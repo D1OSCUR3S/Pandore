@@ -348,8 +348,12 @@ Events. Deezer offers no AppleScript dictionary known to the project.
   previous through MediaRemote (`MRMediaRemoteSendCommand`, loaded in
   `/usr/bin/perl`) for other players, only when `media.control` is granted.
   Owner, 2026-11-29: with Spotify playing and `media.control` turned on with
-  the new toggle, title, artist and the three buttons work. The MediaRemote
-  commands for other players (Deezer) are not seen working yet.
+  the new toggle, title, artist and the three buttons work. Then the other
+  routes too (the Music app, and Deezer through the system Now Playing): they
+  work, with a visible delay before the panel shows the new state. Likely
+  cause, not measured: each refresh starts `osascript` for the Music app and
+  Spotify and, when neither plays, `/usr/bin/perl`, one after the other, and
+  a control waits 0.3 s before reading.
 - The addon list now shows a toggle per optional capability of an installed
   addon (SHELL-FINDINGS item 6): `AddonSummary.optional`, and a grant change
   republishes the list. Test
