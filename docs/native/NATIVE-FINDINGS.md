@@ -325,7 +325,8 @@ Events. Deezer offers no AppleScript dictionary known to the project.
   and it is applied: when the Music app has nothing to show, the addon runs
   `/usr/bin/perl` to load `lib/nowplaying.dylib` (from
   `addons-native/music/nowplaying.c`, built by `build.sh`), which prints the
-  title, artist and playing state. Read only: no controls are shown for that
+  title, artist and playing state. Read only (superseded on 2026-11-29, see "Music: Spotify,
+  controls, optional toggles" below): no controls are shown for that
   source. Evidence: `build.sh` then
   `PANDORE_MUSIC_EXPECT=Suzume cargo test -p pandore-native-tests --test swift_music -- --ignored --nocapture`
   with Deezer playing showed the tree "Music", "Suzume", "Kokwak" and no
