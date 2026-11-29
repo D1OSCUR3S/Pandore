@@ -8,7 +8,17 @@ Status: sections 2 to 7 decided by the owner on 2026-11-25, together with TOML
 as the manifest file format (see [../DECISIONS.md](../DECISIONS.md)). In those
 sections, "proposed" now reads as decided. What is marked "to validate by spike"
 or "unverified", and the questions in section 8 other than the file format, stay
-open. Nothing here is implemented yet.
+open. Sections 2 to 7 are implemented in `crates/pandore-core` (findings of
+Steps 3 to 6).
+
+Note, 2026-11-29: the text below was not updated after 2026-11-26.
+[../DECISIONS.md](../DECISIONS.md) has since settled points that this file still
+marks open or leaves out: the manifest file name (`manifest.toml`), the Rust to
+Swift bridge, the WASM runtime (wasmi, fuel per call), the quarantine threshold
+(3 failures in 10 minutes), the host API version (`0.1.0`, so the `api` examples
+with `1.0.0` below would read "does not work"), and the event shape. Where this
+file and DECISIONS.md differ, DECISIONS.md applies. Changes proposed by the
+findings of Steps 2 to 6 are not applied here.
 
 ## How to read this document
 
