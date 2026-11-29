@@ -178,6 +178,9 @@ These ideas are still valid. Their details are written in
   then it is deleted. Step 3 is implemented, so the deletion waits only on that
   review.
 
+The first spike was built and run (see its findings). Step status is in
+[ROADMAP.md](ROADMAP.md).
+
 ### Core rules from Step 3
 
 Validated by the owner for Step 3 and used by the code in `crates/`. Evidence
@@ -343,9 +346,6 @@ Decided by the owner on 2026-11-28, for both tiers
   touched.
 - A bundled addon cannot be uninstalled, only disabled.
 - Importing an addon whose `id` is installed is refused.
-
-The first spike was built and run (see its findings). Step status is in
-[ROADMAP.md](ROADMAP.md).
 
 ---
 
