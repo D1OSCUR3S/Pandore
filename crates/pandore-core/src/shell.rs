@@ -435,6 +435,7 @@ impl Engine {
                 warning_acknowledged,
             } => self.enable(&id, warning_acknowledged),
             ShellInput::Disable { id } => self.disable(&id),
+            ShellInput::Uninstall { id } => self.uninstall(&id),
             ShellInput::SetOptional {
                 id,
                 capability,
@@ -477,7 +478,7 @@ impl Engine {
         ) else {
             return Ok(());
         };
-        let inspection = match inspector.inspect(&path) {
+        let inspection = match inspector.inspect(&path, &e.package) {
             Ok(i) => Some(i),
             Err(err) => {
                 eprintln!("pandore-core: {id}: cannot inspect the binary: {}", err.0);
@@ -569,6 +570,11 @@ impl Engine {
             inspection: e.inspection.clone(),
             unsandboxed_warning: (native && !e.inspection.as_ref().is_some_and(|i| i.app_sandbox))
                 .then(|| UserMessage::new("import.warning.native-unsandboxed")),
+            quarantine_notice: e
+                .inspection
+                .as_ref()
+                .is_some_and(|i| i.download_quarantine)
+                .then(|| UserMessage::new("import.notice.may-be-blocked")),
         }
     }
 
@@ -640,6 +646,7 @@ impl Engine {
                 .unwrap_or_default(),
             binary: e.inspection.as_ref().map(|i| PinnedBinary {
                 sha256: i.sha256.clone(),
+                package_sha256: Some(i.package_sha256.clone()),
                 signature: i.signature,
             }),
         };
@@ -735,6 +742,32 @@ impl Engine {
             inst.enabled = false;
             self.persist();
         }
+        self.publish();
+    }
+
+    fn uninstall(&mut self, id: &str) {
+        let Some(e) = self.addons.get(id) else { return };
+        if e.bundled {
+            return self.notice(
+                Some(id),
+                UserMessage::new("addon.error.cannot-uninstall-bundled"),
+            );
+        }
+        if e.token.is_some() {
+            // A confirmation is open: answer it first.
+            return;
+        }
+        self.stop_instance(id);
+        let _ = self.store.clear_marker(id);
+        if let Err(err) = self.store.remove_addon_data(id) {
+            eprintln!("pandore-core: {id}: {err}");
+            return self.notice(Some(id), err.user_message());
+        }
+        self.persisted.addons.remove(id);
+        self.persist();
+        self.addons.remove(id);
+        self.platform
+            .deliver(ShellMessage::Uninstalled { id: id.to_string() });
         self.publish();
     }
 
@@ -865,7 +898,11 @@ impl Engine {
         let pinned = self.persisted.addons.get(id).and_then(|i| i.binary.clone());
         match (pinned, now) {
             _ if invalid => true,
-            (Some(p), Some(n)) => p.sha256 != n.sha256 || n.signature.rank() < p.signature.rank(),
+            (Some(p), Some(n)) => {
+                p.sha256 != n.sha256
+                    || p.package_sha256.is_some_and(|h| h != n.package_sha256)
+                    || n.signature.rank() < p.signature.rank()
+            }
             // Pinned, but the binary can no longer be read or inspected.
             (Some(_), None) => self.services.inspector.is_some(),
             (None, Some(_)) => true,

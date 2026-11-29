@@ -142,11 +142,20 @@ pub struct BinaryInspection {
     pub download_quarantine: bool,
     /// Lowercase hex SHA-256 of the file.
     pub sha256: String,
+    /// Lowercase hex SHA-256 over every file of the package (each relative
+    /// path and its bytes, in path order), so a changed library, manifest or
+    /// string file is seen too.
+    pub package_sha256: String,
 }
 
-/// Reads a native binary: signature, attributes and hash. Never runs it.
+/// Reads a native binary (signature, attributes, hash) and hashes its
+/// package. Never runs anything.
 pub trait BinaryInspector: Send + Sync {
-    fn inspect(&self, path: &std::path::Path) -> Result<BinaryInspection, ServiceError>;
+    fn inspect(
+        &self,
+        binary: &std::path::Path,
+        package: &std::path::Path,
+    ) -> Result<BinaryInspection, ServiceError>;
 }
 
 /// The services a platform supplies. `None` means not provided.

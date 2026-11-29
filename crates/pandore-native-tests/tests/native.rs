@@ -43,6 +43,7 @@ fn fixture(name: &str) -> &'static Path {
         "stdout-noise" => env!("CARGO_BIN_EXE_fixture-stdout-noise"),
         "exit-early" => env!("CARGO_BIN_EXE_fixture-exit-early"),
         "sandboxed" => env!("CARGO_BIN_EXE_fixture-sandboxed"),
+        "silent" => env!("CARGO_BIN_EXE_fixture-silent"),
         _ => unreachable!(),
     };
     Path::new(path)
@@ -125,6 +126,44 @@ fn a_crash_ends_only_the_addon_and_three_lead_to_quarantine() {
     h.state(id, AddonState::Quarantined);
     enable(&h, id, false);
     h.notice(id, "addon.warning.quarantined");
+}
+
+/// What a Gatekeeper block looks like from the core: no handshake at all.
+/// The notice must not blame the addon for hanging (manual check 4).
+#[test]
+fn no_handshake_is_not_started_not_unresponsive() {
+    let h = Harness::start(Options {
+        native: Some(NativeSettings {
+            handshake: Duration::from_millis(500),
+            ..FAST
+        }),
+        ..Options::default()
+    });
+    let id = "org.example.silent";
+    let p = install(&h, id, "silent", "", "");
+    h.notice(id, "addon.failure.not-started");
+    h.state(id, AddonState::Failed);
+    wait_until("the silent child is gone", || {
+        !running(&p.join("bin/addon"))
+    });
+}
+
+#[test]
+fn a_downloaded_binary_gets_the_may_be_blocked_notice() {
+    let h = harness();
+    let p = native_package("org.example.dl", fixture("conform"), "", "");
+    let r = h.install(&p, &[]);
+    assert!(r.quarantine_notice.is_none());
+    h.shell
+        .inspector
+        .download_quarantine
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let p = native_package("org.example.dl2", fixture("conform"), "", "");
+    let r = h.install(&p, &[]);
+    assert_eq!(
+        r.quarantine_notice.map(|m| m.key),
+        Some("import.notice.may-be-blocked".to_string())
+    );
 }
 
 #[test]
@@ -320,6 +359,25 @@ fn a_changed_binary_asks_again_and_never_runs_until_confirmed() {
         native_acknowledged: true,
     }));
     h.state(id, AddonState::Running);
+}
+
+/// Any file of the package counts, not only the binary: here a library the
+/// addon would load, like the Music addon's Now Playing helper.
+#[test]
+fn a_changed_package_file_asks_again() {
+    let h = harness();
+    let id = "org.example.lib";
+    let p = native_package(id, fixture("conform"), "", "");
+    std::fs::create_dir_all(p.join("lib")).unwrap();
+    std::fs::write(p.join("lib/helper.dylib"), b"first").unwrap();
+    h.install(&p, &[]);
+    h.state(id, AddonState::Running);
+    h.core.send(ShellInput::Disable { id: id.into() });
+    h.state(id, AddonState::Disabled);
+    std::fs::write(p.join("lib/helper.dylib"), b"second").unwrap();
+    enable(&h, id, false);
+    h.notice(id, "addon.notice.binary-changed");
+    assert!(!running(&p.join("bin/addon")));
 }
 
 #[test]

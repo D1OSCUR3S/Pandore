@@ -20,6 +20,11 @@ fn the_swift_addon_starts_renders_and_stops() {
     // before the running state.
     h.tree_where(id, |t| t.contains("Music"));
     h.state(id, AddonState::Running);
+    // Optional, for a person at the Mac: a title that is playing now, read
+    // by the Music app or by the system Now Playing fallback.
+    if let Ok(title) = std::env::var("PANDORE_MUSIC_EXPECT") {
+        eprintln!("{}", h.tree_where(id, |t| t.contains(&title)));
+    }
     h.core
         .send(pandore_core::bus::ShellInput::Disable { id: id.into() });
     h.state(id, AddonState::Disabled);
