@@ -137,7 +137,6 @@ private struct OpenTabCard: View {
                          selection: Binding(get: { tab.keepLastFor }, set: { set(OpenTab(start: tab.start, keepLastFor: $0)) }))
             } label: { Text(verbatim: L.text("shell.settings.open.keep")) }
                 .disabled(tab.start == .last)
-            Text(verbatim: L.text("shell.settings.open.hint")).font(.callout).foregroundStyle(.secondary)
         }
     }
 

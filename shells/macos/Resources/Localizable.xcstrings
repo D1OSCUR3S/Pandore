@@ -3118,13 +3118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click a circle to choose the module it opens. The two upper left circles always open the settings and the module list."
+            "value": "Click a circle to choose the module it opens."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cliquez sur un cercle pour choisir le module qu’il ouvre. Les deux cercles en haut à gauche ouvrent toujours les réglages et la liste des modules."
+            "value": "Cliquez sur un cercle pour choisir le module qu’il ouvre."
           }
         }
       }
@@ -3159,23 +3159,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "À l’ouverture de l’encoche"
-          }
-        }
-      }
-    },
-    "shell.settings.open.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A module that is not running is skipped: the panel then shows the last one."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un module qui ne tourne pas est ignoré : le panneau affiche alors le dernier."
           }
         }
       }
