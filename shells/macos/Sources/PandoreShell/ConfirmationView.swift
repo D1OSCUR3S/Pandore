@@ -5,8 +5,7 @@ import SwiftUI
 /// SHELL-PLAN section 8). Everything shown comes from the core's request.
 struct ConfirmationView: View {
     let request: ConfirmationRequest
-    let answer: (_ confirm: Bool, _ optional: [String], _ nativeAck: Bool) -> Void
-    @State private var granted: Set<String> = []
+    let answer: (_ confirm: Bool, _ nativeAck: Bool) -> Void
     @State private var nativeAck = false
 
     private var native: Bool { request.nativeWarning != nil }
@@ -44,17 +43,11 @@ struct ConfirmationView: View {
                     if native { NativeDetails(request: request) }
                     section("shell.confirm.badges")
                     BadgeRow(badges: request.badges.compactMap { k, v in Os(rawValue: k).map { ($0, v) } }.sorted { $0.0 < $1.0 })
-                    section("shell.confirm.required")
-                    if request.required.isEmpty { Text(verbatim: L.text("shell.confirm.none")) }
-                    ForEach(request.required, id: \.capability) { PermissionView(line: $0) }
-                    section("shell.confirm.optional")
-                    if request.optional.isEmpty { Text(verbatim: L.text("shell.confirm.none")) }
-                    ForEach(request.optional, id: \.capability) { line in
-                        Toggle(isOn: Binding(get: { granted.contains(line.capability) },
-                                             set: { on in if on { granted.insert(line.capability) } else { granted.remove(line.capability) } })) {
-                            PermissionView(line: line)
-                        }
-                    }
+                    // Installing grants every permission the addon asks for.
+                    section("shell.confirm.permissions")
+                    let lines = request.required + request.optional
+                    if lines.isEmpty { Text(verbatim: L.text("shell.confirm.none")) }
+                    ForEach(lines, id: \.capability) { PermissionView(line: $0) }
                     Text(verbatim: L.text(request.unsignedNotice)).font(.callout).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,9 +57,9 @@ struct ConfirmationView: View {
             }
             HStack {
                 Spacer()
-                Button(role: .cancel) { answer(false, [], false) } label: { Text(verbatim: L.text("shell.common.cancel")) }
+                Button(role: .cancel) { answer(false, false) } label: { Text(verbatim: L.text("shell.common.cancel")) }
                     .keyboardShortcut(.cancelAction)
-                Button { answer(true, Array(granted), nativeAck) } label: { Text(verbatim: L.text("shell.confirm.install")) }
+                Button { answer(true, nativeAck) } label: { Text(verbatim: L.text("shell.confirm.install")) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(native && !nativeAck)
             }

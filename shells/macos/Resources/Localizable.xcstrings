@@ -1021,6 +1021,23 @@
         }
       }
     },
+    "manifest.error.duplicate-setting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: this value is already used."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : cette valeur est déjà utilisée."
+          }
+        }
+      }
+    },
     "manifest.error.field-not-for-tier": {
       "extractionState": "manual",
       "localizations": {
@@ -1204,6 +1221,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "{field} : chemin invalide."
+          }
+        }
+      }
+    },
+    "manifest.error.invalid-setting-default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: the default does not fit this setting."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : la valeur par défaut ne convient pas à ce réglage."
+          }
+        }
+      }
+    },
+    "manifest.error.invalid-setting-id": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: use lowercase letters, digits and \"-\", at most 64 characters."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : utilisez des minuscules, des chiffres et « - », 64 caractères au plus."
+          }
+        }
+      }
+    },
+    "manifest.error.invalid-setting-kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: must be toggle, choice, number or text."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : doit être toggle, choice, number ou text."
+          }
+        }
+      }
+    },
+    "manifest.error.invalid-setting-range": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: min must be below max, and step above 0."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : min doit être inférieur à max, et step supérieur à 0."
           }
         }
       }
@@ -1497,6 +1582,23 @@
         }
       }
     },
+    "manifest.error.too-many-settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: at most 32 settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : 32 réglages au plus."
+          }
+        }
+      }
+    },
     "manifest.error.unknown-field": {
       "extractionState": "manual",
       "localizations": {
@@ -1595,40 +1697,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pris directement au système : Pandore ne peut pas le limiter."
-          }
-        }
-      }
-    },
-    "permission.error.not-optional": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{capability} is not an optional permission of this addon."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{capability} n'est pas une permission optionnelle de cette extension."
-          }
-        }
-      }
-    },
-    "permission.error.required": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{capability} is required and cannot be turned off."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{capability} est requise et ne peut pas être désactivée."
           }
         }
       }
@@ -1939,6 +2007,108 @@
         }
       }
     },
+    "shell.addon.circle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circles in the notch"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cercles dans l’encoche"
+          }
+        }
+      }
+    },
+    "shell.addon.circle.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click a circle to put this addon in it, or to take it out."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur un cercle pour y placer cette extension, ou pour l’en retirer."
+          }
+        }
+      }
+    },
+    "shell.addon.circle.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable this addon to place it in a circle."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez cette extension pour la placer dans un cercle."
+          }
+        }
+      }
+    },
+    "shell.addon.package": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Package"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquet"
+          }
+        }
+      }
+    },
+    "shell.addon.reveal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher dans le Finder"
+          }
+        }
+      }
+    },
+    "shell.addon.settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages"
+          }
+        }
+      }
+    },
     "shell.addons.bundled": {
       "extractionState": "manual",
       "localizations": {
@@ -2007,6 +2177,23 @@
         }
       }
     },
+    "shell.addons.imported.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No imported addon. Use Import Addon… below."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune extension importée. Utilisez Importer une extension… plus bas."
+          }
+        }
+      }
+    },
     "shell.addons.notices": {
       "extractionState": "manual",
       "localizations": {
@@ -2020,6 +2207,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avis"
+          }
+        }
+      }
+    },
+    "shell.addons.section.bundled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bundled"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intégrées"
+          }
+        }
+      }
+    },
+    "shell.addons.section.imported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importées"
           }
         }
       }
@@ -2364,19 +2585,19 @@
         }
       }
     },
-    "shell.confirm.optional": {
+    "shell.confirm.permissions": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Optional permissions"
+            "value": "Permissions, granted on install"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permissions optionnelles"
+            "value": "Permissions, accordées à l’installation"
           }
         }
       }
@@ -2394,23 +2615,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Marqué comme téléchargé"
-          }
-        }
-      }
-    },
-    "shell.confirm.required": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Required permissions"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permissions requises"
           }
         }
       }
@@ -2921,6 +3125,159 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun"
+          }
+        }
+      }
+    },
+    "shell.settings.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the notch opens"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À l’ouverture de l’encoche"
+          }
+        }
+      }
+    },
+    "shell.settings.open.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A module that is not running is skipped: the panel then shows the last one."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un module qui ne tourne pas est ignoré : le panneau affiche alors le dernier."
+          }
+        }
+      }
+    },
+    "shell.settings.open.keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the last one if reopened within"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder le dernier si rouvert dans les"
+          }
+        }
+      }
+    },
+    "shell.settings.open.keep.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jamais"
+          }
+        }
+      }
+    },
+    "shell.settings.open.last": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last module shown"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dernier module affiché"
+          }
+        }
+      }
+    },
+    "shell.settings.open.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The module list"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La liste des modules"
+          }
+        }
+      }
+    },
+    "shell.settings.open.minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{count} min"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{count} min"
+          }
+        }
+      }
+    },
+    "shell.settings.open.seconds": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{count} s"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{count} s"
+          }
+        }
+      }
+    },
+    "shell.settings.open.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher"
           }
         }
       }

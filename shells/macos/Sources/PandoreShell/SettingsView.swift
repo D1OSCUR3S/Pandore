@@ -1,39 +1,73 @@
 import PandoreShellCore
 import SwiftUI
 
-/// The settings window, opened from the top left circle: a sidebar with two
-/// pages. The notch page assigns modules to the circles on a small picture of
-/// the open panel; the addons page holds the addon list with badges, import
-/// and quit. Colours follow the system accent.
+/// The settings window, opened from the top left circle: a sidebar with the
+/// notch page, the addons page and one page per addon, bundled addons first.
+/// The notch page assigns modules to the circles on a small picture of the
+/// open panel; the addons page lists the addons with import and quit.
+/// Colours follow the system accent, states use a fixed colour code.
 struct SettingsView: View {
     let model: AppModel
     let send: (ShellInput) -> Void
     let setSlot: (CircleSlot, String?) -> Void
+    let setOpenTab: (OpenTab) -> Void
     let importAddon: () -> Void
     let quit: () -> Void
 
     @State private var page: Page? = .notch
 
-    enum Page: CaseIterable, Identifiable {
+    enum Page: Hashable {
         case notch, addons
-        var id: Self { self }
-        var title: String { self == .notch ? "shell.settings.page.notch" : "shell.addons.title" }
-        var symbol: String { self == .notch ? "rectangle.topthird.inset.filled" : "square.grid.2x2" }
+        case addon(String)
     }
 
     var body: some View {
         NavigationSplitView {
-            List(Page.allCases, selection: $page) { p in
-                Label { Text(verbatim: L.text(p.title)) } icon: { Image(systemName: p.symbol) }
+            List(selection: $page) {
+                Section {
+                    Label { Text(verbatim: L.text("shell.settings.page.notch")) } icon: { Image(systemName: "rectangle.topthird.inset.filled") }
+                        .tag(Page.notch)
+                    Label { Text(verbatim: L.text("shell.addons.title")) } icon: { Image(systemName: "square.grid.2x2") }
+                        .tag(Page.addons)
+                }
+                sidebarAddons("shell.addons.section.bundled", model.addons.filter(\.bundled))
+                sidebarAddons("shell.addons.section.imported", model.addons.filter { !$0.bundled })
             }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+            .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 260)
         } detail: {
             switch page ?? .notch {
             case .notch: notchPage
             case .addons: addonsPage
+            case let .addon(id):
+                if let addon = model.addons.first(where: { $0.id == id }) {
+                    AddonDetail(addon: addon, model: model, send: send, setSlot: setSlot).id(id)
+                } else {
+                    // Uninstalled while its page was open.
+                    addonsPage
+                }
             }
         }
         .frame(minWidth: 820, idealWidth: 900, minHeight: 560, idealHeight: 640)
+    }
+
+    @ViewBuilder
+    private func sidebarAddons(_ key: String, _ addons: [AddonSummary]) -> some View {
+        if !addons.isEmpty {
+            Section {
+                ForEach(addons) { addon in
+                    HStack {
+                        Label { Text(verbatim: addon.name) } icon: { AddonIcon(addon: addon, size: 14) }
+                        Spacer()
+                        Circle().fill(statusColor(addon.state, failed: model.addonNotices[addon.id] != nil))
+                            .frame(width: 7, height: 7)
+                            .accessibilityLabel(Text(verbatim: L.text(addon.state.key)))
+                    }
+                    .tag(Page.addon(addon.id))
+                }
+            } header: {
+                Text(verbatim: L.text(key))
+            }
+        }
     }
 
     private func title(_ key: String) -> some View {
@@ -55,6 +89,7 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 .card()
+                OpenTabCard(model: model, set: setOpenTab).card()
             }
             .padding(28)
             .frame(maxWidth: 760, alignment: .leading)
@@ -63,30 +98,63 @@ struct SettingsView: View {
     }
 
     private var addonsPage: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            title("shell.addons.title")
-            AddonsView(model: model, send: send)
-                .scrollContentBackground(.hidden)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                title("shell.addons.title")
+                AddonsView(model: model) { page = .addon($0) }
+                VStack(spacing: 0) {
+                    ActionRow(symbol: "square.and.arrow.down", key: "shell.menu.import", action: importAddon)
+                    Divider().padding(.leading, 48)
+                    ActionRow(symbol: "power", key: "shell.menu.quit", action: quit)
+                }
                 .card(padding: 6)
-            VStack(spacing: 0) {
-                ActionRow(symbol: "square.and.arrow.down", key: "shell.menu.import", action: importAddon)
-                Divider().padding(.leading, 48)
-                ActionRow(symbol: "power", key: "shell.menu.quit", action: quit)
             }
-            .card(padding: 6)
+            .padding(28)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-        .padding(28)
-        .frame(maxWidth: 760, alignment: .leading)
-        .frame(maxWidth: .infinity)
     }
 }
 
-private extension View {
-    /// A rounded group slightly lighter than the window background.
-    func card(padding: CGFloat = 16) -> some View {
-        self.padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+/// What the panel shows when it opens, and how long after a close it
+/// reopens on the last thing shown anyway.
+private struct OpenTabCard: View {
+    let model: AppModel
+    let set: (OpenTab) -> Void
+
+    private static let delays: [Double] = [0, 5, 10, 30, 60, 300]
+
+    var body: some View {
+        let tab = model.openTab
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: L.text("shell.settings.open")).font(.headline)
+            LabeledContent {
+                Dropdown(options: startOptions,
+                         selection: Binding(get: { tab.start }, set: { set(OpenTab(start: $0, keepLastFor: tab.keepLastFor)) }))
+            } label: { Text(verbatim: L.text("shell.settings.open.start")) }
+            LabeledContent {
+                Dropdown(options: Self.delays.map { DropdownOption(value: $0, title: Self.label($0)) },
+                         selection: Binding(get: { tab.keepLastFor }, set: { set(OpenTab(start: tab.start, keepLastFor: $0)) }))
+            } label: { Text(verbatim: L.text("shell.settings.open.keep")) }
+                .disabled(tab.start == .last)
+            Text(verbatim: L.text("shell.settings.open.hint")).font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private var startOptions: [DropdownOption<OpenTab.Start>] {
+        [DropdownOption(value: .last, title: L.text("shell.settings.open.last"), icon: Image(systemName: "clock.arrow.circlepath")),
+         DropdownOption(value: .list, title: L.text("shell.settings.open.list"), icon: Image(systemName: "square.grid.2x2"))]
+            + model.addons.enumerated().map { i, addon in
+                DropdownOption(value: .module(addon.id), title: addon.name, icon: addonMenuImage(addon), startsGroup: i == 0)
+            }
+    }
+
+    private static func label(_ s: Double) -> String {
+        switch s {
+        case 0: L.text("shell.settings.open.keep.off")
+        case ..<60: L.text("shell.settings.open.seconds", [("count", String(Int(s)))])
+        default: L.text("shell.settings.open.minutes", [("count", String(Int(s / 60)))])
+        }
     }
 }
 
@@ -118,14 +186,17 @@ private struct ActionRow: View {
 
 /// A small picture of the open panel with its circles, laid out like
 /// `NotchGeometry.open` at a smaller scale. The two upper left circles are
-/// fixed; a click on any other circle chooses the module it opens.
-private struct CirclePreview: View {
+/// fixed. A click on any other circle chooses the module it opens, or, with
+/// `focus`, puts that addon in the circle or takes it out.
+struct CirclePreview: View {
     let model: AppModel
     let setSlot: (CircleSlot, String?) -> Void
+    var focus: AddonSummary? = nil
+    var scale: CGFloat = 1
 
-    private let d: CGFloat = 30
-    private let gap: CGFloat = 9
-    private let shape = CGSize(width: 340, height: 3 * 30 + 4 * 9)
+    private var d: CGFloat { 30 * scale }
+    private var gap: CGFloat { 9 * scale }
+    private var shape: CGSize { CGSize(width: 340 * scale, height: 3 * d + 4 * gap) }
 
     var body: some View {
         let side = d + gap
@@ -133,13 +204,13 @@ private struct CirclePreview: View {
             HStack(alignment: .top, spacing: gap) {
                 column(fixed: [("gearshape", "shell.circle.settings"), ("square.grid.2x2", "shell.addons.title")],
                        slots: CircleSlot.left)
-                UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18)
+                UnevenRoundedRectangle(bottomLeadingRadius: 18 * scale, bottomTrailingRadius: 18 * scale)
                     .fill(.black)
                     .frame(width: shape.width, height: shape.height)
                 column(fixed: [], slots: CircleSlot.right)
             }
             HStack(spacing: gap) {
-                ForEach(CircleSlot.bottom, id: \.self) { SlotCircle(slot: $0, model: model, setSlot: setSlot, d: d) }
+                ForEach(CircleSlot.bottom, id: \.self) { SlotCircle(slot: $0, model: model, setSlot: setSlot, focus: focus, d: d) }
             }
         }
         .frame(width: shape.width + 2 * side)
@@ -151,24 +222,26 @@ private struct CirclePreview: View {
         VStack(spacing: gap) {
             ForEach(fixed, id: \.0) { symbol, key in
                 Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 13 * scale, weight: .medium))
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(width: d, height: d)
                     .background(Circle().fill(.black))
                     .accessibilityLabel(Text(verbatim: L.text(key)))
             }
-            ForEach(slots, id: \.self) { SlotCircle(slot: $0, model: model, setSlot: setSlot, d: d) }
+            ForEach(slots, id: \.self) { SlotCircle(slot: $0, model: model, setSlot: setSlot, focus: focus, d: d) }
         }
         .padding(.top, gap)
     }
 }
 
-/// One assignable circle: the module's initial, or a dashed outline with a
-/// plus in the accent colour when empty. A click shows the choices.
+/// One assignable circle: the module's icon, or a dashed outline with a
+/// plus in the accent colour when empty. A click shows the choices; with a
+/// `focus` addon it toggles that addon in this circle instead.
 private struct SlotCircle: View {
     let slot: CircleSlot
     let model: AppModel
     let setSlot: (CircleSlot, String?) -> Void
+    var focus: AddonSummary? = nil
     let d: CGFloat
     @State private var choosing = false
 
@@ -176,7 +249,41 @@ private struct SlotCircle: View {
         model.slots[slot.rawValue].flatMap { id in model.addons.first { $0.id == id } }
     }
 
+    /// The focus addon sits here.
+    private var holdsFocus: Bool { focus != nil && addon?.id == focus?.id }
+    private var focusActive: Bool { focus.map { $0.state == .running || $0.state == .starting } ?? false }
+
     var body: some View {
+        if let focus { toggleCircle(focus) } else { chooserCircle }
+    }
+
+    private func toggleCircle(_ focus: AddonSummary) -> some View {
+        Button { setSlot(slot, holdsFocus ? nil : focus.id) } label: {
+            ZStack {
+                if holdsFocus {
+                    Circle().fill(Color.accentColor)
+                    AddonIcon(addon: focus, size: d * 0.46).foregroundStyle(.white)
+                } else if let addon {
+                    // Another module: a click replaces it.
+                    Circle().fill(.black)
+                    AddonIcon(addon: addon, size: d * 0.46).foregroundStyle(.white.opacity(0.35))
+                } else {
+                    Circle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    Image(systemName: "plus").font(.system(size: d * 0.38, weight: .semibold)).foregroundStyle(Color.accentColor)
+                }
+            }
+            .frame(width: d, height: d)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!focusActive && !holdsFocus)
+        .help(Text(verbatim: [L.text(slot.key), addon?.name].compactMap { $0 }.joined(separator: " · ")))
+        .accessibilityLabel(Text(verbatim: L.text(slot.key)))
+        .accessibilityValue(Text(verbatim: addon?.name ?? L.text("shell.settings.none")))
+        .accessibilityAddTraits(holdsFocus ? .isSelected : [])
+    }
+
+    private var chooserCircle: some View {
         Button { choosing = true } label: {
             ZStack {
                 if let addon {
@@ -196,37 +303,71 @@ private struct SlotCircle: View {
         .accessibilityLabel(Text(verbatim: L.text(slot.key)))
         .accessibilityValue(Text(verbatim: addon?.name ?? L.text("shell.settings.none")))
         .popover(isPresented: $choosing, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: L.text(slot.key)).font(.headline).padding(.bottom, 6)
-                choice(nil, L.text("shell.settings.none"))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: L.text(slot.key))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 4)
+                ChoiceRow(name: L.text("shell.settings.none"), addon: nil, note: nil,
+                          selected: model.slots[slot.rawValue] == nil) { pick(nil) }
+                Divider().padding(.vertical, 3)
                 ForEach(model.addons) { addon in
                     // A disabled module cannot be placed: its circle would not be drawn.
-                    choice(addon.id, addon.name, addon: addon,
-                           enabled: addon.state == .running || addon.state == .starting)
+                    let on = addon.state == .running || addon.state == .starting
+                    ChoiceRow(name: addon.name, addon: addon, note: on ? nil : L.text(addon.state.key),
+                              selected: model.slots[slot.rawValue] == addon.id) { pick(addon.id) }
+                        .disabled(!on)
                 }
             }
-            .padding(12)
-            .frame(minWidth: 200, alignment: .leading)
+            .padding(6)
+            .frame(minWidth: 220, alignment: .leading)
         }
     }
 
-    private func choice(_ id: String?, _ name: String, addon: AddonSummary? = nil, enabled: Bool = true) -> some View {
-        Button {
-            setSlot(slot, id)
-            choosing = false
-        } label: {
-            HStack {
-                if let addon { AddonIcon(addon: addon, size: 14) }
+    private func pick(_ id: String?) {
+        setSlot(slot, id)
+        choosing = false
+    }
+}
+
+/// One row of the circle chooser: icon, name, a note when it cannot be
+/// chosen, a checkmark on the current one, and a fill on hover.
+private struct ChoiceRow: View {
+    let name: String
+    let addon: AddonSummary?
+    let note: String?
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Group {
+                    if let addon { AddonIcon(addon: addon, size: 13) } else { Image(systemName: "circle.dashed") }
+                }
+                .frame(width: 16)
+                .foregroundStyle(hovering ? Color.white : Color.secondary)
                 Text(verbatim: name)
-                Spacer()
-                if !enabled { Text(verbatim: L.text(addon?.state.key ?? "")).foregroundStyle(.secondary) }
-                if model.slots[slot.rawValue] == id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                Spacer(minLength: 12)
+                if let note { Text(verbatim: note).font(.caption).foregroundStyle(.secondary) }
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(hovering ? Color.white : Color.accentColor)
+                }
             }
-            .padding(.vertical, 4)
+            .foregroundStyle(hovering ? Color.white : Color.primary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(hovering ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityAddTraits(model.slots[slot.rawValue] == id ? .isSelected : [])
+        .opacity(isEnabled ? 1 : 0.45)
+        .onHover { hovering = $0 && isEnabled }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

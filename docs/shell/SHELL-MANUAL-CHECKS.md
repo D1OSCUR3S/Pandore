@@ -86,6 +86,12 @@ at the screen. They still need the owner's result.
 | 41 | | Import Notes a second time. | An alert saying it is already installed. | |
 | 42 | System language French | Start Pandore, open every window. | Every visible text is French; no key such as `shell.menu.quit` is shown. | |
 | 43 | | Press Ctrl-C in the terminal. | `[pandore] core stopped`, then the app quits. Seen by the agent. | |
+| 44 | Settings window open | Look at the sidebar and the Addons page. | The sidebar lists Notch, Addons, then "Bundled" and, when one exists, "Imported" with one row per addon and a coloured dot. The Addons page has the same two groups; each row shows a coloured state pill (green enabled, yellow starting, orange awaiting confirmation, red failed, rejected or quarantined, grey otherwise) and the state text. | |
+| 45 | | Click an addon row. | Its page: icon, name, version, kind, state pill and Enable or Disable; Settings when the addon declares some (Metrics: a refresh slider and a switch for the rings beside the notch); a smaller picture of the notch where a click on a circle puts the addon in it (accent fill) or takes it out, usable only while enabled; compatibility badges in colour; identifier, source, Show in Finder, and Uninstall… for an imported addon only. | |
+| 47 | Metrics running | On its page, turn off the rings, then set the refresh to 5. | The rings beside the notch disappear; the gauges update about every 5 seconds. After a restart of Pandore both values are kept. | |
+| 48 | | Import an addon. | The confirmation shows one "Permissions, granted on install" list, with no toggles. | |
+| 49 | Two modules running | Notch page: show Metrics on opening, keep the last one for 10 s. Open the panel, switch to Notes, close it, reopen at once, then close it and wait 15 s before reopening. | The first reopen shows Notes, the second shows Metrics. After a restart of Pandore both choices are kept. | |
+| 46 | | Uninstall an imported addon from its page. | The page goes back to the Addons page; the addon leaves the sidebar. | |
 
 Items 1, 3, 4, 6, 7, 13, 15d, 15e, 19 and 43 were seen by the agent (items 6
 and 7 through the old menu); every other item has no result.

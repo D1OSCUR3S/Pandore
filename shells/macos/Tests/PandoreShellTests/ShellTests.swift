@@ -72,9 +72,21 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(list.first?.state.key, "addon.state.enabled")
         XCTAssertEqual(list.first?.orderedBadges.map(\.0), [.macos, .linux, .windows])
         XCTAssertEqual(list.first?.package, "/fixture/notes")
-        XCTAssertEqual(list.first?.optional.first?.capability, "clipboard.write")
-        XCTAssertEqual(list.first?.optional.first?.titleKey, "permission.clipboard.write.title")
-        XCTAssertEqual(list.first?.optional.first?.granted, true)
+        XCTAssertEqual(list.first?.settings, [])
+    }
+
+    func testSettingsDecodeAndEncode() throws {
+        let json = #"[{"id":"n","title":"N","kind":"number","min":1,"max":10,"step":1,"value":2},"#
+            + #"{"id":"c","title":"C","kind":"choice","options":[{"value":"a","title":"A"}],"value":"a"},"#
+            + #"{"id":"t","title":"T","kind":"toggle","value":true}]"#
+        let s = try JSONDecoder().decode([SettingView].self, from: Data(json.utf8))
+        XCTAssertEqual(s.map(\.value), [.number(2), .text("a"), .bool(true)])
+        XCTAssertEqual(s[0].max, 10)
+        XCTAssertEqual(s[1].options?.first?.title, "A")
+        let json3 = String(decoding: ShellInput.setSetting(id: "a", setting: "n", value: .number(3)).json(), as: UTF8.self)
+        XCTAssertEqual(json3, #"{"SetSetting":{"id":"a","setting":"n","value":3}}"#)
+        let half = String(decoding: ShellInput.setSetting(id: "a", setting: "n", value: .number(2.5)).json(), as: UTF8.self)
+        XCTAssertEqual(half, #"{"SetSetting":{"id":"a","setting":"n","value":2.5}}"#)
     }
 
     func testTextInputAndMeterDecode() throws {
@@ -121,14 +133,12 @@ final class InputTests: XCTestCase {
     }
 
     func testOtherInputs() throws {
-        XCTAssertEqual(try object(.answer(token: 7, confirm: false, optionalGranted: ["clipboard.write"], nativeAcknowledged: false)),
-                       ["Answer": ["token": 7, "decision": "Cancel", "optional_granted": ["clipboard.write"], "native_acknowledged": false]])
+        XCTAssertEqual(try object(.answer(token: 7, confirm: false, nativeAcknowledged: false)),
+                       ["Answer": ["token": 7, "decision": "Cancel", "native_acknowledged": false]])
         XCTAssertEqual(try object(.enable(id: "a", warningAcknowledged: true)),
                        ["Enable": ["id": "a", "warning_acknowledged": true]])
         XCTAssertEqual(try object(.importPackage(path: "/p", source: "/p")), ["Import": ["package": "/p", "source": "/p"]])
         XCTAssertEqual(try object(.disable(id: "a")), ["Disable": ["id": "a"]])
-        XCTAssertEqual(try object(.setOptional(id: "a", capability: "c", granted: true)),
-                       ["SetOptional": ["id": "a", "capability": "c", "granted": true]])
     }
 }
 
@@ -282,7 +292,7 @@ final class PanelStateTests: XCTestCase {
 @MainActor
 final class ModelTests: XCTestCase {
     private func summary(_ id: String, _ state: AddonState) throws -> AddonSummary {
-        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","state":"\#(state.rawValue)","bundled":true,"package":"/p","icon":"/p/icon.svg","badges":{},"optional":[]}"#
+        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","state":"\#(state.rawValue)","bundled":true,"package":"/p","icon":"/p/icon.svg","badges":{},"settings":[]}"#
         return try JSONDecoder().decode(AddonSummary.self, from: Data(json.utf8))
     }
 
@@ -316,5 +326,33 @@ final class ModelTests: XCTestCase {
         m.show("c")
         XCTAssertEqual(m.selected, "c")
         XCTAssertFalse(m.showingList)
+    }
+
+    func testOpenTabRule() throws {
+        let m = AppModel()
+        m.apply(.addons([try summary("a", .running), try summary("b", .running), try summary("c", .disabled)]))
+        m.show("b")
+        // Last: nothing changes.
+        m.panelClosed(now: 0)
+        m.panelOpened(now: 100)
+        XCTAssertEqual(m.selected, "b")
+        // A fixed module, unless reopened within keepLastFor.
+        m.openTab = OpenTab(start: .module("a"), keepLastFor: 10)
+        m.panelClosed(now: 100)
+        m.panelOpened(now: 105)
+        XCTAssertEqual(m.selected, "b", "reopened within 10 s: the last one")
+        m.panelClosed(now: 110)
+        m.panelOpened(now: 121)
+        XCTAssertEqual(m.selected, "a")
+        // The list; a module that is not running leaves the last one.
+        m.openTab = OpenTab(start: .list)
+        m.panelOpened(now: 200)
+        XCTAssertTrue(m.showingList)
+        m.show("b")
+        m.openTab = OpenTab(start: .module("c"))
+        m.panelOpened(now: 300)
+        XCTAssertEqual(m.selected, "b")
+        XCTAssertEqual(OpenTab.start(stored: OpenTab(start: .module("x.y")).stored), .module("x.y"))
+        XCTAssertEqual(OpenTab.start(stored: nil), .last)
     }
 }

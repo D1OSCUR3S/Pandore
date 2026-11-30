@@ -19,6 +19,10 @@ public final class AppModel {
     /// Addon ids assigned to the circles, in `CircleSlot` order. Stored by the
     /// shell; nil is an empty circle.
     public var slots: [String?] = Array(repeating: nil, count: CircleSlot.allCases.count)
+    /// What the panel shows when it opens. Stored by the shell.
+    public var openTab = OpenTab()
+    /// When the panel last closed, in seconds of system uptime.
+    private var closedAt: Double?
 
     public init() {}
 
@@ -72,6 +76,20 @@ public final class AppModel {
         }
     }
 
+    /// The panel opened at `now`: show the chosen tab, unless it closed less
+    /// than `keepLastFor` seconds ago, or the chosen module is not running.
+    public func panelOpened(now: Double) {
+        defer { closedAt = nil }
+        if let t = closedAt, now - t < openTab.keepLastFor { return }
+        switch openTab.start {
+        case .last: break
+        case .list: showingList = true
+        case let .module(id): if running.contains(where: { $0.id == id }) { show(id) }
+        }
+    }
+
+    public func panelClosed(now: Double) { closedAt = now }
+
     /// Shows one module in the panel.
     public func show(_ id: String) {
         selected = id
@@ -101,6 +119,41 @@ public enum CircleSlot: Int, CaseIterable, Sendable {
         case .bottomLeft: "shell.slot.bottom-left"
         case .bottomMiddle: "shell.slot.bottom-middle"
         case .bottomRight: "shell.slot.bottom-right"
+        }
+    }
+}
+
+/// What the panel shows when it opens: the last thing shown, the module
+/// list, or one module. `keepLastFor` seconds after a close, it reopens on
+/// the last thing shown whatever `start` says; 0 turns that off.
+public struct OpenTab: Equatable, Sendable {
+    public enum Start: Hashable, Sendable {
+        case last, list
+        case module(String)
+    }
+
+    public var start: Start = .last
+    public var keepLastFor: Double = 0
+
+    public init(start: Start = .last, keepLastFor: Double = 0) {
+        self.start = start
+        self.keepLastFor = keepLastFor
+    }
+
+    /// Stored form: `last`, `list` or `module:<id>`.
+    public var stored: String {
+        switch start {
+        case .last: "last"
+        case .list: "list"
+        case let .module(id): "module:\(id)"
+        }
+    }
+
+    public static func start(stored: String?) -> Start {
+        switch stored {
+        case "list": .list
+        case let s? where s.hasPrefix("module:"): .module(String(s.dropFirst("module:".count)))
+        default: .last
         }
     }
 }

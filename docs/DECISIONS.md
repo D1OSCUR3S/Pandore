@@ -92,6 +92,18 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   permissions as any other addon.
 - The confirmation before an imported addon is installed shows a stronger warning
   for native addons.
+- Permissions: an addon asks for its capabilities, and confirming it grants all
+  of them, required and optional together. No per-capability toggle, at
+  confirmation or later; disabling or uninstalling is the way to withdraw them.
+  `capabilities.optional` only means the addon works where the platform does
+  not provide it. A package that declares a capability its stored grants lack
+  is confirmed again before it starts. Decided by the owner on 2026-11-30.
+- Addon settings: a manifest declares `[[settings]]` (`toggle`, `choice`,
+  `number`, `text`), each with a required default (specs/MANIFEST.md section
+  2). The core checks and stores the values per addon, and sends them to the
+  addon in a `settings` event after `start` and after each change. The shell
+  draws them on the addon's page in the settings window. Decided by the owner
+  on 2026-11-30.
 - Reference addons to test the specification against: notes, metrics and AI
   chat (WASM), terminal and music (native). All five exist.
 
@@ -160,7 +172,8 @@ These ideas are still valid. Their details are written in
   (runtime text), exactly one. The core resolves keys and sends display text to
   the shell. A key missing in every locale is shown as the key itself.
 - The tree and the events cross the WASM boundary as JSON. Events have `type`
-  first: `start`, `stop`, `grants-changed`, or `widget` with `node`, `kind`
+  first: `start`, `stop`, `grants-changed`, `settings` (with `values`), or
+  `widget` with `node`, `kind`
   (`press`, `change`, `submit`, `focus`, `blur`) and `value` for text. Step 4
   adds `timer` and, for `net.http`, `http-head`, `http-chunk`, `http-end` and
   `http-error`, also with `type` first.
@@ -294,6 +307,11 @@ has results.
   item. Circles around the open panel open the settings, the list of running
   addons, and the addons the user assigns to them. A circle shows the addon's
   icon. Only an enabled addon can be assigned to a circle.
+- What the panel shows when it opens is a setting on the Notch page: the last
+  module shown (default), the module list, or one module. With a list or a
+  module chosen, a reopen within a chosen delay (off, 5 s to 5 min) shows the
+  last one instead. A module that is not running is skipped. Stored by the
+  shell. Decided by the owner on 2026-11-30.
 - Full screen: the panel hides only on a display without a notch.
 - Screen lock, screen saver and Mission Control get no handling: no documented
   notification exists.

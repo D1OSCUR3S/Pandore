@@ -33,11 +33,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var confirmationWindow: NSWindow?
     /// Shell preference, not core state: which module each circle opens.
     private static let slotsKey = "circleSlots"
+    /// Shell preference: what the panel shows when it opens.
+    private static let openTabKey = "openTab"
+    private static let keepLastKey = "openTabKeepLast"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         catchSignals()
         let saved = UserDefaults.standard.stringArray(forKey: Self.slotsKey) ?? []
         model.slots = CircleSlot.allCases.map { $0.rawValue < saved.count && !saved[$0.rawValue].isEmpty ? saved[$0.rawValue] : nil }
+        model.openTab = OpenTab(start: OpenTab.start(stored: UserDefaults.standard.string(forKey: Self.openTabKey)),
+                                keepLastFor: UserDefaults.standard.double(forKey: Self.keepLastKey))
         notch = NotchController(model: model, send: { [weak self] in self?.send($0) },
                                 onSettings: { [weak self] in self?.showSettings() })
         log.notice("started, core: \(bridge.start() ? "running" : "failed")")
@@ -91,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let view = SettingsView(model: model,
                                     send: { [weak self] in self?.send($0) },
                                     setSlot: { [weak self] slot, id in self?.setSlot(slot, id) },
+                                    setOpenTab: { [weak self] in self?.setOpenTab($0) },
                                     importAddon: { [weak self] in self?.importAddon() },
                                     quit: { NSApp.terminate(nil) })
             let w = window(L.text("shell.settings.title"), view)
@@ -109,6 +115,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch?.modelChanged()
     }
 
+    private func setOpenTab(_ tab: OpenTab) {
+        model.openTab = tab
+        UserDefaults.standard.set(tab.stored, forKey: Self.openTabKey)
+        UserDefaults.standard.set(tab.keepLastFor, forKey: Self.keepLastKey)
+    }
+
     private func importAddon() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -124,8 +136,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showConfirmation(_ request: ConfirmationRequest) {
         confirmationWindow?.close()
-        let view = ConfirmationView(request: request) { [weak self] confirm, optional, ack in
-            self?.send(.answer(token: request.token, confirm: confirm, optionalGranted: optional, nativeAcknowledged: ack))
+        let view = ConfirmationView(request: request) { [weak self] confirm, ack in
+            self?.send(.answer(token: request.token, confirm: confirm, nativeAcknowledged: ack))
             self?.model.confirmation = nil
             self?.confirmationWindow?.close()
         }

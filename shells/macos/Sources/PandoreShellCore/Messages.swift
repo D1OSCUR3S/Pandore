@@ -72,8 +72,8 @@ public struct AddonSummary: Decodable, Equatable, Sendable, Identifiable {
     /// Full path of the addon's monochrome SVG icon.
     public let icon: String
     public let badges: [String: Badge]
-    /// Optional capabilities of an installed addon, each with its grant.
-    public let optional: [OptionalGrant]
+    /// Settings an installed addon declares, with their current values.
+    public let settings: [SettingView]
 
     /// Badges in a fixed OS order.
     public var orderedBadges: [(Os, Badge)] {
@@ -81,15 +81,52 @@ public struct AddonSummary: Decodable, Equatable, Sendable, Identifiable {
     }
 }
 
-public struct OptionalGrant: Decodable, Equatable, Sendable {
-    public let capability: String
-    public let titleKey: String
-    public let granted: Bool
+/// A setting value: the JSON types a manifest can declare.
+public enum SettingValue: Codable, Equatable, Sendable {
+    case bool(Bool), number(Double), text(String)
 
-    enum CodingKeys: String, CodingKey {
-        case capability, granted
-        case titleKey = "title_key"
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else { self = .text(try c.decode(String.self)) }
     }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case let .bool(b): try c.encode(b)
+        case let .number(n): try c.encode(n)
+        case let .text(t): try c.encode(t)
+        }
+    }
+
+    /// For `JSONSerialization`: whole numbers go as integers.
+    var json: Any {
+        switch self {
+        case let .bool(b): b
+        case let .number(n): n.rounded() == n && abs(n) < 1e15 ? Int64(n) as Any : n
+        case let .text(t): t
+        }
+    }
+}
+
+public struct SettingOption: Decodable, Equatable, Sendable {
+    public let value: String
+    public let title: String
+}
+
+/// One declared setting as the core sends it: title resolved, `kind`
+/// (`toggle`, `choice`, `number`, `text`) with its own fields.
+public struct SettingView: Decodable, Equatable, Sendable, Identifiable {
+    public let id: String
+    public let title: String
+    public let kind: String
+    public let value: SettingValue
+    public let options: [SettingOption]?
+    public let min: Double?
+    public let max: Double?
+    public let step: Double?
 }
 
 public struct PermissionLine: Decodable, Equatable, Sendable {
@@ -246,11 +283,11 @@ public struct WidgetEvent: Encodable, Equatable, Sendable {
 /// `ShellInput`, encoded the way serde reads an externally tagged enum.
 public enum ShellInput: Equatable, Sendable {
     case importPackage(path: String, source: String)
-    case answer(token: UInt64, confirm: Bool, optionalGranted: [String], nativeAcknowledged: Bool)
+    case answer(token: UInt64, confirm: Bool, nativeAcknowledged: Bool)
     case enable(id: String, warningAcknowledged: Bool)
     case disable(id: String)
     case uninstall(id: String)
-    case setOptional(id: String, capability: String, granted: Bool)
+    case setSetting(id: String, setting: String, value: SettingValue)
     case widget(id: String, event: WidgetEvent)
 
     public func json() -> Data {
@@ -258,10 +295,9 @@ public enum ShellInput: Equatable, Sendable {
         switch self {
         case let .importPackage(path, source):
             value = ["Import": ["package": path, "source": source]]
-        case let .answer(token, confirm, optional, native):
+        case let .answer(token, confirm, native):
             value = ["Answer": [
-                "token": token, "decision": confirm ? "Confirm" : "Cancel",
-                "optional_granted": optional, "native_acknowledged": native,
+                "token": token, "decision": confirm ? "Confirm" : "Cancel", "native_acknowledged": native,
             ] as [String: Any]]
         case let .enable(id, ack):
             value = ["Enable": ["id": id, "warning_acknowledged": ack] as [String: Any]]
@@ -269,8 +305,8 @@ public enum ShellInput: Equatable, Sendable {
             value = ["Disable": ["id": id]]
         case let .uninstall(id):
             value = ["Uninstall": ["id": id]]
-        case let .setOptional(id, capability, granted):
-            value = ["SetOptional": ["id": id, "capability": capability, "granted": granted] as [String: Any]]
+        case let .setSetting(id, setting, v):
+            value = ["SetSetting": ["id": id, "setting": setting, "value": v.json] as [String: Any]]
         case let .widget(id, event):
             var e: [String: Any] = ["node": event.node, "kind": event.kind.rawValue]
             if let v = event.value { e["value"] = v }

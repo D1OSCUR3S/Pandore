@@ -40,6 +40,8 @@ final class NotchController {
     private var keyMonitor: Any?
     private var observers: [NSObjectProtocol] = []
     private var presentation: NSKeyValueObservation?
+    /// The phase the model was last told about, for its open tab rule.
+    private var toldExpanded = false
 
     init(model: AppModel, send: @escaping (ShellInput) -> Void, onSettings: @escaping () -> Void) {
         self.model = model
@@ -147,6 +149,7 @@ final class NotchController {
     private func apply() {
         guard let screen else { return }
         let open = state.phase == .expanded
+        tellModel(open)
         layout.collapsed = NotchGeometry.collapsed(on: screen, wing: wing)
         if open {
             layout.open = openLayout(on: screen)
@@ -295,11 +298,20 @@ final class NotchController {
                    menuBarThickness: NSStatusBar.system.thickness)
     }
 
+    /// Before the layout, so the tab chosen for opening sets the size.
+    private func tellModel(_ open: Bool) {
+        guard open != toldExpanded else { return }
+        toldExpanded = open
+        let now = ProcessInfo.processInfo.systemUptime
+        open ? model.panelOpened(now: now) : model.panelClosed(now: now)
+    }
+
     private func setHidden(_ reason: HideReason, _ on: Bool) {
         let was = hidden.isEmpty
         if on { hidden.insert(reason) } else { hidden.remove(reason) }
         if !hidden.isEmpty {
             state.close()
+            tellModel(false)
             layout.isOpen = false
             layout.showsContent = false
             removeMonitors()
