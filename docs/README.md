@@ -73,7 +73,9 @@ code"); it stays in the git history.
 ## Reference notes and clean-room policy
 
 [reference/vorssaint-notch.md](reference/vorssaint-notch.md) describes in prose
-how another project handles the notch. The clean-room policy is in
+how another project handles the notch, and
+[reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md) how
+its notch and settings look. The clean-room policy is in
 [DECISIONS.md](DECISIONS.md), "Project and license".
 
 ## Assets

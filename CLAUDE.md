@@ -43,6 +43,8 @@ Other documents (index: `docs/README.md`):
 - `docs/native/`: plan, open questions, findings and manual checks of the
   native tier (Step 6).
 - `docs/reference/vorssaint-notch.md`: reference notes in prose.
+- `docs/reference/vorssaint-visual-notes.md`: visual notes in prose, observed
+  from the running app under the 2026-11-29 exception in `docs/DECISIONS.md`.
 
 ## Clean-room policy
 

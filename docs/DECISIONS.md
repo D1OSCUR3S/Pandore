@@ -26,6 +26,8 @@ Other documents:
   the first spike.
 - [reference/vorssaint-notch.md](reference/vorssaint-notch.md): reference notes on
   how another project handles the notch.
+- [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md):
+  visual notes on how that project's notch and settings look.
 
 ---
 
@@ -39,9 +41,11 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
 - License: MIT. All GPL-3.0 material, GPL notices and fork-related obligations are
   removed, because no upstream code remains. The copyright holder is D1OSCUR3S.
 - Pandore started as a fork of vorssaint-utils (GPL-3.0-or-later). That project is
-  kept in one place only, [reference/vorssaint-notch.md](reference/vorssaint-notch.md),
-  as a prose description in our own words of how it handles the notch. No code and
-  no verbatim text. A pointer to its URL is allowed.
+  kept in two places only, as prose descriptions in our own words:
+  [reference/vorssaint-notch.md](reference/vorssaint-notch.md) for how it handles
+  the notch, and [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md)
+  for how its notch and settings look. No code and no verbatim text. A pointer to its
+  URL is allowed.
 - Pandore uses its own branding only: no upstream name, logo, icon, bundle
   identifier, signing identity or update feed.
 - Clean-room policy: upstream code is never pasted into this repository or into
@@ -59,6 +63,16 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   close the route in any update. The route borrows the access of an
   Apple-signed tool, which weakens a macOS restriction; the owner accepted that
   cost (evidence: docs/native/NATIVE-FINDINGS.md).
+- Exception, decided by the owner on 2026-11-29 and extended to the settings
+  window on 2026-11-30: to redo the look of the Pandore notch and of its
+  settings window, the agent may observe how the vorssaint-utils notch looks and
+  behaves, from public screenshots, README images, release media and the
+  running app. It does not read the upstream source code or the contents of
+  the app bundle. What it sees is written in prose in
+  [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md),
+  with approximate measurements taken by eye. The licensing constraint is
+  unchanged: no code, constant set, view structure, name, asset or string is
+  taken.
 
 ### Technology
 
@@ -135,7 +149,10 @@ These ideas are still valid. Their details are written in
   addon instance, never on a shell thread.
 - An addon can put one `header` node, with `leading` and `trailing` children,
   as a direct child of its root `column`. The shell shows it beside the notch
-  (specs/MANIFEST.md section 5). Decided by the owner on 2026-11-26.
+  (specs/MANIFEST.md section 5). Decided by the owner on 2026-11-26. On macOS
+  the header of the shown module also shows while the panel is closed, in
+  black wings that widen the notch shape; there it is not clickable, a click
+  opens the panel. Decided by the owner on 2026-11-30.
 - A visible string in a node is either `key` (an addon string key) or `value`
   (runtime text), exactly one. The core resolves keys and sends display text to
   the shell. A key missing in every locale is shown as the key itself.
