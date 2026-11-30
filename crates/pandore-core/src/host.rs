@@ -14,8 +14,8 @@ use crate::capabilities::CallRefused;
 use crate::runtime::AddonContext;
 use crate::services::{HttpRequest, HttpShared, HttpSink, MetricKind, ResponseLimits};
 
-/// Limits on host calls, host settings. The defaults are the Step 4 proposals
-/// (W10), not decided values.
+/// Limits on host calls, host settings. Defaults: docs/DECISIONS.md, "WASM
+/// tier from Step 4".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HostLimits {
     /// Host calls per second per addon (token bucket of the same size).

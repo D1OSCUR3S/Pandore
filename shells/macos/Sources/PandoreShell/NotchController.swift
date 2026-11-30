@@ -22,7 +22,7 @@ final class PanelLayout {
 }
 
 /// Owns the notch panel: geometry, open and closed, and every reason to
-/// hide (SHELL-PLAN section 4). Talks to the rest only through `AppModel`
+/// hide (docs/PORTING.md section 3.6, docs/design/IDENTITY.md). Talks to the rest only through `AppModel`
 /// and `send`.
 @MainActor
 final class NotchController {

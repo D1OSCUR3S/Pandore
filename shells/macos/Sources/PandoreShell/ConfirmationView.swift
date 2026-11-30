@@ -2,7 +2,7 @@ import PandoreShellCore
 import SwiftUI
 
 /// The confirmation before an addon is installed (spec section 6,
-/// SHELL-PLAN section 8). Everything shown comes from the core's request.
+/// docs/design/IDENTITY.md section 7). Everything shown comes from the core's request.
 struct ConfirmationView: View {
     let request: ConfirmationRequest
     let answer: (_ confirm: Bool, _ nativeAck: Bool) -> Void

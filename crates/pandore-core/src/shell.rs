@@ -49,7 +49,7 @@ pub trait Platform: Send + Sync + 'static {
     }
 }
 
-/// Host settings. The defaults are the Step 4 proposals (W10), not decided.
+/// Host settings. Defaults: docs/DECISIONS.md, "WASM tier from Step 4".
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
     pub queue_capacity: usize,

@@ -11,7 +11,7 @@ edition = "2024"
 license = "MIT"
 publish = false
 
-# Same exact versions as the core workspace (docs/core/CORE-PLAN.md section 6).
+# Same exact versions as the core workspace (docs/DEPENDENCIES.md).
 [workspace.dependencies]
 pandore-addon = { path = "pandore-addon" }
 serde = { version = "=1.0.229", features = ["derive"] }

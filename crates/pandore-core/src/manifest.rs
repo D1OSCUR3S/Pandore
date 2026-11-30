@@ -18,8 +18,8 @@ use crate::addon_settings::{
 use crate::capabilities::{Arch, CapabilityEntry, Catalog, Os, check_scope, is_valid_name};
 use crate::l10n::AddonStrings;
 
-/// File name of the manifest inside a package. Not fixed by the spec; see
-/// docs/core/CORE-FINDINGS.md.
+/// File name of the manifest inside a package (docs/DECISIONS.md, "Addon
+/// specification").
 pub const MANIFEST_FILE: &str = "manifest.toml";
 
 /// Highest `manifest_version` this host knows.
@@ -28,7 +28,7 @@ pub const MANIFEST_VERSION: i64 = 1;
 /// Largest icon file accepted, in bytes. The shell parses it as SVG.
 pub const MAX_ICON_BYTES: u64 = 64 * 1024;
 
-/// Host API version for addons (docs/core/OPEN-QUESTIONS-STEP3.md, Q2).
+/// Host API version for addons (docs/DECISIONS.md, "Core rules from Step 3").
 pub fn host_api() -> Version {
     Version::new(0, 1, 0)
 }

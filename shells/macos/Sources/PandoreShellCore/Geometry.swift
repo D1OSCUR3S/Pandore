@@ -27,7 +27,7 @@ public struct ScreenInfo: Equatable, Sendable {
     }
 }
 
-/// Where the panel goes (docs/shell/SHELL-PLAN.md section 4).
+/// Where the panel goes (docs/design/IDENTITY.md section 3).
 public enum NotchGeometry {
     public static let fallbackWidth: CGFloat = 180
     public static let maxExpandedWidth: CGFloat = 560

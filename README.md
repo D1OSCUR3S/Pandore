@@ -17,14 +17,15 @@ Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
   (terminal in Rust, music in Swift). The owner reviewed Steps 3 and 4 and the
   findings of Step 5 on 2026-11-29. Step 6 awaits review.
 - The shell and the native tier also await manual checks on a real Mac
-  ([docs/shell/SHELL-MANUAL-CHECKS.md](docs/shell/SHELL-MANUAL-CHECKS.md),
-  [docs/native/NATIVE-MANUAL-CHECKS.md](docs/native/NATIVE-MANUAL-CHECKS.md)).
-- Step 7 (Linux and Windows) is not started.
+  ([docs/checks/](docs/checks/)).
+- Step 7 (Linux and Windows) is not started. What it has to build is in
+  [docs/PORTING.md](docs/PORTING.md), and the look every shell keeps is in
+  [docs/design/IDENTITY.md](docs/design/IDENTITY.md).
 - The API and the addon ABI are unstable (0.x). Nothing is released.
 
 The core builds and its tests pass when run by the agent on macOS 27.0.1,
-arm64, rustc 1.97.1, with the `wasm32-unknown-unknown` target installed
-(output in the findings of each step). Other systems are not verified.
+arm64, rustc 1.97.1, with the `wasm32-unknown-unknown` target installed.
+Other systems are not verified.
 `cargo build` and `cargo test` also build the addons in `addons/`, the native
 tier crates, its test addons and the terminal addon. From the
 repository root:
@@ -75,10 +76,7 @@ Security note: a native addon is a program that runs with your rights. It can
 read your files and use the network like any app you run. Pandore runs it in
 a separate process, asks before installing it, checks that its binary did not
 change, and stops it when it crashes or hangs, but none of that is a sandbox
-([docs/native/NATIVE-FINDINGS.md](docs/native/NATIVE-FINDINGS.md)).
-
-The first spike's code was deleted after the Step 3 review; it stays in the git
-history, and its documents are in `docs/spikes/`.
+([docs/specs/ADDON-ABI.md](docs/specs/ADDON-ABI.md)).
 
 Pandore is an independent project. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see
@@ -94,25 +92,16 @@ Pandore is an independent project. Notch handling was studied from
 
 ## Documents
 
-- [Documentation index](docs/README.md): every document, the step table and
-  the status words.
+[docs/README.md](docs/README.md) lists every document. The main ones:
+
 - [Decisions](docs/DECISIONS.md): source of truth, with the open questions.
-- [Architecture](docs/ARCHITECTURE.md): what exists and the target.
-- [Roadmap](docs/ROADMAP.md): proposed order of work, and step status.
-- [Manifest and capabilities](docs/specs/MANIFEST.md): addon specification.
-- [First spike plan](docs/spikes/first-spike-plan.md),
-  [findings](docs/spikes/first-spike-findings.md) and
-  [manual checks](docs/spikes/FIRST-SPIKE-MANUAL-CHECKS.md): Step 2.
-- [Core plan](docs/core/CORE-PLAN.md) and [core findings](docs/core/CORE-FINDINGS.md):
-  Step 3.
-- [WASM plan](docs/wasm/WASM-PLAN.md) and [WASM findings](docs/wasm/WASM-FINDINGS.md):
-  Step 4.
-- [Shell plan](docs/shell/SHELL-PLAN.md), [shell findings](docs/shell/SHELL-FINDINGS.md)
-  and [manual checks](docs/shell/SHELL-MANUAL-CHECKS.md): Step 5.
-- [Native plan](docs/native/NATIVE-PLAN.md), [native findings](docs/native/NATIVE-FINDINGS.md)
-  and [manual checks](docs/native/NATIVE-MANUAL-CHECKS.md): Step 6.
-- [Reference notes](docs/reference/vorssaint-notch.md): how another project
-  handles the notch, in prose.
+- [Architecture](docs/ARCHITECTURE.md): what exists and how it fits.
+- [Roadmap](docs/ROADMAP.md): order of work and step status.
+- [Manifest and capabilities](docs/specs/MANIFEST.md) and
+  [addon ABI](docs/specs/ADDON-ABI.md): how to write an addon.
+- [Visual identity](docs/design/IDENTITY.md): how Pandore looks on every OS.
+- [Porting](docs/PORTING.md): Linux and Windows.
+- [Dependencies](docs/DEPENDENCIES.md): every dependency and its license.
 
 ## Clean-room policy
 

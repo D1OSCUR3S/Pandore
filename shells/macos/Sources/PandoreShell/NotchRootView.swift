@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Everything inside the notch window: the black shape, which grows from the
 /// notch centre to fit its content, and when open the circles around it
-/// (layout from the owner's description, docs/shell/SHELL-FINDINGS.md).
+/// (docs/design/IDENTITY.md).
 struct NotchRootView: View {
     let model: AppModel
     let layout: PanelLayout

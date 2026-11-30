@@ -4,8 +4,8 @@ import Foundation
 import PandoreShellCore
 import Security
 
-/// Reads a native addon's binary before it runs (docs/native/NATIVE-PLAN.md
-/// section 5), with documented Security and Foundation calls only. It never
+/// Reads a native addon's binary before it runs (docs/DECISIONS.md,
+/// "Native tier from Step 6"), with documented Security and Foundation calls only. It never
 /// runs the file, never changes it, and never removes its download
 /// quarantine attribute.
 ///

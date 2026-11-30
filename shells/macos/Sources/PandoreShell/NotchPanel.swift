@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The notch window: borderless, non-activating, above menu bar items, on
-/// every Space, skipped by window cycling (SHELL-PLAN section 4).
+/// every Space, skipped by window cycling (docs/PORTING.md section 3.6).
 final class NotchPanel: NSPanel {
     /// Set by the controller: open and showing something that takes the
     /// keyboard (S6). Borderless windows cannot become key unless this says so.

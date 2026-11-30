@@ -15,15 +15,25 @@ history: git keeps the history.
   is written, in the same change.
 - Do not invent decisions. What is not decided goes under "Open questions" with the
   options considered.
+- The plans, open questions and findings of Steps 2 to 6 were deleted on
+  2026-11-30. They hold the evidence behind the entries below (commands,
+  outputs, machines) and explain the question ids that code comments still
+  use (Q for Step 3, W for Step 4, S and C for Step 5, N, NC and NS for
+  Step 6). Read them in git: `git show 11ab0e1:docs/<folder>/<file>.md`,
+  folders `spikes`, `core`, `wasm`, `shell`, `native`.
 
 Other documents:
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): target architecture.
-- [ROADMAP.md](ROADMAP.md): proposed order of work.
+- [ARCHITECTURE.md](ARCHITECTURE.md): architecture as it exists.
+- [ROADMAP.md](ROADMAP.md): proposed order of work, and step status.
 - [specs/MANIFEST.md](specs/MANIFEST.md): addon specification (manifest,
   capabilities, badges, widget vocabulary, import flow, crash guard).
-- [spikes/first-spike-findings.md](spikes/first-spike-findings.md): findings of
-  the first spike.
+- [specs/ADDON-ABI.md](specs/ADDON-ABI.md): how addons of both tiers talk to
+  the host.
+- [design/IDENTITY.md](design/IDENTITY.md): the visual identity every shell
+  follows.
+- [PORTING.md](PORTING.md): what Linux and Windows shells must build.
+- [DEPENDENCIES.md](DEPENDENCIES.md): every dependency and its license.
 - [reference/vorssaint-notch.md](reference/vorssaint-notch.md): reference notes on
   how another project handles the notch.
 - [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md):
@@ -62,7 +72,7 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   shells stay on documented APIs. It reads what any app plays, and Apple can
   close the route in any update. The route borrows the access of an
   Apple-signed tool, which weakens a macOS restriction; the owner accepted that
-  cost (evidence: docs/native/NATIVE-FINDINGS.md).
+  cost (evidence in git: NATIVE-FINDINGS.md of Step 6).
 - Exception, decided by the owner on 2026-11-29 and extended to the settings
   window on 2026-11-30: to redo the look of the Pandore notch and of its
   settings window, the agent may observe how the vorssaint-utils notch looks and
@@ -73,6 +83,22 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   with approximate measurements taken by eye. The licensing constraint is
   unchanged: no code, constant set, view structure, name, asset or string is
   taken.
+
+### Visual identity
+
+Decided by the owner on 2026-11-30.
+
+- [design/IDENTITY.md](design/IDENTITY.md) is the visual identity of Pandore:
+  brand files and colors, notch geometry, colors on the notch surface, shapes,
+  type, named icons, motion, and the structure of the settings and
+  confirmation windows. Every shell follows it, so Pandore looks the same on
+  macOS, Linux and Windows.
+- Its values were taken from the macOS shell of 2026-11-30, which stays the
+  reference implementation. A change to a value is made in IDENTITY.md and in
+  the macOS shell in the same change.
+- The notch surface is identical on every OS. The settings and confirmation
+  windows use each OS's native controls, fonts and accent color, with the
+  structure IDENTITY.md gives.
 
 ### Technology
 
@@ -192,6 +218,8 @@ These ideas are still valid. Their details are written in
 
 ### Dependency licenses
 
+- The list of dependencies with their licenses is
+  [DEPENDENCIES.md](DEPENDENCIES.md), updated with every lock file change.
 - Accepted licenses: MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception,
   BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, and any license expression
   with at least one accepted branch.
@@ -215,16 +243,11 @@ These ideas are still valid. Their details are written in
 - The spike code is discarded. The core is written from the specification and the
   spike findings, not by promoting spike code.
 - `spikes/first-spike/` was deleted on 2026-11-29, after the owner reviewed
-  Step 3. Its code stays in the git history; its plan, findings and manual
-  checks stay in `docs/spikes/`.
-
-The first spike was built and run (see its findings). Step status is in
-[ROADMAP.md](ROADMAP.md).
+  Step 3, and its documents on 2026-11-30. Both stay in the git history.
 
 ### Core rules from Step 3
 
-Validated by the owner for Step 3 and used by the code in `crates/`. Evidence
-per rule: [core/CORE-FINDINGS.md](core/CORE-FINDINGS.md).
+Validated by the owner for Step 3 and used by the code in `crates/`.
 
 - Addon strings: one flat TOML file per locale, `<locale>.toml`, in
   `localization.resources`, string values only.
@@ -260,9 +283,8 @@ per rule: [core/CORE-FINDINGS.md](core/CORE-FINDINGS.md).
 
 ### WASM tier from Step 4
 
-Validated by the owner on 2026-11-25 (W1 to W13 of
-[wasm/OPEN-QUESTIONS-STEP4.md](wasm/OPEN-QUESTIONS-STEP4.md)), written here on
-2026-11-29. Evidence per rule: [wasm/WASM-FINDINGS.md](wasm/WASM-FINDINGS.md).
+Validated by the owner on 2026-11-25 (W1 to W13), written here on
+2026-11-29.
 
 - Platform services (clipboard, secret store, metrics, HTTP transport) sit
   behind traits that a shell implements. A capability backed by a service is
@@ -288,10 +310,10 @@ Validated by the owner on 2026-11-25 (W1 to W13 of
 ### macOS shell from Step 5
 
 Validated by the owner on 2026-11-26 (S1 to S16 of
-[shell/OPEN-QUESTIONS-STEP5.md](shell/OPEN-QUESTIONS-STEP5.md), C0 to C3), with
+Step 5, C0 to C3), with
 the owner's feedback of the same day, written here on 2026-11-29. Evidence per
-rule: [shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md). On-screen behaviour
-is unverified until [shell/SHELL-MANUAL-CHECKS.md](shell/SHELL-MANUAL-CHECKS.md)
+rule in git (SHELL-FINDINGS.md of Step 5). On-screen behaviour
+is unverified until [checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md)
 has results.
 
 - Build entry point: a SwiftPM package in `shells/macos`, driven by
@@ -339,9 +361,9 @@ has results.
 ### Native tier from Step 6
 
 Validated by the owner on 2026-11-26 (N1 to N16 of
-[native/OPEN-QUESTIONS-STEP6.md](native/OPEN-QUESTIONS-STEP6.md), `libc`, NC1 to
+Step 6, `libc`, NC1 to
 NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
-2026-11-29. Evidence per rule: [native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md).
+2026-11-29.
 
 - Not a sandbox: a native addon is a program that runs with the user's rights.
   No code, document or UI string says otherwise. The process boundary, the
@@ -396,8 +418,7 @@ NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
 ### Addon removal
 
 Decided by the owner on 2026-11-28, for both tiers
-([native/OPEN-QUESTIONS-STEP6.md](native/OPEN-QUESTIONS-STEP6.md), N8). Evidence:
-[native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md), "Uninstall".
+(N8).
 
 - An imported addon can be uninstalled: it is stopped, its grants, pins and
   failure history are forgotten, its `storage.kv` data is deleted, and the
@@ -421,9 +442,8 @@ are decided under "WASM tier from Step 4". Still open:
 - A diff or the whole tree for large or fast-changing trees (a terminal grid, a
   log), and the update rate the round trip supports.
 - How keyboard focus moves into the panel for `text-input`, given the focus rules
-  of a non-activating panel on macOS. The macOS shell uses S6 of
-  [shell/OPEN-QUESTIONS-STEP5.md](shell/OPEN-QUESTIONS-STEP5.md) (the panel
-  becomes key only while open with a text field); it is unverified until shell
+  of a non-activating panel on macOS. The macOS shell lets the panel
+  become key only while it is open with a text field; it is unverified until shell
   manual checks 14 to 16 have results.
 - Animation and image size limits.
 - Later additions: drag and drop, rich text, charts, a styled character grid
@@ -431,6 +451,9 @@ are decided under "WASM tier from Step 4". Still open:
 - Label parameters, so that a number with a unit can be localized (W9).
 
 ### Linux and Windows shells
+
+What a shell must build, and the per-OS options for each part, are in
+[PORTING.md](PORTING.md).
 
 - Linux options: GTK, Qt, another toolkit. Windows options: Win32, WinUI, another
   toolkit. A cross-platform Rust UI toolkit goes against "native per OS" and is
@@ -451,8 +474,8 @@ where continuous integration runs, universal binaries, distribution signing
 The accepted list and the lock file check are decided above. Still open: the tool
 that enforces it in continuous integration, how Swift dependencies are
 checked, and whether crates that are in a lock file but never built need the
-owner's validation by name ([core/CORE-FINDINGS.md](core/CORE-FINDINGS.md),
-"Lock file check").
+owner's validation by name. The packages are listed in
+[DEPENDENCIES.md](DEPENDENCIES.md).
 
 ### Addon update
 
@@ -489,12 +512,39 @@ the gap for now.
 
 ### Limits and versioning left open
 
-- No size limit for an addon's storage (Q5 of
-  [core/OPEN-QUESTIONS-STEP3.md](core/OPEN-QUESTIONS-STEP3.md)). Options: none;
+- No size limit for an addon's storage (Q5). Options: none;
   a fixed cap; a host setting.
 - Capabilities are versioned by the host API version, but the catalog records
   no version per capability yet. Open: whether a manifest naming a capability
   newer than its `api` range is invalid or only gets a badge reason
-  ([core/CORE-FINDINGS.md](core/CORE-FINDINGS.md), gap 5).
+  (Step 3 findings, gap 5).
 - Spec section 8 also leaves open the capability granularity and how optional
   capabilities degrade; both have a proposed answer there, not validated.
+
+### Gaps found while building Steps 3 to 6
+
+Reported in the findings of those steps, not decided, not re-checked since.
+
+- Where an imported package lives: today the core loads it from the folder
+  the user picked, so moving that folder breaks the addon. Options: copy the
+  package into the data directory at install; keep it in place. Tied to the
+  package format.
+- A corrupt `state.json` makes the core forget every installed addon:
+  bundled ones need a new confirmation, imported ones a new import. Options:
+  accept; keep a second copy of the install list.
+- Badge reason parameters reach the user as raw values (`macos`, `arm64`, a
+  joined capability list). Options: host keys for OS names; a list
+  parameter type. Needed before a second OS shows them.
+- A failure reason can lose its own parameters (a bad tree's `limit` or
+  `id`), so the shell shows the placeholder.
+- `power.battery` is in the catalog but has no host call or service, so no
+  shell can provide it.
+- The core logs to standard error. Option: a log sink in `Platform`, so each
+  shell routes logs to the system log.
+
+### Visual identity: accent color
+
+The settings windows use the OS accent color today; the brand colors
+([design/IDENTITY.md](design/IDENTITY.md) section 2) appear only in the logo.
+Options: keep the OS accent; use the brand indigo (`#7C8CFF`) or amber
+(`#FFB454`) as the accent on every OS.

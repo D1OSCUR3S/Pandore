@@ -3,8 +3,8 @@ import CPandore
 import Foundation
 import Security
 
-/// The platform services behind capabilities (docs/shell/SHELL-PLAN.md
-/// section 6). Every callback runs on an addon or service thread and never
+/// The platform services behind capabilities (docs/PORTING.md
+/// section 3.3). Every callback runs on an addon or service thread and never
 /// waits for the main thread.
 ///
 /// `system.metrics` provides `cpu` and `memory` from Mach host statistics

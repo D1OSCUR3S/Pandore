@@ -3,7 +3,7 @@ import PandoreShellCore
 import SwiftUI
 
 /// The addon list of the settings: bundled addons, then imported ones. A row
-/// opens the addon's own page (SHELL-PLAN section 7).
+/// opens the addon's own page (docs/design/IDENTITY.md section 7).
 struct AddonsView: View {
     let model: AppModel
     let open: (String) -> Void

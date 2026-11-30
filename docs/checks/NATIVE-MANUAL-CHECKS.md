@@ -4,8 +4,7 @@
 > [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
 
 Checks for the owner. Every item is **unverified** until its result is filled
-in. Plan: [NATIVE-PLAN.md](NATIVE-PLAN.md). Findings:
-[NATIVE-FINDINGS.md](NATIVE-FINDINGS.md).
+in. Contract: [../specs/ADDON-ABI.md](../specs/ADDON-ABI.md).
 
 Nothing here was seen by the agent: Gatekeeper, the download quarantine,
 system prompts and the confirmation window on screen need a person.

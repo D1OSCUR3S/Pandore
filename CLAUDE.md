@@ -34,14 +34,13 @@ Other documents (index: `docs/README.md`):
 - `docs/ARCHITECTURE.md`: current and target architecture.
 - `docs/ROADMAP.md`: proposed order of work, and the source of truth for step
   status.
-- `docs/spikes/`: plan, findings and manual checks of the first spike (Step 2).
 - `docs/specs/MANIFEST.md`: addon specification.
-- `docs/core/`: plan, open questions and findings of the core (Step 3).
-- `docs/wasm/`: plan, open questions and findings of the WASM tier (Step 4).
-- `docs/shell/`: plan, open questions, findings and manual checks of the macOS
-  shell (Step 5).
-- `docs/native/`: plan, open questions, findings and manual checks of the
-  native tier (Step 6).
+- `docs/specs/ADDON-ABI.md`: how addons of both tiers talk to the host.
+- `docs/design/IDENTITY.md`: the visual identity. Every shell follows it; a
+  change to a value is made there and in the macOS shell together.
+- `docs/PORTING.md`: what a Linux or Windows shell must build (Step 7).
+- `docs/DEPENDENCIES.md`: every dependency with its license.
+- `docs/checks/`: manual checklists filled by the owner.
 - `docs/reference/vorssaint-notch.md`: reference notes in prose.
 - `docs/reference/vorssaint-visual-notes.md`: visual notes in prose, observed
   from the running app under the 2026-11-29 exception in `docs/DECISIONS.md`.
@@ -65,8 +64,10 @@ Other documents (index: `docs/README.md`):
 - Never claim that something was built, run or tested unless it was run in the
   same session, with the command, its output and the machine.
 - Dependencies follow the decided license list in `docs/DECISIONS.md`, pinned
-  exactly, each listed with its license in `docs/core/CORE-PLAN.md` section 6,
-  and `libc` in `docs/native/NATIVE-PLAN.md` section 12.
+  exactly, each listed with its license in `docs/DEPENDENCIES.md`.
+- Step plans, questions and findings are not kept in `docs/` once a step is
+  reviewed: what stays true goes into DECISIONS.md, ARCHITECTURE.md or the
+  specs, and git keeps the rest.
 - Every string the core shows to users is a localization key plus parameters.
 
 ## Commands

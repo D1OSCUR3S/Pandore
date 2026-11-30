@@ -2,8 +2,8 @@
 //! Each failure goes through the crash guard, and the core and the other
 //! addons keep running. Run also with `cargo test --release`.
 //!
-//! What these tests show is listed with evidence in
-//! docs/native/NATIVE-FINDINGS.md. None of it is a sandbox.
+//! The contract they check is docs/specs/ADDON-ABI.md. None of it is a
+//! sandbox.
 
 use std::path::Path;
 use std::time::Duration;
@@ -189,7 +189,7 @@ fn memory_growth_is_not_limited_on_this_os() {
     let h = harness();
     let id = "org.example.leak";
     install(&h, id, "leak", "", "");
-    // Recorded outcome on macOS 27.0.1 arm64: see NATIVE-FINDINGS.md.
+    // Recorded outcome on macOS 27.0.1 arm64: memory is not limited there.
     let outcome = h.shell.wait("leak outcome", |m| match m {
         ShellMessage::Notice {
             id: Some(i),

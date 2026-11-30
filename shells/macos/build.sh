@@ -11,7 +11,7 @@ SHELL_DIR=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$SHELL_DIR/../.." && pwd)
 APP="$SHELL_DIR/build/Pandore.app"
 BRAND="$ROOT/docs/assets/brand"
-# Addons shipped inside the app (docs/shell/OPEN-QUESTIONS-STEP5.md, S13).
+# Addons shipped inside the app (docs/DECISIONS.md, "macOS shell from Step 5").
 BUNDLED="notes metrics"
 # Native addons shipped inside the app too (DECISIONS.md, music bundled).
 BUNDLED_NATIVE="music"
@@ -44,7 +44,7 @@ package_addon() {
     cp "$ROOT/addons/target/wasm32-unknown-unknown/release/$module" "$dest/$module"
 }
 
-# Native reference addons (docs/native/NATIVE-PLAN.md section 9), assembled
+# Native reference addons (docs/DECISIONS.md, "Native tier from Step 6"), assembled
 # as packages. Terminal is imported; music is also copied into the app
 # (BUNDLED_NATIVE). Their binaries keep the linker's ad hoc signature.
 NATIVE="$SHELL_DIR/build/native"

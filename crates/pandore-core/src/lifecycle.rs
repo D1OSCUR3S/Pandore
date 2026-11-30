@@ -1,5 +1,5 @@
 //! Addon states and the only place transitions are decided
-//! (docs/core/CORE-PLAN.md section 2.7). Pure: side effects are the caller's.
+//! (`TABLE` below, docs/ARCHITECTURE.md). Pure: side effects are the caller's.
 
 use std::fmt;
 
@@ -142,7 +142,7 @@ mod tests {
         ThresholdReached,
     ];
 
-    /// The state table of CORE-PLAN.md section 2.7. Every pair not listed must
+    /// The state table. Every pair not listed must
     /// be refused.
     const TABLE: &[(AddonState, Event, Option<AddonState>)] = &[
         (Discovered, ManifestValid, Some(Validated)),

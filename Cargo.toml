@@ -20,7 +20,7 @@ edition = "2024"
 license = "MIT"
 publish = false
 
-# Every dependency is pinned exactly and listed in docs/core/CORE-PLAN.md section 6.
+# Every dependency is pinned exactly and listed in docs/DEPENDENCIES.md.
 [workspace.dependencies]
 pandore-core = { path = "crates/pandore-core" }
 pandore-wasm = { path = "crates/pandore-wasm" }
@@ -32,7 +32,7 @@ toml = "=1.2.3"
 semver = "=1.0.28"
 serde_json = "=1.0.154"
 # Default features pull the text format parser; not needed. `validate` gates
-# Module::new. See docs/spikes/first-spike-findings.md, "WASM runtime".
+# Module::new (docs/DECISIONS.md, "WASM runtime").
 wasmi = { version = "=2.0.3", default-features = false, features = ["std", "validate", "auto-dispatch"] }
 wat = "=1.263.0"
 # Native tier only: setrlimit, kill and pseudo-terminals (N13, validated 2026-11-26).

@@ -9,7 +9,7 @@ struct TreeContext {
     let send: (WidgetEvent) -> Void
 }
 
-/// One `Node` as SwiftUI (SHELL-PLAN section 5). Spacing is the shell's
+/// One `Node` as SwiftUI (docs/PORTING.md section 3.5). Spacing is the shell's
 /// choice; no animation of tree changes.
 struct NodeView: View {
     let node: Node
@@ -87,7 +87,7 @@ struct NodeView: View {
 
 /// `text-input`: change on each edit, submit on Return (single line) or
 /// Command-Return (multiline), focus and blur. While focused, a new tree
-/// does not overwrite what the user types (SHELL-PLAN section 5).
+/// does not overwrite what the user types (docs/PORTING.md section 3.5).
 private struct TextInputView: View {
     let input: Node.TextInput
     let cx: TreeContext

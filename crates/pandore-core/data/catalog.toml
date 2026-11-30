@@ -1,7 +1,7 @@
 # Initial capability catalog, docs/specs/MANIFEST.md section 3.
 # provider: "core" (same code on every OS), "shell" (OS-specific), "open"
 #   (not decided by the spec), or "os" (a native addon takes it from the OS
-#   itself; the host cannot limit it; N4 of docs/native/OPEN-QUESTIONS-STEP6.md).
+#   itself; the host cannot limit it; docs/DECISIONS.md, "Native tier from Step 6").
 # scope: absent, "hosts" (net.http) or "metric-kinds" (system.metrics).
 # silent: granted with the addon, no prompt.
 

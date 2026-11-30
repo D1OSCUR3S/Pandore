@@ -1,5 +1,5 @@
 //! The wire protocol between the core and a native addon process
-//! (docs/native/NATIVE-PLAN.md section 2). Shared by both sides.
+//! (docs/specs/ADDON-ABI.md). Shared by both sides.
 //!
 //! A frame is a 4-byte little-endian length, then that many bytes of UTF-8
 //! JSON, an object whose `type` field names the message. The core writes to

@@ -1,5 +1,5 @@
 /*
- * C ABI for Pandore native addons (docs/native/NATIVE-PLAN.md section 2).
+ * C ABI for Pandore native addons (docs/specs/ADDON-ABI.md).
  * Unstable 0.x ABI, versioned by the host API (0.1.0).
  *
  * A native addon is an executable that Pandore starts as a child process.

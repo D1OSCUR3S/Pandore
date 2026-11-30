@@ -53,8 +53,8 @@ use wasmi::{
     TrapCode, TypedFunc,
 };
 
-/// Host settings for the WASM tier. The defaults are the Step 4 proposals
-/// (W10), not decided values.
+/// Host settings for the WASM tier. Defaults: docs/DECISIONS.md, "WASM tier
+/// from Step 4".
 #[derive(Clone, Copy, Debug)]
 pub struct WasmSettings {
     /// Fuel given to each call into the addon.

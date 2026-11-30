@@ -1,7 +1,7 @@
 //! Native tier host for the Pandore core (unstable 0.x API).
 //!
 //! Each native addon runs as its own child process
-//! (docs/native/NATIVE-PLAN.md, model B1). The core talks to it with the wire
+//! (docs/specs/ADDON-ABI.md, "Native tier"). The core talks to it with the wire
 //! protocol of `pandore_native_sdk::protocol` over the child's stdin and
 //! stdout. Every host call goes through `pandore_core::host::AddonHost`, the
 //! same checks as the WASM tier.
@@ -31,8 +31,8 @@ use pandore_core::tree::Node;
 use pandore_native_sdk::protocol::{PROTOCOL, read_frame, write_frame};
 use serde_json::{Value, json};
 
-/// Host settings for the native tier. The defaults are the N5 proposals,
-/// guesses to measure, not decided values.
+/// Host settings for the native tier. Defaults: docs/DECISIONS.md, "Native
+/// tier from Step 6".
 #[derive(Clone, Copy, Debug)]
 pub struct NativeSettings {
     /// Time to answer the handshake after the process starts.

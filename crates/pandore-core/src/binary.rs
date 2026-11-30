@@ -1,5 +1,5 @@
 //! Checks on a native addon's binary before anything runs
-//! (docs/native/NATIVE-PLAN.md section 4). Plain byte parsing, no platform
+//! (docs/specs/ADDON-ABI.md, "Native tier"). Plain byte parsing, no platform
 //! API: the file is read, never executed.
 
 use std::io::Read;

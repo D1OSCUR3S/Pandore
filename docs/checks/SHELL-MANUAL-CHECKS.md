@@ -4,7 +4,7 @@
 > [DECISIONS.md](../DECISIONS.md). Step status: [ROADMAP.md](../ROADMAP.md).
 
 Checks for the owner. Every item is **unverified** until its result is filled
-in. Plan: [SHELL-PLAN.md](SHELL-PLAN.md). Findings: [SHELL-FINDINGS.md](SHELL-FINDINGS.md).
+in. The look to check against: [../design/IDENTITY.md](../design/IDENTITY.md).
 
 Items marked "seen by the agent" were observed once on 2026-11-26 on the
 machine below, through screenshots and accessibility clicks, not with a person
@@ -62,7 +62,7 @@ at the screen. They still need the owner's result.
 | 17 | Panel open, another app frontmost | Click inside the other app. | The panel closes. | |
 | 18 | Notes with a note, clipboard granted | Press "Copy". | The note's text is on the clipboard (paste it in TextEdit). | |
 | 19 | | Quit and start Pandore again. | Notes starts by itself with its notes. Seen by the agent: "notes=running" after relaunch. | |
-| 20 | Full Keyboard Access on | Try to open the panel without the pointer. | Known gap: there is no way since the menu bar item was removed (findings, S17). Note it. | |
+| 20 | Full Keyboard Access on | Try to open the panel without the pointer. | Known gap: there is no way since the menu bar item was removed (DECISIONS.md, "Keyboard and VoiceOver access to the panel"). Note it. | |
 | 21 | VoiceOver on, panel opened with the pointer | Move through the panel. | VoiceOver reads "Pandore notch panel", the circles by name (Settings, Addons, module names), then each control by its label. | |
 | 22 | VoiceOver on | Open the Addons window, move through a row. | Each badge reads "<OS>: <state>", with the reasons as a hint when there are any. | |
 | 23 | Reduce motion on (Accessibility, Display) | Open and close the panel. | No growing animation: the panel appears and disappears at once. | |

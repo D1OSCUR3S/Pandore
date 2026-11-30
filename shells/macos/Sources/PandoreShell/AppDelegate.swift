@@ -158,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func send(_ input: ShellInput) { bridge.send(input) }
 
-    /// Joins the core off the main thread before quitting (SHELL-PLAN section 3).
+    /// Joins the core off the main thread before quitting (docs/PORTING.md section 3.1).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         bridge.stop {
             log.notice("core stopped")

@@ -58,7 +58,7 @@ pub fn locale_chain(user_locales: &[String], default_locale: &str) -> Vec<String
 }
 
 /// Addon strings for every locale found in the addon's resources directory.
-/// Format (docs/core/OPEN-QUESTIONS-STEP3.md, Q1): one flat TOML file per
+/// Format (docs/DECISIONS.md, "Core rules from Step 3"): one flat TOML file per
 /// locale, `<locale>.toml`, with string values only.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AddonStrings {

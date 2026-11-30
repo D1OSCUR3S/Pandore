@@ -1,7 +1,10 @@
 # Architecture
 
 Architecture of Pandore: what exists today, and what is intended where nothing
-exists yet. Every choice here comes from
+exists yet. How addons talk to the host is in
+[specs/ADDON-ABI.md](specs/ADDON-ABI.md); what a new shell must build is in
+[PORTING.md](PORTING.md); how every shell looks is in
+[design/IDENTITY.md](design/IDENTITY.md). Every choice here comes from
 [DECISIONS.md](DECISIONS.md). Anything not decided there is marked open and is
 listed with its options in its open questions.
 
@@ -58,8 +61,7 @@ The core does not draw anything and does not call OS windowing APIs.
 
 ### Core crates
 
-Built in Step 3, plan in [core/CORE-PLAN.md](core/CORE-PLAN.md), findings in
-[core/CORE-FINDINGS.md](core/CORE-FINDINGS.md). Unstable 0.x API.
+Built in Step 3. Unstable 0.x API.
 
 - `crates/pandore-core`: manifest, capabilities and grants, compatibility
   badges, storage, event bus, lifecycle, crash guard, widget tree. Platform
@@ -67,6 +69,13 @@ Built in Step 3, plan in [core/CORE-PLAN.md](core/CORE-PLAN.md), findings in
   and the per-OS table are data files. It does not depend on any addon tier.
 - `crates/pandore-wasm`: the WASM tier on wasmi, implementing the core's
   `AddonRuntime` trait. One thread per addon, fuel per call, a memory cap.
+- Addon states: discovered, validated, rejected, awaiting confirmation,
+  starting, running, disabled, failed, quarantined. Every transition is in
+  the table of `crates/pandore-core/src/lifecycle.rs`; any pair not in it is
+  refused.
+- Storage under the shell's data directory: `state.json`, `markers/<id>`,
+  `addons/<id>/kv.json` and `settings.json`, written to a temporary file then
+  renamed.
 - One core thread owns all state. The shell receives messages on that thread,
   never on the main thread.
 - `crates/pandore-ffi`: the C ABI for the macOS shell (Step 5), header
@@ -77,8 +86,7 @@ Built in Step 3, plan in [core/CORE-PLAN.md](core/CORE-PLAN.md), findings in
 
 ### WASM tier
 
-Built in Step 4, plan in [wasm/WASM-PLAN.md](wasm/WASM-PLAN.md), findings in
-[wasm/WASM-FINDINGS.md](wasm/WASM-FINDINGS.md). Unstable 0.x ABI.
+Built in Step 4. Unstable 0.x ABI.
 
 - An addon is a plain WASM module. It exports `pandore_alloc`, `pandore_event`
   and `pandore_render` and imports host functions from module `pandore`. Data
@@ -96,9 +104,9 @@ Built in Step 4, plan in [wasm/WASM-PLAN.md](wasm/WASM-PLAN.md), findings in
 
 ### macOS shell
 
-Built in Step 5, plan in [shell/SHELL-PLAN.md](shell/SHELL-PLAN.md), findings
-in [shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md). Unverified by a person
-until the manual checks pass.
+Built in Step 5. Unverified by a person until
+[checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md) has results.
+Its look is the reference for [design/IDENTITY.md](design/IDENTITY.md).
 
 - `shells/macos`: a SwiftPM package (SwiftUI and AppKit), built into
   `Pandore.app` by `shells/macos/build.sh`. Accessory app: no Dock icon,
@@ -113,19 +121,18 @@ until the manual checks pass.
   node `id`, and provides `ui.text-input`, `clipboard.write`, `storage.secret`
   (keychain), `net.http` (`URLSession`, no redirects) and `system.metrics`
   (`cpu` and `memory` from Mach host statistics).
-- A settings window (circle assignments, addon list with one badge per OS
-  and a toggle per optional capability, import, uninstall, quit) and the import
+- A settings window (the Notch page with circle assignments and what opens,
+  the addon list with import and quit, and one page per addon with its
+  description, badges per OS, settings and uninstall) and the import
   confirmation window.
 - Uninstall applies to imported addons of both tiers: the addon is stopped,
   its data and keychain items are deleted, its import folder is never touched.
   Bundled addons can only be disabled.
-  Host strings come from a String Catalog in English and French.
+- Host strings come from a String Catalog in English and French.
 
 ### Native tier
 
-Built in Step 6, plan in [native/NATIVE-PLAN.md](native/NATIVE-PLAN.md),
-findings in [native/NATIVE-FINDINGS.md](native/NATIVE-FINDINGS.md). Unstable
-0.x ABI. Not a sandbox: a native addon runs with the user's rights.
+Built in Step 6. Unstable 0.x ABI. Not a sandbox: a native addon runs with the user's rights.
 
 - An addon is an executable (`binaries[].entry = "pandore-process-1"`). The
   core checks the binary (Mach-O, architecture) and starts it as a child
@@ -153,7 +160,8 @@ reports user input and system events back.
   on how another project handles it are in
   [reference/vorssaint-notch.md](reference/vorssaint-notch.md).
 - **Linux and Windows:** not chosen. Whether a top-of-screen overlay is possible
-  on Wayland is unknown.
+  on Wayland is unknown. [PORTING.md](PORTING.md) lists the contract and the
+  options.
 
 ## Addon tiers
 

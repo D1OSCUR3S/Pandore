@@ -9,7 +9,7 @@
 // - key literals in the shell's Swift sources, plus the keys it builds at
 //   run time (`shell.os.<os>`, `shell.signature.<state>`).
 // It also fails when a string other than the App Sandbox entitlement label
-// mentions a sandbox: no text may claim one (docs/native/NATIVE-PLAN.md).
+// mentions a sandbox: no text may claim one (docs/DECISIONS.md, "Native tier from Step 6").
 import Foundation
 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
