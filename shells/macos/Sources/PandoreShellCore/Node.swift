@@ -12,6 +12,8 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         public let weight: Weight
         public let monospace: Bool
         public let color: TextColor
+        /// One line that scrolls sideways when it does not fit.
+        public let marquee: Bool
     }
 
     public struct TextInput: Equatable, Sendable {
@@ -26,17 +28,21 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     case row([Node])
     case scroll(Node)
     case text(String, TextStyle)
-    case button(id: String, label: String)
+    /// `icon`, if set, is one of play, pause, previous, next; drawn instead of the label.
+    case button(id: String, label: String, icon: String?)
     case textInput(TextInput)
-    case image(path: String)
+    /// A package file (`path`) or base64 bytes (`data`); a square of `size` points if set.
+    case image(path: String?, data: String?, size: Double?)
     case meter(Double)
+    /// Animated bars while active, still otherwise.
+    case visualizer(active: Bool)
     case spacer
     /// Either side of the camera housing, in the top band of the panel.
     case header(leading: [Node], trailing: [Node])
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, leading, trailing
+        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee
     }
 
     public init(from decoder: Decoder) throws {
@@ -50,10 +56,12 @@ public indirect enum Node: Decodable, Equatable, Sendable {
                 size: try c.decode(TextSize.self, forKey: .size),
                 weight: try c.decode(Weight.self, forKey: .weight),
                 monospace: try c.decode(Bool.self, forKey: .monospace),
-                color: try c.decode(TextColor.self, forKey: .color)))
+                color: try c.decode(TextColor.self, forKey: .color),
+                marquee: try c.decodeIfPresent(Bool.self, forKey: .marquee) ?? false))
         case "button":
             self = .button(id: try c.decode(String.self, forKey: .id),
-                           label: try c.decode(String.self, forKey: .label))
+                           label: try c.decode(String.self, forKey: .label),
+                           icon: try c.decodeIfPresent(String.self, forKey: .icon))
         case "text-input":
             self = .textInput(TextInput(
                 id: try c.decode(String.self, forKey: .id),
@@ -61,7 +69,11 @@ public indirect enum Node: Decodable, Equatable, Sendable {
                 placeholder: try c.decodeIfPresent(String.self, forKey: .placeholder),
                 multiline: try c.decode(Bool.self, forKey: .multiline),
                 secure: try c.decode(Bool.self, forKey: .secure)))
-        case "image": self = .image(path: try c.decode(String.self, forKey: .path))
+        case "image":
+            self = .image(path: try c.decodeIfPresent(String.self, forKey: .path),
+                          data: try c.decodeIfPresent(String.self, forKey: .data),
+                          size: try c.decodeIfPresent(Double.self, forKey: .size))
+        case "visualizer": self = .visualizer(active: try c.decode(Bool.self, forKey: .active))
         case "meter": self = .meter(try c.decode(Double.self, forKey: .value))
         case "spacer": self = .spacer
         case "header":

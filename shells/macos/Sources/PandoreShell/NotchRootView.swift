@@ -76,15 +76,17 @@ struct NotchRootView: View {
     /// Closed, the band is the wings; open, it spans the shape.
     @ViewBuilder private var band: some View {
         if let header = split?.header, let cx = context {
-            let pad: CGFloat = layout.isOpen ? 16 : 10
-            let housing = layout.collapsed.width - 2 * NotchGeometry.wing
-            let side = max(0, (shape.width - housing) / 2 - pad - 8)
+            let compact = NotchGeometry.wing(for: header) == NotchGeometry.compactWing
+            let pad: CGFloat = layout.isOpen ? 16 : compact ? 6 : 10
+            let housing = layout.collapsed.width - 2 * NotchGeometry.wing(for: header)
+            let side = max(0, (shape.width - housing) / 2 - pad - (compact ? 4 : 8))
             HStack(spacing: 0) {
                 HStack(spacing: 6) { ForEach(header.leading.indices, id: \.self) { NodeView(node: header.leading[$0], cx: cx) } }
-                    .frame(width: side, alignment: .leading)
+                    // Compact headers hug the camera housing.
+                    .frame(width: side, alignment: compact && !layout.isOpen ? .trailing : .leading)
                 Spacer(minLength: 0)
                 HStack(spacing: 6) { ForEach(header.trailing.indices, id: \.self) { NodeView(node: header.trailing[$0], cx: cx) } }
-                    .frame(width: side, alignment: .trailing)
+                    .frame(width: side, alignment: compact && !layout.isOpen ? .leading : .trailing)
             }
             .lineLimit(1)
             .padding(.horizontal, pad)

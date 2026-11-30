@@ -506,9 +506,12 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
         }
         ShellNode::Text { text, .. } => out.push_str(&format!(
             "{pad}text {text:?}{}\n",
-            style(&["size", "weight", "monospace", "color"])
+            style(&["size", "weight", "monospace", "color", "marquee"])
         )),
-        ShellNode::Button { id, label } => out.push_str(&format!("{pad}button #{id} {label:?}\n")),
+        ShellNode::Button { id, label, icon } => out.push_str(&format!(
+            "{pad}button #{id} {label:?}{}\n",
+            icon.map(|i| format!(" icon {i:?}")).unwrap_or_default()
+        )),
         ShellNode::TextInput {
             id,
             value,
@@ -522,7 +525,19 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
                 .unwrap_or_default(),
             style(&["multiline", "secure"])
         )),
-        ShellNode::Image { path } => out.push_str(&format!("{pad}image {path:?}\n")),
+        // Image bytes are summarized by length, not printed.
+        ShellNode::Image { path, data, size } => out.push_str(&format!(
+            "{pad}image {}{}\n",
+            match (path, data) {
+                (Some(p), _) => format!("{p:?}"),
+                (None, d) => format!("data {} bytes", d.as_ref().map_or(0, |d| d.len())),
+            },
+            size.map(|s| format!(" size {s}")).unwrap_or_default()
+        )),
+        ShellNode::Visualizer { active } => out.push_str(&format!(
+            "{pad}visualizer{}\n",
+            if *active { " active" } else { "" }
+        )),
         ShellNode::Meter { value } => out.push_str(&format!("{pad}meter {value}\n")),
         ShellNode::Spacer => out.push_str(&format!("{pad}spacer\n")),
         ShellNode::Header { leading, trailing } => {

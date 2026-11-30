@@ -3350,6 +3350,23 @@
         }
       }
     },
+    "tree.error.invalid-image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "an image needs a path or data, not both, and a size between 1 and 400"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "une image a besoin d'un chemin ou de données, pas des deux, et d'une taille entre 1 et 400"
+          }
+        }
+      }
+    },
     "tree.error.invalid-image-path": {
       "extractionState": "manual",
       "localizations": {

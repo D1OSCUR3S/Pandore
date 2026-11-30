@@ -44,15 +44,29 @@ public enum NotchGeometry {
     /// shortcut: fixed width, long header items are cut; measure the header
     /// if addons need wider wings.
     public static let wing: CGFloat = 72
+    /// A narrower wing for a header of images and visualizers only (artwork
+    /// and bars), so they sit next to the camera housing.
+    public static let compactWing: CGFloat = 36
+
+    /// The wing for a header: none without one, compact without text.
+    public static func wing(for header: (leading: [Node], trailing: [Node])?) -> CGFloat {
+        guard let header else { return 0 }
+        let compact = (header.leading + header.trailing).allSatisfy {
+            switch $0 {
+            case .image, .visualizer: true
+            default: false
+            }
+        }
+        return compact ? compactWing : wing
+    }
 
     /// Bottom corner radius of the closed and of the open shape.
     public static let collapsedRadius: CGFloat = 10
     public static let openRadius: CGFloat = 28
 
     /// The closed shape: the notch itself, or a notch-like shape at the top
-    /// centre of a screen without one, widened by a wing on each side when
-    /// `wings` is set.
-    public static func collapsed(on s: ScreenInfo, wings: Bool = false) -> CGRect {
+    /// centre of a screen without one, widened by `wing` on each side.
+    public static func collapsed(on s: ScreenInfo, wing: CGFloat = 0) -> CGRect {
         let base: CGRect
         if s.hasNotch, let l = s.auxiliaryTopLeft, let r = s.auxiliaryTopRight, r.minX > l.maxX {
             base = CGRect(x: l.maxX, y: s.frame.maxY - s.safeTop, width: r.minX - l.maxX, height: s.safeTop)
@@ -61,7 +75,7 @@ public enum NotchGeometry {
             base = CGRect(x: s.frame.midX - fallbackWidth / 2, y: s.frame.maxY - height,
                           width: fallbackWidth, height: height)
         }
-        return wings ? base.insetBy(dx: -wing, dy: 0) : base
+        return base.insetBy(dx: -wing, dy: 0)
     }
 
     /// Circles around the open panel: diameter and gap.
