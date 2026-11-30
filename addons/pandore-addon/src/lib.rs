@@ -225,7 +225,7 @@ impl Node {
         self.set("marquee", true.into())
     }
     /// A button's named icon: `play`, `pause`, `previous`, `next`, `add`,
-    /// `back`, `copy`, `delete`, `pin` or `unpin`.
+    /// `back`, `forward`, `copy`, `delete`, `pin`, `unpin` or `restart`.
     pub fn icon(self, name: &str) -> Node {
         self.set("icon", name.into())
     }

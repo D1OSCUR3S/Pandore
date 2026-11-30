@@ -449,6 +449,34 @@ impl Harness {
         self.widget(id, node, WidgetEventKind::Submit, Some(value));
     }
 
+    /// Keys typed in a `terminal` node.
+    pub fn input(&self, id: &str, node: &str, keys: &str) {
+        self.widget(id, node, WidgetEventKind::Input, Some(keys));
+    }
+
+    pub fn resize(&self, id: &str, node: &str, cols: u16, rows: u16) {
+        self.widget(
+            id,
+            node,
+            WidgetEventKind::Resize,
+            Some(&format!("{cols}x{rows}")),
+        );
+    }
+
+    /// Waits until the output streamed to a `terminal` node, joined, holds
+    /// `wanted`, and returns what was joined.
+    pub fn terminal_output(&self, id: &str, wanted: &str) -> String {
+        let mut joined = String::new();
+        self.shell
+            .wait(&format!("{id} terminal output {wanted:?}"), |m| match m {
+                ShellMessage::Terminal { id: i, data, .. } if i == id => {
+                    joined.push_str(data);
+                    joined.contains(wanted).then(|| joined.clone())
+                }
+                _ => None,
+            })
+    }
+
     pub fn set_setting(&self, id: &str, setting: &str, value: serde_json::Value) {
         self.core.send(ShellInput::SetSetting {
             id: id.into(),
@@ -507,6 +535,7 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
             "{pad}text {text:?}{}\n",
             style(&["size", "weight", "monospace", "color", "marquee"])
         )),
+        ShellNode::Terminal { id } => out.push_str(&format!("{pad}terminal #{id}\n")),
         ShellNode::Button { id, label, icon } => out.push_str(&format!(
             "{pad}button #{id} {label:?}{}\n",
             icon.map(|i| format!(" icon {i:?}")).unwrap_or_default()
@@ -540,8 +569,15 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
         ShellNode::Meter { value } => out.push_str(&format!("{pad}meter {value}\n")),
         ShellNode::Wave { level } => out.push_str(&format!("{pad}wave {level}\n")),
         ShellNode::Spacer => out.push_str(&format!("{pad}spacer\n")),
-        ShellNode::Header { leading, trailing } => {
-            out.push_str(&format!("{pad}header\n"));
+        ShellNode::Header {
+            leading,
+            trailing,
+            open_only,
+        } => {
+            out.push_str(&format!(
+                "{pad}header{}\n",
+                if *open_only { " open-only" } else { "" }
+            ));
             for (side, list) in [("leading", leading), ("trailing", trailing)] {
                 out.push_str(&format!("{pad}  {side}\n"));
                 for c in list {

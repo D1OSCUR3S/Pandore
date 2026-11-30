@@ -28,6 +28,10 @@ pub enum WidgetEventKind {
     Submit,
     Focus,
     Blur,
+    /// Keys typed in a `terminal`, as text.
+    Input,
+    /// A `terminal`'s size changed: `value` is `<columns>x<rows>`.
+    Resize,
 }
 
 /// A user action on a node, by node `id`.
@@ -35,7 +39,8 @@ pub enum WidgetEventKind {
 pub struct WidgetEvent {
     pub node: String,
     pub kind: WidgetEventKind,
-    /// The new text, for `change` and `submit`.
+    /// The new text for `change` and `submit`, the keys for `input`, the
+    /// size for `resize`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
 }
@@ -341,6 +346,18 @@ pub enum ShellMessage {
     Tree {
         id: String,
         tree: ShellNode,
+    },
+    /// Output for the `terminal` node `node` of addon `id`, in order. The
+    /// node need not be in the current tree (a terminal in another tab).
+    Terminal {
+        id: String,
+        node: String,
+        data: String,
+    },
+    /// The addon closed that terminal: the shell drops its screen.
+    TerminalClosed {
+        id: String,
+        node: String,
     },
     /// `id` is set when the notice is about one addon; the shell shows it in
     /// place of that addon's UI.

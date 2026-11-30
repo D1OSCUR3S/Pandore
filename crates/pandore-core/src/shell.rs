@@ -535,8 +535,18 @@ impl Engine {
         }
         let token = self.next_token;
         self.next_token += 1;
-        let request = self.confirmation_request(id, token);
         self.addons.get_mut(id).unwrap().token = Some(token);
+        // A bundled addon ships with Pandore: enabling it is the consent, so
+        // the core answers for the user (DECISIONS.md, "Addons"). A broken
+        // signature was still refused above.
+        if self.addons[id].bundled {
+            return self.answer(ConfirmationAnswer {
+                token,
+                decision: Decision::Confirm,
+                native_acknowledged: true,
+            });
+        }
+        let request = self.confirmation_request(id, token);
         self.platform
             .deliver(ShellMessage::ConfirmationRequest(Box::new(request)));
         self.publish();
@@ -825,8 +835,11 @@ impl Engine {
     // ---- instances ----
 
     fn start_instance(&mut self, id: &str) {
+        let bundled = self.addons[id].bundled;
         if self.addons[id].manifest.tier == Tier::Native && self.binary_changed(id) {
-            self.notice(Some(id), UserMessage::new("addon.notice.binary-changed"));
+            if !bundled {
+                self.notice(Some(id), UserMessage::new("addon.notice.binary-changed"));
+            }
             self.request_confirmation(id);
             return;
         }
@@ -840,7 +853,9 @@ impl Engine {
             .declared()
             .any(|c| !inst.grants.is_granted(c))
         {
-            self.notice(Some(id), UserMessage::new("addon.notice.package-changed"));
+            if !bundled {
+                self.notice(Some(id), UserMessage::new("addon.notice.package-changed"));
+            }
             self.request_confirmation(id);
             return;
         }
@@ -989,6 +1004,18 @@ impl Engine {
                     }
                     Err(reason) => self.fail(id, Failure::BadTree(reason)),
                 }
+            }
+            // The host checked the node (open terminals, limits).
+            Report::Terminal { node, data } => self.platform.deliver(ShellMessage::Terminal {
+                id: id.to_string(),
+                node,
+                data,
+            }),
+            Report::TerminalClosed { node } => {
+                self.platform.deliver(ShellMessage::TerminalClosed {
+                    id: id.to_string(),
+                    node,
+                })
             }
             Report::Log(line) => eprintln!("[{id}] {line}"),
             Report::Failed(failure) => self.fail(id, failure),

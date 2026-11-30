@@ -101,6 +101,15 @@ pub enum Report {
     /// Start handled and the first tree sent.
     Started,
     Tree(Node),
+    /// Output for a `terminal` node (`terminal_write`).
+    Terminal {
+        node: String,
+        data: String,
+    },
+    /// A `terminal` node's screen is no longer needed (`terminal_close`).
+    TerminalClosed {
+        node: String,
+    },
     Log(String),
     /// The instance ended on its own and will send nothing more.
     Failed(Failure),

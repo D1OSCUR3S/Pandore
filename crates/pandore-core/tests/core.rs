@@ -574,7 +574,7 @@ fn corrupt_state_is_reported() {
 }
 
 #[test]
-fn bundled_addons_are_confirmed_on_first_enable() {
+fn bundled_addons_start_disabled_and_enable_without_confirmation() {
     let root = temp("bundled");
     let bundled = root.join("bundled");
     package(&bundled, ID, Tier::Wasm);
@@ -594,9 +594,15 @@ fn bundled_addons_are_confirmed_on_first_enable() {
         id: ID.into(),
         warning_acknowledged: false,
     });
-    let r = s.shell.confirmation();
-    s.core.send(confirm(r.token));
     s.shell.state_of(ID, AddonState::Running);
+    assert!(
+        !s.shell
+            .messages
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|m| matches!(m, ShellMessage::ConfirmationRequest(_)))
+    );
 }
 
 #[test]

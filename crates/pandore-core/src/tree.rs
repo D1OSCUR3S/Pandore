@@ -62,6 +62,9 @@ pub enum ButtonIcon {
     /// Pin something; `unpin` is the pinned state, pressed to undo it.
     Pin,
     Unpin,
+    Restart,
+    /// The way ahead, the opposite of `back` (a next page or tab).
+    Forward,
 }
 
 /// Limits on one tree, host settings (W10). Exceeding one is a bad tree. The
@@ -131,6 +134,12 @@ pub enum Node {
         #[serde(default)]
         secure: bool,
     },
+    /// A terminal the shell draws: the addon streams what its program writes
+    /// (`terminal_write`) and gets keys (`input`) and the size (`resize`).
+    /// Requires `ui.text-input`.
+    Terminal {
+        id: String,
+    },
     /// An image: a file of the addon package (`path`), or encoded bytes the
     /// addon provides in base64 (`data`, for artwork). Exactly one of the two.
     /// `size` makes it a square of that many points with rounded corners.
@@ -157,12 +166,15 @@ pub enum Node {
     Spacer {},
     /// What goes on either side of the camera housing, in the top band of the
     /// panel: `leading` on the left, `trailing` on the right. At most one, and
-    /// only as a direct child of a root `column`.
+    /// only as a direct child of a root `column`. `open_only`: shown only in
+    /// the open panel, so the closed notch gets no wings for it.
     Header {
         #[serde(default)]
         leading: Vec<Node>,
         #[serde(default)]
         trailing: Vec<Node>,
+        #[serde(default)]
+        open_only: bool,
     },
 }
 
@@ -200,6 +212,9 @@ pub enum ShellNode {
         multiline: bool,
         secure: bool,
     },
+    Terminal {
+        id: String,
+    },
     Image {
         path: Option<String>,
         data: Option<String>,
@@ -218,6 +233,7 @@ pub enum ShellNode {
     Header {
         leading: Vec<ShellNode>,
         trailing: Vec<ShellNode>,
+        open_only: bool,
     },
 }
 
@@ -291,7 +307,11 @@ fn resolve_node(
             children: c
                 .iter()
                 .map(|child| match child {
-                    Node::Header { leading, trailing } => {
+                    Node::Header {
+                        leading,
+                        trailing,
+                        open_only,
+                    } => {
                         if std::mem::replace(&mut walk.header, true) {
                             return Err(UserMessage::new("tree.error.header-misplaced"));
                         }
@@ -305,6 +325,7 @@ fn resolve_node(
                         Ok(ShellNode::Header {
                             leading: side(leading, walk)?,
                             trailing: side(trailing, walk)?,
+                            open_only: *open_only,
                         })
                     }
                     other => resolve_node(other, cx, walk, depth + 1),
@@ -361,6 +382,12 @@ fn resolve_node(
                 multiline: *multiline,
                 secure: *secure,
             }
+        }
+        Node::Terminal { id: i } => {
+            if !cx.text_input_available {
+                return Err(UserMessage::new("tree.error.text-input-not-available"));
+            }
+            ShellNode::Terminal { id: id(i)? }
         }
         Node::Image { path, data, size } => {
             if path.is_some() == data.is_some()
@@ -432,10 +459,12 @@ impl ShellNode {
                 children.iter().any(|c| c.has_id(wanted))
             }
             ShellNode::Scroll { child } => child.has_id(wanted),
-            ShellNode::Header { leading, trailing } => {
-                leading.iter().chain(trailing).any(|c| c.has_id(wanted))
-            }
-            ShellNode::Button { id, .. } | ShellNode::TextInput { id, .. } => id == wanted,
+            ShellNode::Header {
+                leading, trailing, ..
+            } => leading.iter().chain(trailing).any(|c| c.has_id(wanted)),
+            ShellNode::Button { id, .. }
+            | ShellNode::TextInput { id, .. }
+            | ShellNode::Terminal { id } => id == wanted,
             _ => false,
         }
     }
@@ -524,6 +553,20 @@ mod tests {
             json["children"][3],
             serde_json::json!({"type":"button","id":"p","label":"Play","icon":"play"})
         );
+    }
+
+    #[test]
+    fn a_terminal_needs_text_input_and_an_id() {
+        let s = strings();
+        let t = parse(r#"{"type":"terminal","id":"term"}"#);
+        let out = resolve(&t, &cx(&s, true)).unwrap();
+        assert_eq!(out, ShellNode::Terminal { id: "term".into() });
+        assert!(out.has_id("term"));
+        assert_eq!(
+            resolve(&t, &cx(&s, false)).unwrap_err().key,
+            "tree.error.text-input-not-available"
+        );
+        assert!(serde_json::from_str::<Node>(r#"{"type":"terminal"}"#).is_err());
     }
 
     #[test]
@@ -675,11 +718,17 @@ mod tests {
             serde_json::to_value(&out).unwrap()["children"][0],
             serde_json::json!({"type":"header",
                 "leading":[{"type":"text","text":"Counter","size":"normal","weight":"normal","monospace":false,"color":"default","marquee":false}],
-                "trailing":[{"type":"button","id":"inc","label":"Add one"}]})
+                "trailing":[{"type":"button","id":"inc","label":"Add one"}],
+                "open_only":false})
         );
         assert!(out.has_id("inc"));
         let empty = parse(r#"{"type":"column","children":[{"type":"header"}]}"#);
         assert!(resolve(&empty, &c).is_ok(), "both sides are optional");
+        let open = parse(r#"{"type":"column","children":[{"type":"header","open_only":true}]}"#);
+        assert_eq!(
+            serde_json::to_value(resolve(&open, &c).unwrap()).unwrap()["children"][0]["open_only"],
+            true
+        );
         for bad in [
             header.to_string(),
             format!(r#"{{"type":"row","children":[{header}]}}"#),
