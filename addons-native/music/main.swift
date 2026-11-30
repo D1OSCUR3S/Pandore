@@ -80,8 +80,15 @@ func render() {
         row.append(["type": "column", "children": info])
         children.append(["type": "row", "children": row])
     } else {
-        children.append(["type": "header", "leading": [["type": "text", "text": key("addon.name"), "weight": "bold"]]])
-        children.append(["type": "text", "text": key(now.status), "color": "secondary"])
+        // Same layout as a track, without header, artist or buttons.
+        var info: [[String: Any]] = [["type": "text", "text": key("music.none"), "size": "large", "weight": "bold"]]
+        if now.status == "music.not-allowed" || now.status == "music.error" {
+            info.append(["type": "text", "text": key(now.status), "size": "small", "color": "secondary", "marquee": true])
+        }
+        children.append(["type": "row", "children": [
+            ["type": "image", "path": "placeholder.svg", "size": 112],
+            ["type": "column", "children": info],
+        ]])
     }
     let data = json(["type": "column", "children": children])
     _ = data.withUnsafeBytes { raw in

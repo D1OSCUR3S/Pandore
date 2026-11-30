@@ -16,9 +16,9 @@ fn the_swift_addon_starts_renders_and_stops() {
     let id = "org.pandore.music";
     let request = h.install(std::path::Path::new(&package), &["media.control"]);
     assert!(request.required.iter().all(|l| l.disclosed_only));
-    // The header title, from the addon's own strings; the first tree comes
-    // before the running state.
-    h.tree_where(id, |t| t.contains("Music"));
+    // The empty-state title, from the addon's own strings; the first tree
+    // comes before the running state.
+    h.tree_where(id, |t| t.contains("No music playing"));
     h.state(id, AddonState::Running);
     // Optional, for a person at the Mac: a title that is playing now, read
     // by the Music app or by the system Now Playing fallback.

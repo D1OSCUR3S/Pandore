@@ -64,6 +64,7 @@ native() {
         cp "$src/manifest.toml" "$src/icon.svg" "$NATIVE/$name/"
         cp -R "$src/locales" "$NATIVE/$name/"
     done
+    cp "$ROOT/addons-native/music/placeholder.svg" "$NATIVE/music/"
     cp "$ROOT/target/release/pandore-terminal" "$NATIVE/terminal/bin/"
     xcrun swiftc -O -swift-version 6 -module-cache-path "$SHELL_DIR/build/module-cache" \
         -I "$ROOT/addons-native/music/CPandoreNative" -L "$ROOT/target/release" \
