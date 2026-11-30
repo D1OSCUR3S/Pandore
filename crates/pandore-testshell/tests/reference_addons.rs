@@ -128,7 +128,7 @@ fn metrics_sample_on_a_timer_and_keep_pause() {
     );
     assert_eq!(
         h.tree(METRICS),
-        "column\n  header\n    leading\n      image \"icons/load.svg\" size 16\n      text \"System load\" bold\n    trailing\n      button #pause \"Pause\" icon Pause\n  column\n    row\n      image \"icons/cpu.svg\" size 14\n      text \"Processor\" small secondary\n    meter 0.25\n  column\n    row\n      image \"icons/memory.svg\" size 14\n      text \"Memory\" small secondary\n    meter 0.25\n  text \"Battery not available.\" small secondary\n"
+        "column\n  header\n    leading\n      image data 460 bytes size 18\n    trailing\n      image data 428 bytes size 18\n  column\n    row\n      image data 460 bytes size 16\n      text \"Processor\" small secondary\n    meter 0.25\n  column\n    row\n      image data 428 bytes size 16\n      text \"Memory\" small secondary\n    meter 0.25\n  row\n    spacer\n    button #pause \"Pause\" icon Pause\n  text \"Battery not available.\" small secondary\n"
     );
     assert_eq!(
         h.shell.metrics.asked.lock().unwrap()[0],

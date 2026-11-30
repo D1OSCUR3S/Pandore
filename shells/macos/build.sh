@@ -31,7 +31,7 @@ swift_build() {
     (cd "$SHELL_DIR" && swift build -c release -Xlinker -L -Xlinker "$ROOT/target/release")
 }
 
-# A package is the manifest, the strings, any `icons` folder and the module, assembled.
+# A package is the manifest, the strings and the module, assembled.
 package_addon() {
     name=$1
     src="$ROOT/addons/$name"
@@ -40,7 +40,6 @@ package_addon() {
     mkdir -p "$dest"
     cp "$src/manifest.toml" "$src/icon.svg" "$dest/"
     cp -R "$src/locales" "$dest/"
-    if [ -d "$src/icons" ]; then cp -R "$src/icons" "$dest/"; fi
     cp "$ROOT/addons/target/wasm32-unknown-unknown/release/$module" "$dest/$module"
 }
 

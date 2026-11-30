@@ -167,6 +167,12 @@ pub fn image(path: &str, size: f64) -> Node {
     with("image", &[("path", path.into()), ("size", size.into())])
 }
 
+/// Encoded image bytes in base64 (an SVG or PNG the addon draws), as a
+/// square of `size` points.
+pub fn image_data(base64: &str, size: f64) -> Node {
+    with("image", &[("data", base64.into()), ("size", size.into())])
+}
+
 pub fn spacer() -> Node {
     with("spacer", &[])
 }

@@ -60,21 +60,20 @@ impl Addon for Metrics {
     }
 
     fn render(&self) -> Node {
-        let (pause_icon, pause_label) = if self.paused {
+        let pause = if self.paused {
             ("play", "metrics.resume")
         } else {
             ("pause", "metrics.pause")
         };
         let mut body = vec![
+            // Beside the camera housing: processor on the left, memory on the right.
             header(
-                vec![
-                    image("icons/load.svg", 16.0),
-                    text(key("metrics.title")).bold(),
-                ],
-                vec![button("pause", key(pause_label)).icon(pause_icon)],
+                vec![gauge_icon(Gauge::Cpu, self.cpu, 18.0)],
+                vec![gauge_icon(Gauge::Memory, self.memory, 18.0)],
             ),
-            gauge("icons/cpu.svg", "metrics.cpu", self.cpu),
-            gauge("icons/memory.svg", "metrics.memory", self.memory),
+            gauge(Gauge::Cpu, "metrics.cpu", self.cpu),
+            gauge(Gauge::Memory, "metrics.memory", self.memory),
+            row(vec![spacer(), button("pause", key(pause.1)).icon(pause.0)]),
         ];
         if !self.battery {
             body.push(
@@ -90,15 +89,102 @@ impl Addon for Metrics {
     }
 }
 
-/// Icon and name above the meter.
-fn gauge(icon: &str, label: &str, value: f64) -> Node {
+#[derive(Clone, Copy)]
+enum Gauge {
+    Cpu,
+    Memory,
+}
+
+/// Filled icon and name above the meter, which stays for its accessible value.
+fn gauge(g: Gauge, label: &str, load: f64) -> Node {
     column(vec![
         row(vec![
-            image(icon, 14.0),
+            gauge_icon(g, load, 16.0),
             text(key(label)).size("small").color("secondary"),
         ]),
-        meter(value),
+        meter(load),
     ])
+}
+
+/// Green under 50 %, orange under 80 %, red above.
+fn load_color(load: f64) -> &'static str {
+    match load {
+        l if l < 0.5 => "#34C759",
+        l if l < 0.8 => "#FF9F0A",
+        _ => "#FF453A",
+    }
+}
+
+/// An outline icon whose body fills with the load colour: the chip from the
+/// bottom, the memory stick from the left.
+fn gauge_icon(g: Gauge, load: f64, size: f64) -> Node {
+    let l = if load.is_finite() {
+        load.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let c = load_color(l);
+    let (fill, outline) = match g {
+        Gauge::Cpu => {
+            let h = 12.0 * l;
+            (
+                format!(
+                    r#"<rect x="6" y="{}" width="12" height="{h}" rx="1" fill="{c}"/>"#,
+                    18.0 - h
+                ),
+                r#"<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>"#,
+            )
+        }
+        Gauge::Memory => (
+            format!(
+                r#"<rect x="2" y="7" width="{}" height="10" rx="1" fill="{c}"/>"#,
+                20.0 * l
+            ),
+            r#"<rect x="2" y="7" width="20" height="10" rx="1.5"/><path d="M6 17v3M10 17v3M14 17v3M18 17v3"/>"#,
+        ),
+    };
+    let svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">{fill}<g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{outline}</g></svg>"##
+    );
+    image_data(&base64(svg.as_bytes()), size)
+}
+
+/// Standard base64 with padding; a dependency is not worth these lines.
+fn base64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (b[0] as u32) << 16 | (b[1] as u32) << 8 | b[2] as u32;
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn base64_matches_rfc_4648() {
+        for (i, o) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(super::base64(i.as_bytes()), o);
+        }
+    }
 }
 
 export!(Metrics);
