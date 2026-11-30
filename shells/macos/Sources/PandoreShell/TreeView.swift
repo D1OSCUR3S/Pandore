@@ -145,24 +145,24 @@ private struct TextInputView: View {
 
 /// `image`: a file of the addon package or base64 bytes. Without a size, at
 /// most the panel width; with one, a square with rounded corners, cropped to fill.
+/// The shared cover (see `Morph`) leaves an empty spot that reports its frame:
+/// the panel draws it there.
 private struct ImageNode: View {
     let path: String?
     let data: String?
     let size: CGFloat?
     let cx: TreeContext
-
-    private var image: NSImage? {
-        if let path { return NSImage(contentsOf: URL(fileURLWithPath: cx.package).appendingPathComponent(path)) }
-        return data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
-    }
+    @Environment(\.morph) private var morph
 
     var body: some View {
-        if let image {
+        if let image = Morph.load(path: path, data: data, package: cx.package) {
             Group {
-                if let size {
-                    Image(nsImage: image).resizable().scaledToFill()
-                        .frame(width: size, height: size)
-                        .clipShape(RoundedRectangle(cornerRadius: min(size * 0.2, 12), style: .continuous))
+                if let size, let morph, morph.image == Morph.Image(path: path, data: data) {
+                    Color.clear.frame(width: size, height: size)
+                        .anchorPreference(key: Morph.Frames.self, value: .bounds) { [morph.slot: $0] }
+                        .accessibilityHidden(true)
+                } else if let size {
+                    Morph.Cover(image: image, side: size)
                 } else {
                     Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 200)
                 }
@@ -170,6 +170,61 @@ private struct ImageNode: View {
             .accessibilityLabel(Text(verbatim: "\(cx.addonName), \(L.text("shell.image.label"))"))
         }
     }
+}
+
+/// A sized image found both in the header and in the body (a music cover):
+/// drawn once by the panel, so the small one of the closed wings grows into
+/// the big one of the open body and back.
+enum Morph {
+    struct Image: Equatable { let path: String?; let data: String? }
+    enum Slot { case band, body }
+
+    struct Frames: PreferenceKey {
+        static let defaultValue: [Slot: Anchor<CGRect>] = [:]
+        static func reduce(value: inout [Slot: Anchor<CGRect>], nextValue: () -> [Slot: Anchor<CGRect>]) {
+            value.merge(nextValue()) { first, _ in first }
+        }
+    }
+
+    static func load(path: String?, data: String?, package: String) -> NSImage? {
+        if let path { return NSImage(contentsOf: URL(fileURLWithPath: package).appendingPathComponent(path)) }
+        return data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
+    }
+
+    /// The first sized image of the header that the body shows too.
+    static func shared(header: [Node], body: Node) -> Image? {
+        let inBody = sized(body)
+        return header.flatMap(sized).first(where: inBody.contains)
+    }
+
+    private static func sized(_ node: Node) -> [Image] {
+        switch node {
+        case let .image(path, data, size) where size != nil: return [Image(path: path, data: data)]
+        case let .column(c), let .row(c): return c.flatMap(sized)
+        case let .scroll(child): return sized(child)
+        default: return []
+        }
+    }
+
+    /// A square cover with rounded corners, cropped to fill.
+    struct Cover: View {
+        let image: NSImage
+        let side: CGFloat
+
+        var body: some View {
+            SwiftUI.Image(nsImage: image).resizable().scaledToFill()
+                .frame(width: side, height: side)
+                .clipShape(RoundedRectangle(cornerRadius: min(side * 0.2, 12), style: .continuous))
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The shared cover and where this subtree shows it.
+    @Entry var morph: (image: Morph.Image, slot: Morph.Slot)? = nil
+    /// Set in the open band when the cover left it: the panel draws the
+    /// header's visualizer across both sides, so the node hides.
+    @Entry var visualizerSpread = false
 }
 
 /// A `text` with `marquee`: one line; when too long it waits, scrolls left
@@ -334,18 +389,35 @@ private struct WaveView: View {
 }
 
 /// `visualizer`: four bars that bounce while active and rest low otherwise.
-/// Decoration only, not an audio level, so hidden from accessibility.
+/// Decoration only, not an audio level, so hidden from accessibility. In the
+/// open band it hides: the panel spreads `VisualizerBars` beside the housing.
 private struct VisualizerView: View {
     let active: Bool
+    @Environment(\.visualizerSpread) private var spread
+
+    var body: some View {
+        VisualizerBars(active: active, count: 4, spacing: 2)
+            .opacity(spread ? 0 : 1)
+    }
+}
+
+/// Bars that bounce while active. Bar `i` moves like bar `i % 4` of the four
+/// bars, shifted in phase, so a long row keeps the same motion.
+struct VisualizerBars: View {
+    let active: Bool
+    let count: Int
+    let spacing: CGFloat
+    var first = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !active || reduceMotion)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0 ..< 4, id: \.self) { i in
+            HStack(alignment: .center, spacing: spacing) {
+                ForEach(first ..< first + count, id: \.self) { i in
+                    let k = Double(i % 4), shift = Double(i / 4) * 2.3
                     // Two sines per bar at unrelated speeds, so the bars do not move in step.
-                    let wave = (sin(t * (5 + Double(i) * 1.7)) + sin(t * (3.1 + Double(i) * 0.9) + Double(i))) / 4 + 0.5
+                    let wave = (sin(t * (5 + k * 1.7) + shift) + sin(t * (3.1 + k * 0.9) + k + shift)) / 4 + 0.5
                     Capsule().frame(width: 3, height: active && !reduceMotion ? 4 + 10 * wave : 4)
                 }
             }

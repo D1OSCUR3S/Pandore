@@ -49,14 +49,56 @@ struct NotchRootView: View {
             band
                 .frame(width: shape.width, height: layout.collapsed.height)
                 .allowsHitTesting(layout.isOpen)
+                .environment(\.morph, morph.map { ($0, .band) })
         }
         .frame(width: shape.width, height: shape.height, alignment: .top)
+        .overlayPreferenceValue(Morph.Frames.self) { frames in sharedCover(frames) }
         .clipShape(outline)
         .contentShape(outline)
         .onTapGesture { if !layout.isOpen { onTapClosed() } }
     }
 
     // MARK: content
+
+    /// The cover shown both in the header and in the body, if any.
+    private var morph: Morph.Image? {
+        guard let split, let header = split.header else { return nil }
+        return Morph.shared(header: header.leading + header.trailing, body: split.body)
+    }
+
+    /// The body shows the module's tree, so the shared cover is drawn there.
+    private var coverInBody: Bool {
+        guard morph != nil, !model.showingList, let id = model.selected else { return false }
+        return model.addonNotices[id] == nil
+    }
+
+    /// Whether the header's first visualizer is active, or nil without one.
+    private func visualizer(_ nodes: [Node]) -> Bool? {
+        for case let .visualizer(active) in nodes { return active }
+        return nil
+    }
+
+    private func isCover(_ node: Node) -> Bool {
+        if case let .image(path, data, _) = node { return Morph.Image(path: path, data: data) == morph }
+        return false
+    }
+
+    /// The shared cover, at the body's spot while open and the band's while
+    /// closed: it moves with the opening animation. The band's while the
+    /// body shows something else (the module list).
+    @ViewBuilder private func sharedCover(_ frames: [Morph.Slot: Anchor<CGRect>]) -> some View {
+        if let morph, let cx = context,
+           let image = Morph.load(path: morph.path, data: morph.data, package: cx.package),
+           let anchor = layout.isOpen && coverInBody ? frames[.body] : frames[.band] {
+            GeometryReader { g in
+                let r = g[anchor]
+                Morph.Cover(image: image, side: r.width)
+                    .position(x: r.midX, y: r.midY)
+            }
+            .allowsHitTesting(false)
+            .accessibilityLabel(Text(verbatim: "\(cx.addonName), \(L.text("shell.image.label"))"))
+        }
+    }
 
     /// The shown module, split into the header (the band beside the camera
     /// housing) and the rest.
@@ -80,13 +122,30 @@ struct NotchRootView: View {
             let pad: CGFloat = layout.isOpen ? 16 : compact ? 6 : 10
             let housing = layout.collapsed.width - 2 * NotchGeometry.wing(for: header)
             let side = max(0, (shape.width - housing) / 2 - pad - (compact ? 4 : 8))
+            // Open, when the leading side held only the cover and it moved
+            // to the body, the visualizer fills both sides of the housing.
+            let spread = layout.isOpen && coverInBody && header.leading.allSatisfy(isCover)
+                ? visualizer(header.trailing) : nil
+            // Bars 3 points wide, 6 apart.
+            let bars = max(4, Int((side + 6) / 9))
             HStack(spacing: 0) {
                 HStack(spacing: 6) { ForEach(header.leading.indices, id: \.self) { NodeView(node: header.leading[$0], cx: cx) } }
                     // Compact headers hug the camera housing.
                     .frame(width: side, alignment: compact && !layout.isOpen ? .trailing : .leading)
+                    .overlay(alignment: .leading) {
+                        if let active = spread {
+                            VisualizerBars(active: active, count: bars, spacing: 6, first: bars).transition(.opacity)
+                        }
+                    }
                 Spacer(minLength: 0)
                 HStack(spacing: 6) { ForEach(header.trailing.indices, id: \.self) { NodeView(node: header.trailing[$0], cx: cx) } }
                     .frame(width: side, alignment: compact && !layout.isOpen ? .leading : .trailing)
+                    .overlay(alignment: .trailing) {
+                        if let active = spread {
+                            VisualizerBars(active: active, count: bars, spacing: 6).transition(.opacity)
+                        }
+                    }
+                    .environment(\.visualizerSpread, spread != nil)
             }
             .lineLimit(1)
             .padding(.horizontal, pad)
@@ -142,7 +201,7 @@ struct NotchRootView: View {
             if let notice = model.addonNotices[id] {
                 Text(verbatim: L.text(notice)).foregroundStyle(Color(nsColor: .systemRed))
             } else if let body = split?.body, let cx = context {
-                NodeView(node: body, cx: cx)
+                NodeView(node: body, cx: cx).environment(\.morph, morph.map { ($0, .body) })
             }
         } else {
             Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(.secondary)
