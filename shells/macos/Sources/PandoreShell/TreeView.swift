@@ -47,6 +47,8 @@ struct NodeView: View {
             ImageNode(path: path, data: data, size: size.map { CGFloat($0) }, cx: cx)
         case let .visualizer(active):
             VisualizerView(active: active)
+        case let .wave(level):
+            WaveView(level: min(max(level, 0), 1))
         case let .meter(value):
             ProgressView(value: min(max(value, 0), 1))
                 .accessibilityLabel(Text(verbatim: cx.addonName))
@@ -259,6 +261,56 @@ private struct PressScale: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.88 : 1)
             .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+/// `wave`: a sine line whose height and speed grow with the level, with a
+/// second faster sine on top so a high load looks jittery. Green under 0.5,
+/// orange under 0.8, red above. Decoration: the addon shows the value as text.
+private struct WaveView: View {
+    let level: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var phase = Phase()
+
+    /// Phase accumulated frame by frame, so a new speed does not make the
+    /// line jump. A class, so the canvas can advance it while drawing.
+    private final class Phase {
+        var value = 0.0
+        var last: TimeInterval?
+        func advance(to t: TimeInterval, speed: Double) -> Double {
+            // At most a tenth of a second per frame, after a pause or a hidden panel.
+            if let last { value += min(max(t - last, 0), 0.1) * speed }
+            last = t
+            return value
+        }
+    }
+
+    private var color: Color {
+        Color(nsColor: level < 0.5 ? .systemGreen : level < 0.8 ? .systemOrange : .systemRed)
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            Canvas { cx, size in
+                let mid = size.height / 2
+                let amp = (1 + 0.42 * size.height * pow(level, 1.5)) * (reduceMotion ? 0 : 1)
+                let speed = 2 + 16 * level
+                let ph = reduceMotion ? 0 : phase.advance(to: t, speed: speed)
+                let jitter = level * level
+                var path = Path()
+                for x in stride(from: 0.0, through: size.width, by: 1) {
+                    let u = x / size.width * 2 * .pi
+                    let y = sin(u * 3 - ph) + jitter * 0.5 * sin(u * 11 + ph * 1.7)
+                    let p = CGPoint(x: x, y: mid + amp * y / 1.5)
+                    if x == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                }
+                cx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+        }
+        .frame(height: 24)
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
     }
 }
 

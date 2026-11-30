@@ -141,6 +141,11 @@ pub enum Node {
         #[serde(default)]
         active: bool,
     },
+    /// A line the shell shakes, wider and faster as `level` (0 to 1) rises,
+    /// coloured green, orange then red. Decoration: the value goes in text.
+    Wave {
+        level: f64,
+    },
     /// A struct variant so that unknown fields are refused, like every other node.
     Spacer {},
     /// What goes on either side of the camera housing, in the top band of the
@@ -195,6 +200,9 @@ pub enum ShellNode {
     },
     Meter {
         value: f64,
+    },
+    Wave {
+        level: f64,
     },
     Visualizer {
         active: bool,
@@ -369,6 +377,12 @@ fn resolve_node(
             }
         }
         Node::Visualizer { active } => ShellNode::Visualizer { active: *active },
+        Node::Wave { level } => {
+            if !(0.0..=1.0).contains(level) {
+                return Err(UserMessage::new("tree.error.wave-out-of-range"));
+            }
+            ShellNode::Wave { level: *level }
+        }
         Node::Meter { value } => {
             if !(0.0..=1.0).contains(value) {
                 return Err(UserMessage::new("tree.error.meter-out-of-range"));
@@ -483,6 +497,7 @@ mod tests {
             r#"{"type":"row","children":[
                 {"type":"image","data":"AA==","size":40},
                 {"type":"visualizer","active":true},
+                {"type":"wave","level":0.5},
                 {"type":"button","id":"p","label":{"value":"Play"},"icon":"play"}]}"#,
         );
         let json = serde_json::to_value(resolve(&tree, &cx(&s, false)).unwrap()).unwrap();
@@ -496,6 +511,10 @@ mod tests {
         );
         assert_eq!(
             json["children"][2],
+            serde_json::json!({"type":"wave","level":0.5})
+        );
+        assert_eq!(
+            json["children"][3],
             serde_json::json!({"type":"button","id":"p","label":"Play","icon":"play"})
         );
     }

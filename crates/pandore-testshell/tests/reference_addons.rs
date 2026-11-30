@@ -128,7 +128,7 @@ fn metrics_sample_on_a_timer() {
     );
     assert_eq!(
         h.tree(METRICS),
-        "column\n  header\n    leading\n      image data 460 bytes size 18\n    trailing\n      image data 444 bytes size 18\n  row\n    row\n      image data 760 bytes size 52\n      column\n        text \"Processor\" small secondary\n        text \"25%\" large bold\n    spacer\n    row\n      image data 744 bytes size 52\n      column\n        text \"Memory\" small secondary\n        text \"25%\" large bold\n"
+        "column\n  header\n    leading\n      image data 760 bytes size 20\n    trailing\n      image data 744 bytes size 20\n  column\n    row\n      image data 376 bytes size 22\n      text \"25%\" large bold\n      spacer\n      text \"Processor\" small secondary\n    wave 0.25\n  column\n    row\n      image data 360 bytes size 22\n      text \"25%\" large bold\n      spacer\n      text \"Memory\" small secondary\n    wave 0.25\n"
     );
     assert_eq!(
         h.shell.metrics.asked.lock().unwrap()[0],

@@ -173,6 +173,17 @@ pub fn image_data(base64: &str, size: f64) -> Node {
     with("image", &[("data", base64.into()), ("size", size.into())])
 }
 
+/// A line the shell shakes harder as `level` rises. Clamped to 0..1 like
+/// [`meter`].
+pub fn wave(level: f64) -> Node {
+    let v = if level.is_finite() {
+        level.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    with("wave", &[("level", v.into())])
+}
+
 pub fn spacer() -> Node {
     with("spacer", &[])
 }

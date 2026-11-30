@@ -167,6 +167,10 @@ These ideas are still valid. Their details are written in
 - An identical tree is not sent to the shell again. An event for an `id` that
   is not in the current tree is dropped.
 - `text` takes a `color`: `default`, `secondary` or `error`.
+- A `wave` node (`level` 0 to 1) draws a line the shell animates, wider,
+  faster and warmer in colour as the level rises (specs/MANIFEST.md section
+  5). The shell animates it, not the addon, since a WASM timer cannot go
+  under 250 ms. Decided by the owner on 2026-11-30.
 - A `text-input` node in the tree of an addon without `ui.text-input` is a bad
   tree.
 

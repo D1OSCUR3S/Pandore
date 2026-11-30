@@ -1,6 +1,6 @@
 //! Metrics: processor and memory load from `system.metrics`, sampled by a
-//! base API timer. Beside the camera housing: a chip (processor) and a memory
-//! stick that fill with the load colour. Open: one ring gauge each.
+//! base API timer. Beside the camera housing: one ring gauge each. Open: the
+//! icon and the percentage, above a line that shakes harder as the load rises.
 //! `power.battery` is declared optional but not shown.
 
 use pandore_addon::*;
@@ -51,20 +51,11 @@ impl Addon for Metrics {
         let mut body = vec![
             // Beside the camera housing: processor on the left, memory on the right.
             header(
-                vec![image_data(
-                    &base64(icon_svg(Gauge::Cpu, self.cpu).as_bytes()),
-                    18.0,
-                )],
-                vec![image_data(
-                    &base64(icon_svg(Gauge::Memory, self.memory).as_bytes()),
-                    18.0,
-                )],
+                vec![ring(Gauge::Cpu, self.cpu, 20.0)],
+                vec![ring(Gauge::Memory, self.memory, 20.0)],
             ),
-            row(vec![
-                gauge(Gauge::Cpu, "metrics.cpu", self.cpu),
-                spacer(),
-                gauge(Gauge::Memory, "metrics.memory", self.memory),
-            ]),
+            gauge(Gauge::Cpu, "metrics.cpu", self.cpu),
+            gauge(Gauge::Memory, "metrics.memory", self.memory),
         ];
         if let Some(k) = self.error {
             body.push(text(key(k)).color("error"));
@@ -96,19 +87,29 @@ fn load_color(load: f64) -> &'static str {
     }
 }
 
-/// A ring that fills with the load colour around the icon, then the name and
-/// the percentage as text, so the value is readable by VoiceOver too.
+/// The icon and the percentage, the name on the right for VoiceOver and
+/// sighted users alike, then the shaking line.
 fn gauge(g: Gauge, label: &str, load: f64) -> Node {
     let l = clamp(load);
-    row(vec![
-        image_data(&base64(ring_svg(g, l).as_bytes()), 52.0),
-        column(vec![
-            text(key(label)).size("small").color("secondary"),
+    let icon = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g {STROKE}>{}</g></svg>"#,
+        outline(g)
+    );
+    column(vec![
+        row(vec![
+            image_data(&base64(icon.as_bytes()), 22.0),
             text(value(&format!("{}%", (l * 100.0).round())))
                 .size("large")
                 .bold(),
+            spacer(),
+            text(key(label)).size("small").color("secondary"),
         ]),
+        wave(l),
     ])
+}
+
+fn ring(g: Gauge, load: f64, size: f64) -> Node {
+    image_data(&base64(ring_svg(g, clamp(load)).as_bytes()), size)
 }
 
 /// The icon outline in white, on a 24 unit grid.
@@ -124,32 +125,6 @@ fn outline(g: Gauge) -> &'static str {
 }
 
 const STROKE: &str = r##"fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round""##;
-
-/// The icon whose body fills with the load colour: the chip from the bottom,
-/// the memory stick from the left.
-fn icon_svg(g: Gauge, load: f64) -> String {
-    let l = clamp(load);
-    let c = load_color(l);
-    let fill = match g {
-        Gauge::Cpu => {
-            let h = 12.0 * l;
-            format!(
-                r#"<rect x="6" y="{}" width="12" height="{h}" rx="1" fill="{c}"/>"#,
-                18.0 - h
-            )
-        }
-        Gauge::Memory => {
-            format!(
-                r#"<rect x="2" y="7" width="{}" height="10" rx="1" fill="{c}"/>"#,
-                20.0 * l
-            )
-        }
-    };
-    format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">{fill}<g {STROKE}>{}</g></svg>"#,
-        outline(g)
-    )
-}
 
 /// A track ring, the load arc from the top going clockwise, and the icon
 /// outline in the middle.

@@ -36,13 +36,15 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     case meter(Double)
     /// Animated bars while active, still otherwise.
     case visualizer(active: Bool)
+    /// A line that shakes harder and faster as `level` (0 to 1) rises.
+    case wave(level: Double)
     case spacer
     /// Either side of the camera housing, in the top band of the panel.
     case header(leading: [Node], trailing: [Node])
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee
+        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee, level
     }
 
     public init(from decoder: Decoder) throws {
@@ -75,6 +77,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
                           size: try c.decodeIfPresent(Double.self, forKey: .size))
         case "visualizer": self = .visualizer(active: try c.decode(Bool.self, forKey: .active))
         case "meter": self = .meter(try c.decode(Double.self, forKey: .value))
+        case "wave": self = .wave(level: try c.decode(Double.self, forKey: .level))
         case "spacer": self = .spacer
         case "header":
             self = .header(leading: try c.decode([Node].self, forKey: .leading),
