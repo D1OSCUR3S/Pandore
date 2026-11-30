@@ -14,7 +14,7 @@ fn an_imported_addon_is_forgotten_and_its_data_deleted() {
     h.install(&package, &[]);
     h.state(ID, AddonState::Running);
     h.press(ID, "new");
-    h.tree_where(ID, |t| t.contains("Untitled"));
+    h.tree_where(ID, |t| t.contains("#editor"));
     let data = h.root.join("data/addons").join(ID);
     wait_until("notes stored data", || data.join("kv.json").exists());
 

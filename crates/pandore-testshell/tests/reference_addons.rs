@@ -30,36 +30,92 @@ fn notes_edit_copy_and_survive_a_restart() {
     );
     assert_eq!(
         h.tree(NOTES),
-        "column\n  header\n    leading\n      text \"Notes\" bold\n    trailing\n      button #new \"New\"\n  scroll\n    column\n  text \"No note selected.\" secondary\n"
+        "column\n  row\n    text \"Notes\" large bold\n    text \"0\" secondary\n    spacer\n    button #new \"New note\" icon Add\n  text \"No notes yet. Press + to write one.\" secondary\n"
     );
     h.state(NOTES, AddonState::Running);
 
     h.press(NOTES, "new");
     let t = h.tree(NOTES);
-    assert!(t.contains("button #note-0 \"Untitled\""), "{t}");
     assert!(
-        t.contains("text-input #editor \"\" placeholder \"Write here\" multiline"),
+        t.contains("text-input #editor \"\" placeholder \"Write here. The first line is the title.\" multiline"),
         "{t}"
     );
     assert!(t.contains("button #copy \"Copy\""), "{t}");
 
-    h.change(NOTES, "editor", "Groceries\nmilk");
-    let t = h.tree(NOTES);
-    assert!(t.contains("button #note-0 \"Groceries\""), "{t}");
-
+    h.change(NOTES, "editor", "\n  Groceries\nmilk");
+    h.tree(NOTES);
     h.press(NOTES, "copy");
     let t = h.tree(NOTES);
-    assert!(t.contains("text \"Copied.\" secondary"), "{t}");
+    assert!(t.contains("text \"Copied.\" small secondary"), "{t}");
     assert_eq!(
         *h.shell.clipboard.writes.lock().unwrap(),
-        ["Groceries\nmilk"]
+        ["\n  Groceries\nmilk"]
     );
+
+    // Back in the list, titled by the first non-empty line.
+    h.press(NOTES, "back");
+    let t = h.tree(NOTES);
+    assert!(t.contains("button #note-0 \"Groceries\""), "{t}");
 
     let root = h.root.clone();
     h.core.shutdown();
     let h = Harness::start_at(root, Options::default());
     let t = h.tree(NOTES);
     assert!(t.contains("button #note-0 \"Groceries\""), "{t}");
+}
+
+#[test]
+fn notes_pin_shows_beside_the_housing_and_delete_asks_twice() {
+    let h = Harness::start(Options::default());
+    h.install(&addon_package("notes"), &[]);
+    h.tree(NOTES);
+    h.press(NOTES, "new");
+    h.tree(NOTES);
+    h.change(NOTES, "editor", "Call Sam");
+    h.tree(NOTES);
+    h.press(NOTES, "pin");
+    let t = h.tree(NOTES);
+    assert!(
+        t.contains("header\n    leading\n      image \"pin.svg\""),
+        "{t}"
+    );
+    assert!(t.contains("text \"Call Sam\" marquee"), "{t}");
+    assert!(t.contains("button #pin \"Unpin\" icon Unpin"), "{t}");
+
+    // A newer note goes on top; the pinned one stays first in the list.
+    h.press(NOTES, "back");
+    h.tree(NOTES);
+    h.press(NOTES, "new");
+    h.tree(NOTES);
+    h.change(NOTES, "editor", "Later");
+    h.tree(NOTES);
+    h.press(NOTES, "back");
+    let t = h.tree(NOTES);
+    let (sam, later) = (
+        t.find("#note-1 \"Call Sam\"").unwrap(),
+        t.find("#note-0 \"Later\"").unwrap(),
+    );
+    assert!(sam < later, "{t}");
+
+    // An empty new note is dropped when leaving it.
+    h.press(NOTES, "new");
+    h.tree(NOTES);
+    h.press(NOTES, "back");
+    let t = h.tree(NOTES);
+    assert!(t.contains("text \"2\" secondary"), "{t}");
+
+    // Delete needs a second press; the pin goes with the note.
+    h.press(NOTES, "note-1");
+    h.tree(NOTES);
+    h.press(NOTES, "delete");
+    let t = h.tree(NOTES);
+    assert!(t.contains("Press Delete again"), "{t}");
+    assert!(t.contains("#editor"), "{t}");
+    h.press(NOTES, "delete");
+    let t = h.tree(NOTES);
+    assert!(!t.contains("header"), "{t}");
+    assert!(t.contains("button #note-0 \"Later\""), "{t}");
+    assert!(t.contains("text \"1\" secondary"), "{t}");
 }
 
 #[test]
@@ -70,7 +126,7 @@ fn notes_without_clipboard_and_in_french() {
     });
     h.install(&addon_package("notes"), &[]);
     let t = h.tree(NOTES);
-    assert!(t.contains("button #new \"Nouvelle\""), "{t}");
+    assert!(t.contains("button #new \"Nouvelle note\""), "{t}");
     h.press(NOTES, "new");
     let t = h.tree(NOTES);
     assert!(t.contains("button #delete \"Supprimer\""), "{t}");
