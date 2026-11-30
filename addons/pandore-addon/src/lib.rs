@@ -162,6 +162,11 @@ pub fn meter(v: f64) -> Node {
     with("meter", &[("value", v.into())])
 }
 
+/// A file of the addon package, as a square of `size` points.
+pub fn image(path: &str, size: f64) -> Node {
+    with("image", &[("path", path.into()), ("size", size.into())])
+}
+
 pub fn spacer() -> Node {
     with("spacer", &[])
 }
@@ -192,6 +197,10 @@ impl Node {
     /// `default`, `secondary` or `error`.
     pub fn color(self, c: &str) -> Node {
         self.set("color", c.into())
+    }
+    /// A button's named icon: `play`, `pause`, `previous` or `next`.
+    pub fn icon(self, name: &str) -> Node {
+        self.set("icon", name.into())
     }
     pub fn multiline(self) -> Node {
         self.set("multiline", true.into())

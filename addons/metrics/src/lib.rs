@@ -60,18 +60,21 @@ impl Addon for Metrics {
     }
 
     fn render(&self) -> Node {
+        let (pause_icon, pause_label) = if self.paused {
+            ("play", "metrics.resume")
+        } else {
+            ("pause", "metrics.pause")
+        };
         let mut body = vec![
-            header(vec![text(key("metrics.title")).bold()], vec![]),
-            row(vec![text(key("metrics.cpu")), meter(self.cpu)]),
-            row(vec![text(key("metrics.memory")), meter(self.memory)]),
-            button(
-                "pause",
-                key(if self.paused {
-                    "metrics.resume"
-                } else {
-                    "metrics.pause"
-                }),
+            header(
+                vec![
+                    image("icons/load.svg", 16.0),
+                    text(key("metrics.title")).bold(),
+                ],
+                vec![button("pause", key(pause_label)).icon(pause_icon)],
             ),
+            gauge("icons/cpu.svg", "metrics.cpu", self.cpu),
+            gauge("icons/memory.svg", "metrics.memory", self.memory),
         ];
         if !self.battery {
             body.push(
@@ -85,6 +88,17 @@ impl Addon for Metrics {
         }
         column(body)
     }
+}
+
+/// Icon and name above the meter.
+fn gauge(icon: &str, label: &str, value: f64) -> Node {
+    column(vec![
+        row(vec![
+            image(icon, 14.0),
+            text(key(label)).size("small").color("secondary"),
+        ]),
+        meter(value),
+    ])
 }
 
 export!(Metrics);
