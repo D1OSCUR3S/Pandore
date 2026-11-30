@@ -378,7 +378,7 @@ them well is to validate by spike.
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
 | `ui.text-input` | Take keyboard focus for text entry in the notch panel. | notes, AI chat, terminal | shell | yes | plausible, focus rules to validate by spike | unknown (overlay focus on Wayland unknown) | unknown |
-| `clipboard.write` | Put text on the system clipboard. | notes, AI chat, terminal (all optional) | shell | no | plausible | unknown (Wayland clipboard rules) | plausible |
+| `clipboard.write` | Put text on the system clipboard. | notes, AI chat (both optional) | shell | no | plausible | unknown (Wayland clipboard rules) | plausible |
 
 `ui.text-input` is silent but still a capability, because a platform may not
 provide it (focus in an overlay), and the badge must show that.
@@ -508,7 +508,7 @@ optional (falling back to asking for the key each session) would turn Linux into
 | Windows | 6 | works |
 
 **Terminal (native, macOS arm64 binary only).** R = `process.pty`,
-`ui.text-input`, `storage.kv`. O = `clipboard.write`. B = {macOS}.
+`ui.text-input`, `storage.kv`. O = none. B = {macOS}.
 
 | OS | Row hit | State |
 |---|---|---|
@@ -552,14 +552,15 @@ the level the first spike needs.
 | `column`, `row` | Stack children vertically or horizontally, with spacing. | none |
 | `scroll` | A scrollable region around one child. | none |
 | `text` | A run of text. Style limited to: size step (small, normal, large), weight (normal, bold), monospace or not, color from a small named palette. `marquee`: one line that scrolls sideways when too long. | none |
-| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
+| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`, `restart`, `forward`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
 | `text-input` | Single or multi-line text entry. Attribute `secure` hides the text (for an API key). Requires `ui.text-input`. | `change`, `submit`, `focus`, `blur` |
+| `terminal` | A full terminal the shell draws (colors, cursor, scrollback, selection). The addon streams its program's output with `terminal_write` and writes the keys to the program. Requires `ui.text-input`. | `input` (keys as text), `resize` (`<columns>x<rows>`) |
 | `image` | An image: `path`, a file of the addon package, or `data`, encoded bytes in base64 provided by the addon (artwork), exactly one of the two. Optional `size` (1 to 400 points) makes it a square with rounded corners. | none |
 | `visualizer` | A few bars the shell animates while `active` is true (music playing). Decoration, not an audio level. | none |
 | `meter` | A value between 0 and 1 (progress, load). | none |
 | `wave` | A line the shell shakes, wider and faster as `level` (0 to 1) rises, coloured green under 0.5, orange under 0.8, red above. Still with reduce motion. Decoration, hidden from accessibility: the addon shows the value as text. | none |
 | `spacer` | Flexible empty space. | none |
-| `header` | What goes on either side of the notch: `leading` nodes on the left, `trailing` nodes on the right, both optional. At most one, only as a direct child of the root `column`; anywhere else the tree is refused. | none (its children send theirs) |
+| `header` | What goes on either side of the notch: `leading` nodes on the left, `trailing` nodes on the right, both optional. `open_only`: shown only in the open panel, so the closed notch gets no wings for it. At most one, only as a direct child of the root `column`; anywhere else the tree is refused. | none (its children send theirs) |
 
 A shell shows the header beside the notch, or at the top of the panel where
 there is none. A later compact mode may show only the header.
@@ -789,4 +790,4 @@ How each reference addon is expressed with this manifest, and the gaps found.
 | metrics | WASM | yes | No chart node, only `meter`. A history graph needs a chart node or a drawing surface. Whether `system.metrics` is provided by the core or the shell is open. |
 | music | WASM | yes | On macOS, `media.now-playing` and `media.control` may not be reachable with public APIs (unverified), so the badge would be "does not work" there. That is a platform gap, not a manifest gap. |
 | AI chat | WASM | yes | Streamed HTTP responses through the WASM interface: to validate by spike. No rich text for formatted answers. On Linux, `storage.secret` depends on the desktop session. |
-| terminal | native | partly | The manifest expresses it with `binaries[].entry = "pandore-process-1"`. As a WASM addon it cannot be expressed: it would need a styled character grid in the vocabulary, a high update rate (to validate by spike) and a host-provided `process.pty`. |
+| terminal | native | yes | The manifest expresses it with `binaries[].entry = "pandore-process-1"`, and the `terminal` node draws it. As a WASM addon it would need a host-provided `process.pty` and `terminal_write` in the WASM imports. |

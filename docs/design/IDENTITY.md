@@ -131,6 +131,16 @@ All white values are `#FFFFFF` at the given opacity, over black.
 `text` colors in the widget tree: `default` is primary text, `secondary` is
 secondary text, `error` is system red.
 
+The `terminal` node is black with white text in a 12 point system monospaced
+font; programs choose their own colors inside it. It is always 320 high for
+the program, but the panel shows only its top rows in use, at least 6: the
+panel opens at its usual size and grows only when there is more to show,
+then the terminal scrolls inside. A full-screen program shows all 320. The terminal
+module's header is open-only: on the left `back`, the shown terminal's
+number out of the count (`2/3`) and `forward`, the arrows only with more than
+one terminal; on the right `add` and `delete` for the shown terminal. No
+wings beside the closed notch.
+
 State colors (settings and module list), always with a text label beside the
 dot, so color is never the only signal:
 
@@ -200,6 +210,8 @@ keeping the order small < normal < large.
 | `delete` | delete | `trash` |
 | `pin` | pin | `pin` |
 | `unpin` | pinned, press to unpin | `pin.fill` |
+| `restart` | start again | `arrow.clockwise` |
+| `forward` | the way ahead, opposite of `back` | `chevron.right` |
 
 - Shell symbols: settings is a gear, the module list a 2 x 2 grid.
 

@@ -115,7 +115,8 @@ Decided by the owner on 2026-11-30.
 - The host shows a compatibility badge per OS next to each addon.
 - Both tiers use one manifest, one capability list and one permission model.
 - Official addons have no back door: they use the same manifest, capabilities and
-  permissions as any other addon.
+  permissions as any other addon. The one difference: a bundled addon asks for
+  no confirmation (below).
 - The confirmation before an imported addon is installed shows a stronger warning
   for native addons.
 - Permissions: an addon asks for its capabilities, and confirming it grants all
@@ -203,7 +204,8 @@ These ideas are still valid. Their details are written in
 - The tree and the events cross the WASM boundary as JSON. Events have `type`
   first: `start`, `stop`, `grants-changed`, `settings` (with `values`), or
   `widget` with `node`, `kind`
-  (`press`, `change`, `submit`, `focus`, `blur`) and `value` for text. Step 4
+  (`press`, `change`, `submit`, `focus`, `blur`, and for a `terminal`
+  `input` and `resize`) and `value` for text. Step 4
   adds `timer` and, for `net.http`, `http-head`, `http-chunk`, `http-end` and
   `http-error`, also with `type` first.
 - An identical tree is not sent to the shell again. An event for an `id` that
@@ -215,6 +217,26 @@ These ideas are still valid. Their details are written in
   under 250 ms. Decided by the owner on 2026-11-30.
 - A `text-input` node in the tree of an addon without `ui.text-input` is a bad
   tree.
+- A `header` with `open_only` shows only in the open panel: the closed notch
+  gets no wings for it (decided by the owner on 2026-11-30, for the terminal).
+- Terminal addon: one tab per shell, at most 5, in an open-only header
+  (arrows and `2/3` on the left, to go to the terminal on either side, with
+  wrap-around; new terminal and closing the shown one on the right). A tab that is not shown and whose shell runs no command (its
+  foreground process group is the shell's) closes after the `idle-close`
+  setting, in minutes from 0 (never) to 10, 1 by default. Closing the last tab opens a
+  new one. Decided by the owner on 2026-11-30.
+- A `terminal` node is a terminal the shell draws (decided by the owner on
+  2026-11-30). The addon owns the program and its pseudo-terminal; it streams
+  the program's output as text with the host call `terminal_write` (node,
+  data, at most 64 KiB per call, native tier only today), ends it with
+  `terminal_close`, has at most 8 open at once, and gets the keys
+  as `input` events and the size as `resize` events (`<columns>x<rows>`).
+  The shell keeps one terminal view per addon and node until it is closed or
+  the addon stops, so the screen survives a closed panel or another tab. The program always gets the full
+  size; the panel shows only the top rows in use and grows when there is more
+  (design/IDENTITY.md section 4), so it does not open at its largest. Like `text-input`, it needs
+  `ui.text-input`. A program cannot set the clipboard through it (OSC 52 is
+  refused).
 
 ### Dependency licenses
 
@@ -316,6 +338,10 @@ rule in git (SHELL-FINDINGS.md of Step 5). On-screen behaviour
 is unverified until [checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md)
 has results.
 
+- Swift package: SwiftTerm 1.99.3 (MIT), pinned exactly, draws the
+  `terminal` node. Validated by the owner on 2026-11-30. Its own package
+  dependencies are resolved in `shells/macos/Package.resolved`; on macOS
+  only SwiftTerm is linked (DEPENDENCIES.md).
 - Build entry point: a SwiftPM package in `shells/macos`, driven by
   `shells/macos/build.sh build|run|test`. It builds the `pandore-ffi` static
   library and the addons with cargo, builds the shell with SwiftPM, assembles
@@ -340,9 +366,12 @@ has results.
 - Full screen: the panel hides only on a display without a notch.
 - Screen lock, screen saver and Mission Control get no handling: no documented
   notification exists.
-- Bundled addons: notes, metrics and music (native, decided by the owner on
-  2026-11-30). A bundled native addon still asks for the native confirmation
-  at first enable.
+- Bundled addons: notes, metrics, music and terminal (both native, decided by
+  the owner on 2026-11-30). Every addon is disabled until the user enables it.
+  A bundled addon shows no confirmation: enabling it grants what it declares,
+  and a changed binary or package after an app update is accepted the same
+  way. A broken signature is still refused. Decided by the owner on
+  2026-11-30.
 - `storage.secret`: one keychain item per addon key, service
   `io.github.d1oscur3s.pandore.addon.<addon id>`.
 - Host strings: translations use `{name}` for parameters; a parameter that is a
@@ -404,16 +433,16 @@ NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
   `media.control`: provided for a native addon wherever it ships a binary,
   never for a WASM addon unless a shell provides it. The confirmation says that
   Pandore cannot limit it.
-- Native packages are folders. Music is bundled in the app; other native
-  packages are imported.
+- Native packages are folders. Music and terminal are bundled in the app;
+  other native packages are imported.
 - Dependency: `libc` 0.2.191 (`MIT OR Apache-2.0`), native tier only.
 - Reference addon ids: `org.pandore.terminal`, `org.pandore.music`. The
   `org.pandore` prefix assumes a domain the project is not known to own.
 - Build: `cargo build` and `cargo test` also build the native crates, their test
   addons and `addons-native/terminal`. `shells/macos/build.sh build` and `test`
   also build the Swift music addon and the native packages; `build` copies
-  music into the app, and `shells/macos/build.sh native-archive` zips the
-  terminal package.
+  music and terminal into the app, and `shells/macos/build.sh native-archive`
+  zips the terminal package.
 
 ### Addon removal
 
@@ -446,8 +475,9 @@ are decided under "WASM tier from Step 4". Still open:
   become key only while it is open with a text field; it is unverified until shell
   manual checks 14 to 16 have results.
 - Animation and image size limits.
-- Later additions: drag and drop, rich text, charts, a styled character grid
-  (a full-screen terminal needs it, N6), alt text for `image`.
+- Later additions: drag and drop, rich text, charts, alt text for `image`.
+  A full-screen terminal is the shell-drawn `terminal` node (above), not a
+  character grid in the vocabulary.
 - Label parameters, so that a number with a unit can be localized (W9).
 
 ### Linux and Windows shells
@@ -530,7 +560,7 @@ Reported in the findings of those steps, not decided, not re-checked since.
   package into the data directory at install; keep it in place. Tied to the
   package format.
 - A corrupt `state.json` makes the core forget every installed addon:
-  bundled ones need a new confirmation, imported ones a new import. Options:
+  bundled ones are disabled again, imported ones need a new import. Options:
   accept; keep a second copy of the install list.
 - Badge reason parameters reach the user as raw values (`macos`, `arm64`, a
   joined capability list). Options: host keys for OS names; a list

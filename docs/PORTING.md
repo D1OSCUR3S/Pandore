@@ -131,12 +131,16 @@ translated too, and no text says a native addon is sandboxed.
 
 Node types (`crates/pandore-core/src/tree.rs`, `ShellNode`): `column`, `row`,
 `scroll`, `text`, `button` (label or named icon), `text-input`, `image`,
-`meter`, `visualizer`, `wave`, `spacer`, `header`.
+`meter`, `visualizer`, `wave`, `spacer`, `header`, `terminal`.
 
 - The tree is replaced whole; keep widget identity by node `id`, so a focused
   text field is not overwritten while the user types.
 - Events go back by node `id`: `press`, `change`, `submit` (Return, or
   Control-Return for multiline), `focus`, `blur`.
+- `terminal` needs a terminal emulator view (macOS: SwiftTerm). Feed it the
+  `Terminal` messages in order, send what the user types as `input` and the
+  size as `resize`, keep the view per addon and node while the addon runs,
+  and refuse clipboard writes from programs.
 - `header` is drawn in the top band, beside the camera housing or the closed
   shape, and in the wings while closed. Not clickable while closed: a click
   opens the panel.

@@ -12,7 +12,7 @@ Both tiers share three things:
 - **Events**: UTF-8 JSON objects with `type` first. `start`, `stop`,
   `grants-changed`, `settings` (with `values`), `timer` (with `timer`),
   `widget` (with `node`, `kind` among `press`, `change`, `submit`, `focus`,
-  `blur`, and `value` for text), and for `net.http`: `http-head` (`request`,
+  `blur`, `input` and `resize`, and `value` for text), and for `net.http`: `http-head` (`request`,
   `status`, `headers`), `http-chunk` (`request`, `data`), `http-end`
   (`request`), `http-error` (`request`, `reason`). Events reach an addon one
   at a time, in order.
@@ -97,6 +97,13 @@ work".
   addon's stdin and reads its stdout. Stderr is the addon's log. A stray write
   to stdout breaks a frame and fails the addon.
 - Protocol version `1` (`crates/pandore-native-sdk/src/protocol.rs`).
+- Host call names are those of the WASM imports, with JSON arguments, plus
+  `terminal_write` (`node`, `data`: text for a `terminal` node, at most
+  64 KiB) and `terminal_close` (`node`), base API, native tier only today.
+  A node is open from its first write until it is closed, at most 8 at once,
+  and need not be in the current tree, so a terminal in another tab keeps
+  its screen. Closing tells the shell to drop that screen; closing a node
+  never written to is not an error.
 - Frame limit 512 KiB (host setting).
 
 | Direction | `type` | Content |

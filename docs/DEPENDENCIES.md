@@ -69,8 +69,16 @@ unicode-ident and zmij, at the same versions and licenses as above.
 
 ## Not Rust
 
-- The macOS shell uses Apple frameworks only and no Swift package
-  (CLAUDE.md: a Swift package needs the owner's validation).
+- The macOS shell uses Apple frameworks and one Swift package, validated by
+  the owner on 2026-11-30, pinned in `shells/macos/Package.resolved`:
+
+| Package | Version | License | Linked on macOS | Why |
+|---|---|---|---|---|
+| SwiftTerm | 1.99.3 | MIT | yes | Draws the `terminal` node |
+| swift-png | 4.5.2 | Apache-2.0 | no (SwiftTerm, other platforms only) | Resolved with SwiftTerm |
+| h | 1.0.1 | Apache-2.0 | no (swift-png) | Resolved with SwiftTerm |
+| swift-argument-parser | 1.8.2 | Apache-2.0 | no (a SwiftTerm tool) | Resolved with SwiftTerm |
+
 - How Swift dependencies, and the dependencies of the Linux and Windows
   shells, are checked is open (DECISIONS.md, "Dependency licenses:
   enforcement").
