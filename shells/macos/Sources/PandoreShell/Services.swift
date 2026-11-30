@@ -182,7 +182,8 @@ private final class Http: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
 /// `system.metrics` from Mach host statistics. CPU load is the share of
 /// non-idle ticks since the previous sample (since boot for the first one);
-/// memory used is active, wired and compressed pages.
+/// memory used is app memory (anonymous pages, inactive ones included, minus
+/// purgeable), wired and compressed pages.
 private final class Metrics: @unchecked Sendable {
     // One send right for the process, not one per call.
     private let host = mach_host_self()
@@ -238,7 +239,9 @@ private final class Metrics: @unchecked Sendable {
             }
         }
         guard kr == KERN_SUCCESS else { return nil }
-        let pages = UInt64(vm.active_count) + UInt64(vm.wire_count) + UInt64(vm.compressor_page_count)
+        // Inactive app pages still hold data: counting only active ones hid most of an allocation.
+        let app = UInt64(vm.internal_page_count) - min(UInt64(vm.purgeable_count), UInt64(vm.internal_page_count))
+        let pages = app + UInt64(vm.wire_count) + UInt64(vm.compressor_page_count)
         return pages * UInt64(page)
     }
 }

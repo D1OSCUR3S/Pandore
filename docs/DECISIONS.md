@@ -308,8 +308,9 @@ has results.
 - `system.metrics` (decided by the owner on 2026-11-30): `mach_host_self` is
   accepted as documented by the SDK header and the Kernel pages that take its
   result. `cpu` is the share of non-idle ticks from `host_statistics`
-  (`HOST_CPU_LOAD_INFO`) since the previous sample; `memory` is active, wired
-  and compressed pages from `host_statistics64` (`HOST_VM_INFO64`), out of
+  (`HOST_CPU_LOAD_INFO`) since the previous sample; `memory` is app pages
+  (internal minus purgeable), wired and compressed pages from
+  `host_statistics64` (`HOST_VM_INFO64`), out of
   `ProcessInfo.physicalMemory`. `network` and `disk` are not read: a request
   for them is a service error. The capability stays all or nothing, a shell
   cannot provide some kinds only.
