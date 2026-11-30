@@ -8,9 +8,9 @@ Questions found while planning the macOS shell ([SHELL-PLAN.md](SHELL-PLAN.md)).
 On 2026-11-26 the owner asked for the best option to be chosen, then
 validated the plan with every "Proposed" answer below. They are used by the
 Step 5 code. They are not in [../DECISIONS.md](../DECISIONS.md) yet: the
-proposed edits are in [SHELL-FINDINGS.md](SHELL-FINDINGS.md). S10 changed
-during the work: `system.metrics` is not provided (findings, "Unreachable with
-documented APIs").
+proposed edits are in [SHELL-FINDINGS.md](SHELL-FINDINGS.md). S10 was paused
+during the work (findings, "Unreachable with documented APIs"), then accepted
+by the owner on 2026-11-30.
 
 ## S1. Build entry point for the macOS shell
 

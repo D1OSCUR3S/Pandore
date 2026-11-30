@@ -111,8 +111,8 @@ until the manual checks pass.
 - It renders the resolved widget tree in SwiftUI, with an addon's `header`
   node beside the camera housing, sends widget events back by
   node `id`, and provides `ui.text-input`, `clipboard.write`, `storage.secret`
-  (keychain) and `net.http` (`URLSession`, no redirects). Not `system.metrics`
-  (see the findings).
+  (keychain), `net.http` (`URLSession`, no redirects) and `system.metrics`
+  (`cpu` and `memory` from Mach host statistics).
 - A settings window (circle assignments, addon list with one badge per OS
   and a toggle per optional capability, import, uninstall, quit) and the import
   confirmation window.
@@ -199,6 +199,6 @@ specification ([specs/MANIFEST.md](specs/MANIFEST.md), sections 2 to 7 decided):
 See the open questions in [DECISIONS.md](DECISIONS.md). They cover the widget
 vocabulary details for WASM addons, the Linux and Windows shells, what is left
 of the build entry point for the shells, license enforcement, addon update, the
-long-term WASM runtime, `system.metrics` on macOS, keyboard access to the
+long-term WASM runtime, keyboard access to the
 panel, HTTP headers and blocking services, package format and trust, and a few
 limits.

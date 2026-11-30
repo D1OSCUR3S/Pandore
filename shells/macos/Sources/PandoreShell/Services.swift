@@ -7,13 +7,19 @@ import Security
 /// section 6). Every callback runs on an addon or service thread and never
 /// waits for the main thread.
 ///
-/// `system.metrics` is not provided: CPU and memory statistics need a Mach
-/// host port from `mach_host_self`, which has no Apple documentation page
-/// (findings, "Behaviours unreachable with documented APIs").
+/// `system.metrics` provides `cpu` and `memory` from Mach host statistics
+/// (docs/DECISIONS.md, "`system.metrics` on macOS"); `network` and `disk` are
+/// not read, so a request for them fails.
 final class Services: @unchecked Sendable {
     fileprivate let http = Http()
+    fileprivate let metrics = Metrics()
 
     func install(into cb: inout PandoreCallbacks) {
+        cb.metrics_sample = { ctx, kinds, out in
+            guard let ctx, let out else { return false }
+            let services = Unmanaged<Bridge>.fromOpaque(ctx).takeUnretainedValue().services
+            return services.metrics.sample(kinds, into: out)
+        }
         cb.clipboard_write = { _, ptr, len in
             let text = string(ptr, len)
             // AppKit does not document NSPasteboard off the main thread, and
@@ -171,5 +177,68 @@ private final class Http: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         default: pandore_http_error(sink, 0)
         }
         pandore_http_sink_free(sink)
+    }
+}
+
+/// `system.metrics` from Mach host statistics. CPU load is the share of
+/// non-idle ticks since the previous sample (since boot for the first one);
+/// memory used is active, wired and compressed pages.
+private final class Metrics: @unchecked Sendable {
+    // One send right for the process, not one per call.
+    private let host = mach_host_self()
+    private let lock = NSLock()
+    private var previous: (busy: UInt64, total: UInt64) = (0, 0)
+
+    func sample(_ kinds: UInt32, into out: UnsafeMutablePointer<PandoreMetrics>) -> Bool {
+        if kinds & UInt32(PANDORE_METRIC_CPU) != 0 {
+            guard let load = cpuLoad() else { return false }
+            out.pointee.has_cpu = true
+            out.pointee.cpu_load = load
+        }
+        if kinds & UInt32(PANDORE_METRIC_MEMORY) != 0 {
+            guard let used = memoryUsed() else { return false }
+            out.pointee.has_memory = true
+            out.pointee.memory_used = used
+            out.pointee.memory_total = ProcessInfo.processInfo.physicalMemory
+        }
+        return true
+    }
+
+    private func cpuLoad() -> Double? {
+        var info = host_cpu_load_info()
+        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
+            }
+        }
+        guard kr == KERN_SUCCESS else { return nil }
+        let t = info.cpu_ticks
+        let (user, system, idle, nice) = (UInt64(t.0), UInt64(t.1), UInt64(t.2), UInt64(t.3))
+        let busy = user + system + nice
+        let total = busy + idle
+        return lock.withLock {
+            // Ticks are 32-bit counters and can wrap: a negative delta resets.
+            let db = busy &- previous.busy, dt = total &- previous.total
+            let wrapped = busy < previous.busy || total < previous.total
+            previous = (busy, total)
+            if wrapped || dt == 0 { return 0 }
+            return Double(db) / Double(dt)
+        }
+    }
+
+    private func memoryUsed() -> UInt64? {
+        var page: vm_size_t = 0
+        guard host_page_size(host, &page) == KERN_SUCCESS else { return nil }
+        var vm = vm_statistics64()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
+        let kr = withUnsafeMutablePointer(to: &vm) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics64(host, HOST_VM_INFO64, $0, &count)
+            }
+        }
+        guard kr == KERN_SUCCESS else { return nil }
+        let pages = UInt64(vm.active_count) + UInt64(vm.wire_count) + UInt64(vm.compressor_page_count)
+        return pages * UInt64(page)
     }
 }

@@ -325,7 +325,7 @@ is remembered for the session only.
 | `ui.text-input` | panel focus rule S6 | none | provided |
 | `clipboard.write` | `NSPasteboard.general`, `clearContents` then `setString(_:forType: .string)` | none | provided |
 | `storage.secret` | Keychain Services generic password items, service `io.github.d1oscur3s.pandore.addon.<addon id>`, account the key (S9) | may ask "allow access" after a rebuild (ad hoc signature) | provided |
-| `system.metrics` | Mach `host_processor_info` (CPU load from tick deltas) and `host_statistics64` plus `ProcessInfo.physicalMemory` (memory) (S10). `network` and `disk` return a service error. | none | provided |
+| `system.metrics` | Mach `host_statistics` with `HOST_CPU_LOAD_INFO` (CPU load from tick deltas) and `host_statistics64` plus `ProcessInfo.physicalMemory` (memory) (S10). `network` and `disk` return a service error. | none | provided |
 | `net.http` | `URLSession` with an ephemeral configuration and a delegate; redirects refused (`completionHandler(nil)`) so the scope holds (answers W14); every response header passed on (W15 unchanged); body streamed to `HttpSink`; task cancelled when the sink returns false | none without sandbox | provided |
 | `power.battery` | not built: the core has no host call or service for it | | missing, so metrics reads "partial" |
 | `process.pty`, `media.now-playing`, `media.control` | not built | | missing |

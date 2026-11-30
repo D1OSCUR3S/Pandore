@@ -97,9 +97,11 @@ removed.
   bundle's `.lproj` folders instead of SwiftPM resources, so the app reads
   them from `Bundle.main`. The completeness check is a Swift script, not a
   shell script, so it needs only the Swift toolchain.
-- **`system.metrics` is not provided** (see "Unreachable with documented
-  APIs"). The metrics addon therefore reads "does not work" on macOS, not
-  "partial", and cannot be enabled.
+- **`system.metrics`** is provided since 2026-11-30, after the owner accepted
+  `mach_host_self` (see "Unreachable with documented APIs"). It uses
+  `host_statistics` for CPU ticks instead of `host_processor_info`: one
+  aggregate over every core, nothing to deallocate. The metrics addon reads
+  "partial" on macOS (no `power.battery`).
 - **Clipboard writes are queued** to the main thread and reported as done
   without waiting, because AppKit does not document `NSPasteboard` off the main
   thread and waiting there could deadlock shutdown. A failed write is not
@@ -233,11 +235,9 @@ so the agent used System Events and `screencapture` only.
    `host_processor_info` and `host_statistics64`, which have Apple
    documentation pages in the Kernel framework. Both need a host port from
    `mach_host_self`, which has no Apple documentation page (it is declared in
-   the SDK's `mach/mach_init.h`). The item was stopped as the rules require.
-   Options for the owner: accept `mach_host_self` as documented by the SDK
-   header and the Kernel pages that take its result; read only what `sysctl`
-   offers (documented, but no CPU load); or keep the capability unprovided on
-   macOS.
+   the SDK's `mach/mach_init.h`). The item was stopped as the rules require,
+   then on 2026-11-30 the owner accepted `mach_host_self` as documented by the
+   SDK header and the Kernel pages that take its result. Now provided.
 2. **Screen lock and screen saver**: no notification is documented (the
    NSWorkspace list has none). The panel does nothing; the system lock screen
    is expected to cover it (manual check 34).

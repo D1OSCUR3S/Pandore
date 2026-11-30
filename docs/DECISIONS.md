@@ -301,6 +301,14 @@ has results.
 - Host strings: translations use `{name}` for parameters; a parameter that is a
   host key is translated too.
 - The set of capabilities macOS provides is reported at runtime only.
+- `system.metrics` (decided by the owner on 2026-11-30): `mach_host_self` is
+  accepted as documented by the SDK header and the Kernel pages that take its
+  result. `cpu` is the share of non-idle ticks from `host_statistics`
+  (`HOST_CPU_LOAD_INFO`) since the previous sample; `memory` is active, wired
+  and compressed pages from `host_statistics64` (`HOST_VM_INFO64`), out of
+  `ProcessInfo.physicalMemory`. `network` and `disk` are not read: a request
+  for them is a service error. The capability stays all or nothing, a shell
+  cannot provide some kinds only.
 
 ### Native tier from Step 6
 
@@ -430,17 +438,6 @@ capabilities, and whether an update clears the crash-guard quarantine.
 
 wasmi with plain modules is decided (above). Still open: the component
 model versus plain modules, and with it wasmtime versus wasmi.
-
-### `system.metrics` on macOS
-
-The macOS shell does not provide it: CPU and memory statistics need a host port
-from `mach_host_self`, which has no Apple documentation page
-([shell/SHELL-FINDINGS.md](shell/SHELL-FINDINGS.md), "Unreachable with documented
-APIs"). Options: accept `mach_host_self` as documented by the SDK header and the
-Kernel pages that take its result; read only what `sysctl` offers (no CPU
-load); keep the capability unprovided on macOS. The metrics addon reads "does
-not work" on macOS until then. A related point: the capability is all or
-nothing, a shell cannot provide some kinds only.
 
 ### Keyboard and VoiceOver access to the panel
 
