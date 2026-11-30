@@ -46,6 +46,17 @@ pub enum TextColor {
     Error,
 }
 
+/// A named icon for a button; each shell draws its own symbol. The label
+/// stays the accessible name and tooltip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ButtonIcon {
+    Play,
+    Pause,
+    Previous,
+    Next,
+}
+
 /// Limits on one tree, host settings (W10). Exceeding one is a bad tree. The
 /// encoded size is checked by the tier before decoding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,10 +105,14 @@ pub enum Node {
         monospace: bool,
         #[serde(default)]
         color: TextColor,
+        /// One line that scrolls sideways when it does not fit.
+        #[serde(default)]
+        marquee: bool,
     },
     Button {
         id: String,
         label: Label,
+        icon: Option<ButtonIcon>,
     },
     TextInput {
         id: String,
@@ -109,12 +124,22 @@ pub enum Node {
         #[serde(default)]
         secure: bool,
     },
-    /// An image from the addon package.
+    /// An image: a file of the addon package (`path`), or encoded bytes the
+    /// addon provides in base64 (`data`, for artwork). Exactly one of the two.
+    /// `size` makes it a square of that many points with rounded corners.
     Image {
-        path: String,
+        path: Option<String>,
+        data: Option<String>,
+        size: Option<f64>,
     },
     Meter {
         value: f64,
+    },
+    /// A few bars the shell animates while `active` (playing music), still
+    /// otherwise. They show no real audio level.
+    Visualizer {
+        #[serde(default)]
+        active: bool,
     },
     /// A struct variant so that unknown fields are refused, like every other node.
     Spacer {},
@@ -148,10 +173,13 @@ pub enum ShellNode {
         weight: Weight,
         monospace: bool,
         color: TextColor,
+        marquee: bool,
     },
     Button {
         id: String,
         label: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        icon: Option<ButtonIcon>,
     },
     TextInput {
         id: String,
@@ -161,10 +189,15 @@ pub enum ShellNode {
         secure: bool,
     },
     Image {
-        path: String,
+        path: Option<String>,
+        data: Option<String>,
+        size: Option<f64>,
     },
     Meter {
         value: f64,
+    },
+    Visualizer {
+        active: bool,
     },
     Spacer,
     Header {
@@ -172,6 +205,9 @@ pub enum ShellNode {
         trailing: Vec<ShellNode>,
     },
 }
+
+/// The largest `size` of an image, in points: the open panel is 560 wide.
+const MAX_IMAGE_SIZE: f64 = 400.0;
 
 /// What a tree is checked against.
 pub struct TreeContext<'a> {
@@ -275,16 +311,23 @@ fn resolve_node(
             weight,
             monospace,
             color,
+            marquee,
         } => ShellNode::Text {
             text: label(text, cx)?,
             size: *size,
             weight: *weight,
             monospace: *monospace,
             color: *color,
+            marquee: *marquee,
         },
-        Node::Button { id: i, label: l } => ShellNode::Button {
+        Node::Button {
+            id: i,
+            label: l,
+            icon,
+        } => ShellNode::Button {
             id: id(i)?,
             label: label(l, cx)?,
+            icon: *icon,
         },
         Node::TextInput {
             id: i,
@@ -304,16 +347,28 @@ fn resolve_node(
                 secure: *secure,
             }
         }
-        Node::Image { path } => {
-            let ok = !path.is_empty()
-                && Path::new(path)
-                    .components()
-                    .all(|c| matches!(c, Component::Normal(_)));
-            if !ok {
-                return Err(UserMessage::new("tree.error.invalid-image-path"));
+        Node::Image { path, data, size } => {
+            if path.is_some() == data.is_some()
+                || size.is_some_and(|s| !(1.0..=MAX_IMAGE_SIZE).contains(&s))
+            {
+                return Err(UserMessage::new("tree.error.invalid-image"));
             }
-            ShellNode::Image { path: path.clone() }
+            if let Some(path) = path {
+                let ok = !path.is_empty()
+                    && Path::new(path)
+                        .components()
+                        .all(|c| matches!(c, Component::Normal(_)));
+                if !ok {
+                    return Err(UserMessage::new("tree.error.invalid-image-path"));
+                }
+            }
+            ShellNode::Image {
+                path: path.clone(),
+                data: data.as_ref().map(|d| checked(d, cx).cloned()).transpose()?,
+                size: *size,
+            }
         }
+        Node::Visualizer { active } => ShellNode::Visualizer { active: *active },
         Node::Meter { value } => {
             if !(0.0..=1.0).contains(value) {
                 return Err(UserMessage::new("tree.error.meter-out-of-range"));
@@ -413,10 +468,35 @@ mod tests {
         let json = serde_json::to_value(&out).unwrap();
         assert_eq!(json["children"][0]["text"], "Counter");
         assert_eq!(json["children"][0]["weight"], "bold");
+        assert_eq!(json["children"][0]["marquee"], false);
         assert_eq!(json["children"][1]["text"], "3");
         assert_eq!(
             json["children"][2],
             serde_json::json!({"type":"button","id":"inc","label":"Add one"})
+        );
+    }
+
+    #[test]
+    fn artwork_and_visualizer_pass_through() {
+        let s = strings();
+        let tree = parse(
+            r#"{"type":"row","children":[
+                {"type":"image","data":"AA==","size":40},
+                {"type":"visualizer","active":true},
+                {"type":"button","id":"p","label":{"value":"Play"},"icon":"play"}]}"#,
+        );
+        let json = serde_json::to_value(resolve(&tree, &cx(&s, false)).unwrap()).unwrap();
+        assert_eq!(
+            json["children"][0],
+            serde_json::json!({"type":"image","path":null,"data":"AA==","size":40.0})
+        );
+        assert_eq!(
+            json["children"][1],
+            serde_json::json!({"type":"visualizer","active":true})
+        );
+        assert_eq!(
+            json["children"][2],
+            serde_json::json!({"type":"button","id":"p","label":"Play","icon":"play"})
         );
     }
 
@@ -453,6 +533,22 @@ mod tests {
                 r#"{"type":"image","path":"../x.png"}"#,
                 true,
                 "tree.error.invalid-image-path",
+            ),
+            (r#"{"type":"image"}"#, true, "tree.error.invalid-image"),
+            (
+                r#"{"type":"image","path":"a.png","data":"AA=="}"#,
+                true,
+                "tree.error.invalid-image",
+            ),
+            (
+                r#"{"type":"image","data":"AA==","size":0}"#,
+                true,
+                "tree.error.invalid-image",
+            ),
+            (
+                r#"{"type":"image","data":"AAAAAAAAAAAA"}"#,
+                true,
+                "tree.error.string-too-long",
             ),
             (
                 r#"{"type":"meter","value":1.5}"#,
@@ -552,7 +648,7 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&out).unwrap()["children"][0],
             serde_json::json!({"type":"header",
-                "leading":[{"type":"text","text":"Counter","size":"normal","weight":"normal","monospace":false,"color":"default"}],
+                "leading":[{"type":"text","text":"Counter","size":"normal","weight":"normal","monospace":false,"color":"default","marquee":false}],
                 "trailing":[{"type":"button","id":"inc","label":"Add one"}]})
         );
         assert!(out.has_id("inc"));

@@ -126,6 +126,8 @@ Open in the spec, section 8.
 
 - Options: not bundled in Step 6; bundled and confirmed at first enable.
 - Proposed: not bundled, so the import confirmation is what gets tested.
+- Decided by the owner on 2026-11-30: music is bundled and confirmed at first
+  enable (DECISIONS.md).
 
 ## N16. Children of the addon after a kill
 

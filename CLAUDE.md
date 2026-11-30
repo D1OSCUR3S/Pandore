@@ -94,7 +94,7 @@ arm64, Xcode 27.2, Swift 6.4.2):
 - `shells/macos/build.sh run`: build, then run in the terminal
 - `shells/macos/build.sh test`: `pandore-ffi` tests, Swift tests, localization
   check, then the Swift music addon and its protocol test
-- `shells/macos/build.sh native-archive`: build, then zip each native package
+- `shells/macos/build.sh native-archive`: build, then zip the terminal package
   in `shells/macos/build/native/`
 
 Other rules:

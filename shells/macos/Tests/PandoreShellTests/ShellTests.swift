@@ -16,8 +16,8 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(id, "org.pandore.notes")
         let (header, body) = tree.splitHeader
         let h = try XCTUnwrap(header)
-        XCTAssertEqual(h.leading, [.text("Notes", .init(size: .normal, weight: .bold, monospace: false, color: .default))])
-        guard case .button(id: "new", label: _) = h.trailing.first else { return XCTFail("\(h.trailing)") }
+        XCTAssertEqual(h.leading, [.text("Notes", .init(size: .normal, weight: .bold, monospace: false, color: .default, marquee: false))])
+        guard case .button(id: "new", label: _, icon: nil) = h.trailing.first else { return XCTFail("\(h.trailing)") }
         guard case let .column(children) = body, case .scroll = children.first else {
             return XCTFail("header removed from the body: \(body)")
         }
@@ -78,12 +78,14 @@ final class MessageTests: XCTestCase {
     }
 
     func testTextInputAndMeterDecode() throws {
-        let json = #"{"Tree":{"id":"a","tree":{"type":"column","children":[{"type":"text-input","id":"k","value":"x","placeholder":null,"multiline":false,"secure":true},{"type":"meter","value":0.5},{"type":"image","path":"art.png"}]}}}"#
+        let json = #"{"Tree":{"id":"a","tree":{"type":"column","children":[{"type":"text-input","id":"k","value":"x","placeholder":null,"multiline":false,"secure":true},{"type":"meter","value":0.5},{"type":"image","path":"art.png"},{"type":"image","path":null,"data":"AA==","size":40.0},{"type":"visualizer","active":true},{"type":"button","id":"p","label":"Play","icon":"play"}]}}}"#
         guard case let .tree(_, tree) = try ShellMessage.decode(Data(json.utf8)) else { return XCTFail() }
         XCTAssertTrue(tree.hasTextInput)
         XCTAssertEqual(tree, .column([
             .textInput(.init(id: "k", value: "x", placeholder: nil, multiline: false, secure: true)),
-            .meter(0.5), .image(path: "art.png"),
+            .meter(0.5), .image(path: "art.png", data: nil, size: nil),
+            .image(path: nil, data: "AA==", size: 40), .visualizer(active: true),
+            .button(id: "p", label: "Play", icon: "play"),
         ]))
     }
 
@@ -168,9 +170,17 @@ final class GeometryTests: XCTestCase {
 
     func testWingsWidenTheClosedShapeEvenly() {
         let w = NotchGeometry.wing
-        XCTAssertEqual(NotchGeometry.collapsed(on: notch, wings: true),
+        XCTAssertEqual(NotchGeometry.collapsed(on: notch, wing: w),
                        CGRect(x: 645.5 - w, y: 924, width: 179 + 2 * w, height: 32))
-        XCTAssertEqual(NotchGeometry.collapsed(on: external, wings: true).midX, external.frame.midX)
+        XCTAssertEqual(NotchGeometry.collapsed(on: external, wing: w).midX, external.frame.midX)
+    }
+
+    func testArtworkOnlyHeadersGetCompactWings() {
+        XCTAssertEqual(NotchGeometry.wing(for: nil), 0)
+        XCTAssertEqual(NotchGeometry.wing(for: ([.image(path: nil, data: "AA==", size: 20)], [.visualizer(active: true)])),
+                       NotchGeometry.compactWing)
+        XCTAssertEqual(NotchGeometry.wing(for: ([.meter(0.5)], [])),
+                       NotchGeometry.wing)
     }
 
     func testFallbackShapeOnAScreenWithoutNotch() {

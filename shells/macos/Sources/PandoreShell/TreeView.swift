@@ -25,18 +25,28 @@ struct NodeView: View {
                 .accessibilityElement(children: .contain)
         case let .scroll(child):
             ScrollView(.vertical) { NodeView(node: child, cx: cx).frame(maxWidth: .infinity, alignment: .leading) }
+        case let .text(text, style) where style.marquee:
+            MarqueeText(text: text, font: font(style), color: color(style.color))
         case let .text(text, style):
             Text(verbatim: text)
                 .font(font(style))
                 .foregroundStyle(color(style.color))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-        case let .button(id, label):
-            Button { cx.send(WidgetEvent(node: id, kind: .press)) } label: { Text(verbatim: label) }
+        case let .button(id, label, icon):
+            if let icon, let symbol = IconButton.symbols[icon] {
+                IconButton(symbol: symbol, label: label, prominent: icon == "play" || icon == "pause") {
+                    cx.send(WidgetEvent(node: id, kind: .press))
+                }
+            } else {
+                Button { cx.send(WidgetEvent(node: id, kind: .press)) } label: { Text(verbatim: label) }
+            }
         case let .textInput(input):
             TextInputView(input: input, cx: cx).id(input.id)
-        case let .image(path):
-            ImageNode(path: path, cx: cx)
+        case let .image(path, data, size):
+            ImageNode(path: path, data: data, size: size.map { CGFloat($0) }, cx: cx)
+        case let .visualizer(active):
+            VisualizerView(active: active)
         case let .meter(value):
             ProgressView(value: min(max(value, 0), 1))
                 .accessibilityLabel(Text(verbatim: cx.addonName))
@@ -131,16 +141,146 @@ private struct TextInputView: View {
     }
 }
 
-/// `image`: a file of the addon package, at most the panel width.
+/// `image`: a file of the addon package or base64 bytes. Without a size, at
+/// most the panel width; with one, a square with rounded corners, cropped to fill.
 private struct ImageNode: View {
-    let path: String
+    let path: String?
+    let data: String?
+    let size: CGFloat?
     let cx: TreeContext
 
+    private var image: NSImage? {
+        if let path { return NSImage(contentsOf: URL(fileURLWithPath: cx.package).appendingPathComponent(path)) }
+        return data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
+    }
+
     var body: some View {
-        let url = URL(fileURLWithPath: cx.package).appendingPathComponent(path)
-        if let image = NSImage(contentsOf: url) {
-            Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 200)
-                .accessibilityLabel(Text(verbatim: "\(cx.addonName), \(L.text("shell.image.label"))"))
+        if let image {
+            Group {
+                if let size {
+                    Image(nsImage: image).resizable().scaledToFill()
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: min(size * 0.2, 12), style: .continuous))
+                } else {
+                    Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 200)
+                }
+            }
+            .accessibilityLabel(Text(verbatim: "\(cx.addonName), \(L.text("shell.image.label"))"))
         }
+    }
+}
+
+/// A `text` with `marquee`: one line; when too long it waits, scrolls left
+/// until a second copy takes its place, and starts again. Edges fade while
+/// it scrolls. Still with Reduce Motion, cut with an ellipsis instead.
+private struct MarqueeText: View {
+    let text: String
+    let font: Font
+    let color: Color
+    @State private var natural: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let gap: CGFloat = 36
+    private static let speed: CGFloat = 30 // points per second
+    private static let wait = 2.0 // seconds still before each pass
+
+    private var line: some View {
+        Text(verbatim: text).font(font).foregroundStyle(color).lineLimit(1)
+    }
+
+    var body: some View {
+        // The hidden copy gives the height and takes the offered width.
+        line.truncationMode(.tail).opacity(0).accessibilityHidden(true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                GeometryReader { g in
+                    let moves = natural > g.size.width + 0.5 && !reduceMotion
+                    if moves {
+                        TimelineView(.animation) { tl in
+                            let cycle = natural + Self.gap
+                            let period = Double(cycle / Self.speed) + Self.wait
+                            let phase = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
+                            HStack(spacing: Self.gap) { measured; line.accessibilityHidden(true) }
+                                .offset(x: -CGFloat(max(0, phase - Self.wait)) * Self.speed)
+                        }
+                        .frame(width: g.size.width, alignment: .leading)
+                        .clipped()
+                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
+                                                     .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
+                                             startPoint: .leading, endPoint: .trailing))
+                    } else {
+                        ZStack(alignment: .leading) {
+                            measured.opacity(0).accessibilityHidden(true)
+                            line.truncationMode(.tail).frame(width: g.size.width, alignment: .leading)
+                        }
+                    }
+                }
+            }
+    }
+
+    /// The whole line at its natural width, measured.
+    private var measured: some View {
+        line.fixedSize()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { natural = $0 }
+    }
+}
+
+/// A `button` with an icon: a symbol in a soft circle, larger for play and
+/// pause, lighter on hover and pressed. The label is its accessible name.
+private struct IconButton: View {
+    static let symbols = ["play": "play.fill", "pause": "pause.fill",
+                          "previous": "backward.fill", "next": "forward.fill"]
+    let symbol: String
+    let label: String
+    let prominent: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let side: CGFloat = prominent ? 38 : 30
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: prominent ? 16 : 12, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: side, height: side)
+                .background(Circle().fill(.white.opacity(prominent ? (hovering ? 0.28 : 0.2) : (hovering ? 0.14 : 0))))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressScale())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .help(Text(verbatim: label))
+        .accessibilityLabel(Text(verbatim: label))
+    }
+}
+
+private struct PressScale: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.88 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+/// `visualizer`: four bars that bounce while active and rest low otherwise.
+/// Decoration only, not an audio level, so hidden from accessibility.
+private struct VisualizerView: View {
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !active || reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(0 ..< 4, id: \.self) { i in
+                    // Two sines per bar at unrelated speeds, so the bars do not move in step.
+                    let wave = (sin(t * (5 + Double(i) * 1.7)) + sin(t * (3.1 + Double(i) * 0.9) + Double(i))) / 4 + 0.5
+                    Capsule().frame(width: 3, height: active && !reduceMotion ? 4 + 10 * wave : 4)
+                }
+            }
+            .frame(height: 14)
+        }
+        .animation(.easeOut(duration: 0.2), value: active)
+        .accessibilityHidden(true)
     }
 }

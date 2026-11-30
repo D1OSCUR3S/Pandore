@@ -293,7 +293,9 @@ has results.
 - Full screen: the panel hides only on a display without a notch.
 - Screen lock, screen saver and Mission Control get no handling: no documented
   notification exists.
-- Bundled addons: notes and metrics.
+- Bundled addons: notes, metrics and music (native, decided by the owner on
+  2026-11-30). A bundled native addon still asks for the native confirmation
+  at first enable.
 - `storage.secret`: one keychain item per addon key, service
   `io.github.d1oscur3s.pandore.addon.<addon id>`.
 - Host strings: translations use `{name}` for parameters; a parameter that is a
@@ -346,14 +348,16 @@ NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
   `media.control`: provided for a native addon wherever it ships a binary,
   never for a WASM addon unless a shell provides it. The confirmation says that
   Pandore cannot limit it.
-- Native packages are folders, imported, not bundled.
+- Native packages are folders. Music is bundled in the app; other native
+  packages are imported.
 - Dependency: `libc` 0.2.191 (`MIT OR Apache-2.0`), native tier only.
 - Reference addon ids: `org.pandore.terminal`, `org.pandore.music`. The
   `org.pandore` prefix assumes a domain the project is not known to own.
 - Build: `cargo build` and `cargo test` also build the native crates, their test
   addons and `addons-native/terminal`. `shells/macos/build.sh build` and `test`
-  also build the Swift music addon and the native packages, and
-  `shells/macos/build.sh native-archive` zips them.
+  also build the Swift music addon and the native packages; `build` copies
+  music into the app, and `shells/macos/build.sh native-archive` zips the
+  terminal package.
 
 ### Addon removal
 

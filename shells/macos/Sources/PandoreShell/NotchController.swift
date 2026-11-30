@@ -84,13 +84,13 @@ final class NotchController {
     private static let openMotion = Animation.spring(duration: 0.34, bounce: 0.1)
     private static let closeMotion = Animation.easeIn(duration: 0.2)
 
-    /// The shown module has a header, drawn in wings beside the notch.
-    private var hasWings: Bool { model.shownTree?.splitHeader.header != nil }
+    /// The width of each wing beside the notch, where the shown module's header is drawn.
+    private var wing: CGFloat { NotchGeometry.wing(for: model.shownTree?.splitHeader.header) }
 
     /// The header appeared or went away: the closed shape grows or loses its
     /// wings. The window grows before the shape and shrinks after it.
     private func updateWings(on screen: ScreenInfo) {
-        let next = NotchGeometry.collapsed(on: screen, wings: hasWings)
+        let next = NotchGeometry.collapsed(on: screen, wing: wing)
         guard next != layout.collapsed else { return }
         // Open or closing: the closed shape is only a target, no window change.
         guard state.phase == .collapsed, !layout.isOpen else {
@@ -147,7 +147,7 @@ final class NotchController {
     private func apply() {
         guard let screen else { return }
         let open = state.phase == .expanded
-        layout.collapsed = NotchGeometry.collapsed(on: screen, wings: hasWings)
+        layout.collapsed = NotchGeometry.collapsed(on: screen, wing: wing)
         if open {
             layout.open = openLayout(on: screen)
             setFrame(layout.open.window)
