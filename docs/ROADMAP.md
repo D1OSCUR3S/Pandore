@@ -59,7 +59,7 @@ Manifest, storage, permissions, event bus, lifecycle, crash guard, addon host.
 ## Step 4: WASM tier
 
 Loading WASM addons, their host capabilities and the widget tree. Reference
-addons: notes, metrics, AI chat.
+addons: notes, metrics.
 
 - Run by the agent on macOS 27.0.1, arm64: clean build, `cargo test` and
   `cargo test --release` pass with the reference addons built from source,

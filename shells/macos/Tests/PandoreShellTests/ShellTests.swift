@@ -25,7 +25,7 @@ final class MessageTests: XCTestCase {
     }
 
     func testConfirmationsDecode() throws {
-        for name in ["notes", "metrics", "ai-chat"] {
+        for name in ["notes", "metrics"] {
             guard case let .confirmationRequest(r) = try ShellMessage.decode(fixture("\(name)-confirmation")) else {
                 return XCTFail(name)
             }

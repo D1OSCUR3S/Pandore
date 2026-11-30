@@ -46,7 +46,7 @@ addon declares, what the host offers, and how the two are matched, for both tier
 - The fields of the manifest and their validation.
 - The capability model: naming, versioning, scoping, required and optional use,
   and how permissions are granted.
-- An initial capability catalog, derived from the five reference addons only.
+- An initial capability catalog, derived from the reference addons only.
 - The compatibility badge computation.
 - The widget vocabulary for WASM addons, at the level the first spike needs.
 - The import and confirmation flow.
@@ -351,8 +351,9 @@ specification").
 
 ### Initial catalog
 
-Derived only from what the five reference addons need. Plausibility means that a
-documented OS interface is believed to exist. It is **unverified** for Pandore in
+Derived from what the reference addons need. `net.http` and `storage.secret`
+come from the removed AI chat addon and stay in the catalog. Plausibility means
+that a documented OS interface is believed to exist. It is **unverified** for Pandore in
 every cell, since nothing has run. "Unknown" means nobody has looked. Linux and
 Windows shells are not chosen, so every shell-provided capability there also
 depends on that choice.
@@ -361,24 +362,24 @@ depends on that choice.
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `storage.kv` | Persistent key-value data owned by the addon. | notes, terminal, music, AI chat | core | yes | plausible | plausible | plausible |
-| `storage.secret` | Store a small secret (an API key) in the OS secret store. | AI chat | shell | no | plausible (system keychain) | unknown (depends on a secret service running in the desktop session) | plausible (credential store) |
+| `storage.kv` | Persistent key-value data owned by the addon. | notes, terminal, music | core | yes | plausible | plausible | plausible |
+| `storage.secret` | Store a small secret (an API key) in the OS secret store. | no reference addon | shell | no | plausible (system keychain) | unknown (depends on a secret service running in the desktop session) | plausible (credential store) |
 
 #### Network
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `net.http` | HTTPS requests to the hosts listed in its scope, including streamed responses. | AI chat | core | no | plausible | plausible | plausible |
+| `net.http` | HTTPS requests to the hosts listed in its scope, including streamed responses. | no reference addon | core | no | plausible | plausible | plausible |
 
-Streamed responses are needed for AI chat. Whether the WASM interface can carry
+Streamed responses are needed by a chat client. Whether the WASM interface can carry
 them well is to validate by spike.
 
 #### Input and UI
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `ui.text-input` | Take keyboard focus for text entry in the notch panel. | notes, AI chat, terminal | shell | yes | plausible, focus rules to validate by spike | unknown (overlay focus on Wayland unknown) | unknown |
-| `clipboard.write` | Put text on the system clipboard. | notes, AI chat (both optional) | shell | no | plausible | unknown (Wayland clipboard rules) | plausible |
+| `ui.text-input` | Take keyboard focus for text entry in the notch panel. | notes, terminal | shell | yes | plausible, focus rules to validate by spike | unknown (overlay focus on Wayland unknown) | unknown |
+| `clipboard.write` | Put text on the system clipboard. | notes (optional) | shell | no | plausible | unknown (Wayland clipboard rules) | plausible |
 
 `ui.text-input` is silent but still a capability, because a platform may not
 provide it (focus in an overlay), and the badge must show that.
@@ -789,5 +790,4 @@ How each reference addon is expressed with this manifest, and the gaps found.
 | notes | WASM | yes | No rich text. Plain multi-line text only. |
 | metrics | WASM | yes | No chart node, only `meter`. A history graph needs a chart node or a drawing surface. Whether `system.metrics` is provided by the core or the shell is open. |
 | music | WASM | yes | On macOS, `media.now-playing` and `media.control` may not be reachable with public APIs (unverified), so the badge would be "does not work" there. That is a platform gap, not a manifest gap. |
-| AI chat | WASM | yes | Streamed HTTP responses through the WASM interface: to validate by spike. No rich text for formatted answers. On Linux, `storage.secret` depends on the desktop session. |
 | terminal | native | yes | The manifest expresses it with `binaries[].entry = "pandore-process-1"`, and the `terminal` node draws it. As a WASM addon it would need a host-provided `process.pty` and `terminal_write` in the WASM imports. |

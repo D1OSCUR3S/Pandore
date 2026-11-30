@@ -100,7 +100,7 @@ Built in Step 4. Unstable 0.x ABI.
 - The tree is replaced whole on each render, limited in size, nodes, depth
   and string length. A bad tree fails the addon.
 - `addons/` is a separate Cargo workspace built for `wasm32-unknown-unknown`:
-  a small helper library and three reference addons (notes, metrics, AI chat).
+  a small helper library and two reference addons (notes, metrics).
 
 ### macOS shell
 

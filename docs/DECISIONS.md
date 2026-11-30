@@ -134,8 +134,10 @@ Decided by the owner on 2026-11-30.
 - Every manifest declares a `description` (a localized string key). The shell
   shows it under a "Description" title on the addon's page, and marked as
   declared by the author in the confirmation window. Decided by the owner on 2026-11-30.
-- Reference addons to test the specification against: notes, metrics and AI
-  chat (WASM), terminal and music (native). All five exist.
+- Reference addons to test the specification against: notes and metrics
+  (WASM), terminal and music (native). All four exist. The AI chat addon was
+  removed by the owner on 2026-12-01; `net.http` and `storage.secret` stay in
+  the specification and are exercised by the test probe only.
 
 ### Kept from the earlier design
 
