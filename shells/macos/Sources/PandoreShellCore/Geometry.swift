@@ -30,7 +30,7 @@ public struct ScreenInfo: Equatable, Sendable {
 /// Where the panel goes (docs/shell/SHELL-PLAN.md section 4).
 public enum NotchGeometry {
     public static let fallbackWidth: CGFloat = 180
-    public static let maxExpandedWidth: CGFloat = 480
+    public static let maxExpandedWidth: CGFloat = 560
     public static let maxExpandedHeight: CGFloat = 400
     public static let margin: CGFloat = 16
 
@@ -40,36 +40,48 @@ public enum NotchGeometry {
         screens.firstIndex(where: \.hasNotch) ?? (screens.isEmpty ? nil : 0)
     }
 
+    /// Width added on each side of the closed shape when it shows a header.
+    /// shortcut: fixed width, long header items are cut; measure the header
+    /// if addons need wider wings.
+    public static let wing: CGFloat = 72
+
+    /// Bottom corner radius of the closed and of the open shape.
+    public static let collapsedRadius: CGFloat = 10
+    public static let openRadius: CGFloat = 28
+
     /// The closed shape: the notch itself, or a notch-like shape at the top
-    /// centre of a screen without one.
-    public static func collapsed(on s: ScreenInfo) -> CGRect {
+    /// centre of a screen without one, widened by a wing on each side when
+    /// `wings` is set.
+    public static func collapsed(on s: ScreenInfo, wings: Bool = false) -> CGRect {
+        let base: CGRect
         if s.hasNotch, let l = s.auxiliaryTopLeft, let r = s.auxiliaryTopRight, r.minX > l.maxX {
-            return CGRect(x: l.maxX, y: s.frame.maxY - s.safeTop, width: r.minX - l.maxX, height: s.safeTop)
+            base = CGRect(x: l.maxX, y: s.frame.maxY - s.safeTop, width: r.minX - l.maxX, height: s.safeTop)
+        } else {
+            let height = max(s.menuBarThickness, s.frame.maxY - s.visibleFrame.maxY)
+            base = CGRect(x: s.frame.midX - fallbackWidth / 2, y: s.frame.maxY - height,
+                          width: fallbackWidth, height: height)
         }
-        let height = max(s.menuBarThickness, s.frame.maxY - s.visibleFrame.maxY)
-        return CGRect(x: s.frame.midX - fallbackWidth / 2, y: s.frame.maxY - height,
-                      width: fallbackWidth, height: height)
+        return wings ? base.insetBy(dx: -wing, dy: 0) : base
     }
 
     /// Circles around the open panel: diameter and gap.
-    public static let circle: CGFloat = 32
-    public static let gap: CGFloat = 8
+    public static let circle: CGFloat = 44
+    public static let gap: CGFloat = 12
     /// Space under the content inside the panel.
     public static let bottomPadding: CGFloat = 14
 
     /// The open panel: the shape grows down from the closed shape to fit its
     /// content (up to a maximum, then the content scrolls), with a column of
-    /// two circles on each side and, when `bottomCircles` > 0, a row under it.
-    /// Kept inside the screen.
+    /// three circles on each side, from the top of the screen, and, when
+    /// `bottomCircles` > 0, a row under it. Kept inside the screen.
     public static func open(on s: ScreenInfo, contentHeight: CGFloat, bottomCircles: Int) -> OpenLayout {
         let closed = collapsed(on: s)
         let side = circle + gap
         let width = min(maxExpandedWidth, s.frame.width - 2 * (margin + side))
-        // The side columns sit beside the shape, under the notch line. The
-        // shape is at least tall enough to leave as much room under the
-        // second circle as there is above the first one.
-        let firstTop = closed.height + gap
-        let minimum = firstTop + 2 * circle + gap + firstTop
+        // The side columns sit beside the shape and start one gap under the
+        // top of the screen, over the menu bar. The shape is at least tall
+        // enough to leave as much room under the last circle as above the first.
+        let minimum = 3 * circle + 4 * gap
         let limit = min(maxExpandedHeight, closed.height + s.visibleFrame.height / 2)
         let height = min(limit, max(minimum, closed.height + contentHeight + bottomPadding))
         var x = closed.midX - width / 2
@@ -81,7 +93,7 @@ public enum NotchGeometry {
         // Centres in window coordinates, origin top left.
         let leftX = circle / 2
         let rightX = window.width - circle / 2
-        let ys = [closed.height + gap + circle / 2, closed.height + 2 * gap + circle * 1.5]
+        let ys = (0..<3).map { gap + circle / 2 + CGFloat($0) * (circle + gap) }
         let mid = shape.midX - window.minX
         let row = (0..<bottomCircles).map { i in
             CGPoint(x: mid + (CGFloat(i) - CGFloat(bottomCircles - 1) / 2) * side, y: height + gap + circle / 2)

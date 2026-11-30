@@ -38,8 +38,8 @@ at the screen. They still need the owner's result.
 |---|---|---|---|---|
 | 1 | Notch Mac, no external display | Start Pandore. Look at the notch. | A black shape exactly over the notch, no border, no shadow. Seen by the agent: window 179 x 32 at x 645, layer 25, on screen. | |
 | 2 | Another app frontmost | Start Pandore. | The other app stays frontmost, its name stays in the menu bar. No Dock icon, no Pandore item in the menu bar. | |
-| 3 | | Open the panel (hover the notch), then leave it. | Opening is the closing animation played backwards: the black shape grows evenly from the notch, not from one side, and uncovers the content without it moving. With little content, there is as much black under the second left circle as above the first one. Two circles on its left (settings, modules); no circle on the right or below while none is assigned. Seen by the agent, apart from the animation. | |
-| 4 | First launch | Click the top left circle (gear). | "Pandore Settings": five circle pickers set to None, then Metrics and Notes "Not installed" with three badges each (Notes macOS "Works", Metrics macOS "Does not work", Linux and Windows "Unknown"), Import Addon… and Quit Pandore. Seen by the agent. | |
+| 3 | | Open the panel (hover the notch), then leave it. | Opening is the closing animation played backwards: the black shape grows evenly from the notch, not from one side, and uncovers the content without it moving. With little content, there is as much black under the third left circle as above the first one. Two circles on its left (settings, modules), from the top of the screen; no other circle while none is assigned. Seen by the agent, apart from the animation. | |
+| 4 | First launch | Click the top left circle (gear). | "Pandore Settings": seven circle pickers set to None, then Metrics and Notes "Not installed" with three badges each (Notes macOS "Works", Metrics macOS "Does not work", Linux and Windows "Unknown"), Import Addon… and Quit Pandore. Seen by the agent. | |
 | 5 | | Click the Metrics macOS badge. | A popover: "Required features not available: system.metrics". | |
 | 6 | | In the settings, click Enable on Notes. | A window "Install Notes?" with the description marked "Declared by the author", id, version, kind, source, badges, required permissions (store its own data, keyboard input), optional permission (clipboard, off), the unsigned notice at the bottom. Seen by the agent, top part. | |
 | 7 | | Turn the clipboard toggle on, click Install. | The window closes, Notes reads "Enabled" in the list. Seen by the agent (toggle left off). | |
@@ -55,7 +55,7 @@ at the screen. They still need the owner's result.
 | 15 | Typing in the panel | Move the pointer out of the panel. | The panel stays open while it has the keyboard. | |
 | 15b | Typing in a note | Click Delete. | The note goes away and the panel shrinks; Notes never disappears, not even for a moment. Agent: no flash with an accessibility click, but that click does not give the panel the keyboard. | |
 | 15c | Notes with many lines of text | Type until the text is long. | The panel grows with the text up to its maximum, then the content scrolls. | |
-| 15d | Panel open | Click the bottom left circle, then a module in the list. | The list of running modules replaces the content; picking one shows it. Seen by the agent. | |
+| 15d | Panel open | Click the middle left circle, then a module in the list. | The list of running modules replaces the content; picking one shows it. Seen by the agent. | |
 | 15e | Settings: Notes on "Right, top" and "Below, left" | Open the panel. | One "N" circle at the top right and one centred below; empty slots draw nothing; a click on a circle shows Notes. Seen by the agent, apart from the click. | |
 | 15f | | Quit and start Pandore again. | The circle assignments are kept. | |
 | 16 | | Press Escape. | The panel closes; typing goes back to the app that was frontmost. | |

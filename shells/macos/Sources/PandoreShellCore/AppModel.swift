@@ -52,6 +52,13 @@ public final class AppModel {
 
     public var selectedTree: Node? { selected.flatMap { trees[$0] } }
 
+    /// The tree the panel shows: the selected module's, unless the list or a
+    /// notice replaces it.
+    public var shownTree: Node? {
+        guard !showingList, let id = selected, addonNotices[id] == nil else { return nil }
+        return trees[id]
+    }
+
     /// Whether the panel may become key: the shown tree has a text field (S6).
     public var wantsKeyboard: Bool { !showingList && (selectedTree?.hasTextInput ?? false) }
 
@@ -72,18 +79,24 @@ public final class AppModel {
     }
 }
 
-/// The circles a user can assign a module to. The two left circles are fixed:
-/// settings (top) and the module list (bottom).
+/// The circles a user can assign a module to. The two upper left circles are
+/// fixed: settings (top) and the module list (middle).
 public enum CircleSlot: Int, CaseIterable, Sendable {
-    case rightTop, rightBottom, bottomLeft, bottomMiddle, bottomRight
+    // Stored by position: new cases go last so saved assignments keep their slot.
+    case rightTop, rightBottom, bottomLeft, bottomMiddle, bottomRight, leftBottom, rightMiddle
 
-    public static let right: [CircleSlot] = [.rightTop, .rightBottom]
+    public static let left: [CircleSlot] = [.leftBottom]
+    public static let right: [CircleSlot] = [.rightTop, .rightMiddle, .rightBottom]
     public static let bottom: [CircleSlot] = [.bottomLeft, .bottomMiddle, .bottomRight]
+    /// Order of the pickers in the settings: left, right, then below.
+    public static let settingsOrder: [CircleSlot] = left + right + bottom
 
     /// Host string key of the slot name in the settings.
     public var key: String {
         switch self {
+        case .leftBottom: "shell.slot.left-bottom"
         case .rightTop: "shell.slot.right-top"
+        case .rightMiddle: "shell.slot.right-middle"
         case .rightBottom: "shell.slot.right-bottom"
         case .bottomLeft: "shell.slot.bottom-left"
         case .bottomMiddle: "shell.slot.bottom-middle"

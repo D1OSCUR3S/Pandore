@@ -3027,6 +3027,23 @@
         }
       }
     },
+    "shell.slot.left-bottom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left, bottom"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche, en bas"
+          }
+        }
+      }
+    },
     "shell.slot.right-bottom": {
       "extractionState": "manual",
       "localizations": {
@@ -3040,6 +3057,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Droite, en bas"
+          }
+        }
+      }
+    },
+    "shell.slot.right-middle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right, middle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droite, au milieu"
           }
         }
       }

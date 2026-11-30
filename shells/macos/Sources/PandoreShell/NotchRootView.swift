@@ -20,14 +20,14 @@ struct NotchRootView: View {
                 // Positioned by its centre, which is the same open and closed:
                 // the shape grows evenly from the notch.
                 .position(x: shape.midX - layout.window.minX, y: shape.height / 2)
-            if layout.isOpen { circles.transition(.opacity) }
+            if layout.showsContent { circles.transition(.opacity.combined(with: .scale(scale: 0.85))) }
         }
         .frame(width: layout.window.width, height: layout.window.height, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: L.text("shell.panel.label")))
     }
 
-    private var radius: CGFloat { layout.isOpen ? 18 : 8 }
+    private var radius: CGFloat { layout.isOpen ? NotchGeometry.openRadius : NotchGeometry.collapsedRadius }
 
     private var panel: some View {
         let outline = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
@@ -37,13 +37,18 @@ struct NotchRootView: View {
             // known before opening, and the shape only reveals or hides it,
             // so opening is the closing animation played backwards.
             VStack(spacing: 0) {
-                band.frame(height: layout.collapsed.height)
+                Color.clear.frame(height: layout.collapsed.height)
                 content.padding(.bottom, NotchGeometry.bottomPadding)
             }
             .frame(width: layout.open.shape.width, height: layout.open.shape.height)
-            .opacity(layout.isOpen ? 1 : 0)
-            .allowsHitTesting(layout.isOpen)
-            .accessibilityHidden(!layout.isOpen)
+            .opacity(layout.showsContent ? 1 : 0)
+            .blur(radius: layout.showsContent ? 0 : 6)
+            .allowsHitTesting(layout.showsContent)
+            .accessibilityHidden(!layout.showsContent)
+            // The header: in the wings while closed, in the top band while open.
+            band
+                .frame(width: shape.width, height: layout.collapsed.height)
+                .allowsHitTesting(layout.isOpen)
         }
         .frame(width: shape.width, height: shape.height, alignment: .top)
         .clipShape(outline)
@@ -56,9 +61,7 @@ struct NotchRootView: View {
     /// The shown module, split into the header (the band beside the camera
     /// housing) and the rest.
     private var split: (header: (leading: [Node], trailing: [Node])?, body: Node)? {
-        guard !model.showingList, let id = model.selected, model.addonNotices[id] == nil,
-              let tree = model.trees[id] else { return nil }
-        return tree.splitHeader
+        model.shownTree?.splitHeader
     }
 
     private var context: TreeContext? {
@@ -70,9 +73,12 @@ struct NotchRootView: View {
 
     /// The top band: the header's leading nodes left of the camera housing,
     /// its trailing nodes right of it, one line each, cut when too long.
+    /// Closed, the band is the wings; open, it spans the shape.
     @ViewBuilder private var band: some View {
         if let header = split?.header, let cx = context {
-            let side = max(0, (layout.open.shape.width - layout.collapsed.width) / 2 - 16 - 8)
+            let pad: CGFloat = layout.isOpen ? 16 : 10
+            let housing = layout.collapsed.width - 2 * NotchGeometry.wing
+            let side = max(0, (shape.width - housing) / 2 - pad - 8)
             HStack(spacing: 0) {
                 HStack(spacing: 6) { ForEach(header.leading.indices, id: \.self) { NodeView(node: header.leading[$0], cx: cx) } }
                     .frame(width: side, alignment: .leading)
@@ -81,7 +87,7 @@ struct NotchRootView: View {
                     .frame(width: side, alignment: .trailing)
             }
             .lineLimit(1)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, pad)
             .foregroundStyle(.white)
             .accessibilityElement(children: .contain)
         } else {
@@ -146,8 +152,11 @@ struct NotchRootView: View {
             model.showingList.toggle()
         }
         .position(o.left[1])
+        ForEach(model.circles(CircleSlot.left), id: \.0) { _, addon in
+            moduleCircle(addon).position(o.left[2])
+        }
         ForEach(model.circles(CircleSlot.right), id: \.0) { slot, addon in
-            moduleCircle(addon).position(o.right[slot == .rightTop ? 0 : 1])
+            moduleCircle(addon).position(o.right[CircleSlot.right.firstIndex(of: slot) ?? 0])
         }
         let bottom = model.circles(CircleSlot.bottom)
         ForEach(Array(bottom.enumerated()), id: \.element.0) { i, entry in
@@ -189,11 +198,12 @@ private struct CircleButton: View {
         Button(action: action) {
             ZStack {
                 Circle().fill(.black)
-                Circle().strokeBorder(.white.opacity(selected ? 0.9 : 0.25), lineWidth: selected ? 2 : 1)
+                // Only the selected circle has a ring.
+                if selected { Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5) }
                 if let symbol {
-                    Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+                    Image(systemName: symbol).font(.system(size: 18, weight: .medium))
                 } else if let letter {
-                    Text(verbatim: letter).font(.system(size: 14, weight: .semibold))
+                    Text(verbatim: letter).font(.system(size: 18, weight: .semibold))
                 }
             }
             .foregroundStyle(.white)
