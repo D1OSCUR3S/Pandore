@@ -10,7 +10,6 @@ api = ">=0.1.0, <0.2.0"
 
 [capabilities]
 required = [{ name = "system.metrics", scope = ["cpu", "memory"] }]
-optional = [{ name = "power.battery" }]
 
 [entry]
 module = "metrics.wasm"

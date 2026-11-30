@@ -168,11 +168,7 @@ fn metrics_sample_on_a_timer() {
     let request = h.install(&addon_package("metrics"));
     assert_eq!(
         badges(&request),
-        [
-            BadgeState::Partial,
-            BadgeState::Unknown,
-            BadgeState::Unknown
-        ]
+        [BadgeState::Works, BadgeState::Unknown, BadgeState::Unknown]
     );
     assert_eq!(
         h.tree(METRICS),

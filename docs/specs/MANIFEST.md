@@ -388,11 +388,11 @@ provide it (focus in an overlay), and the badge must show that.
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
 | `system.metrics` | Read system load. Scope lists the kinds: `cpu`, `memory`, `network`, `disk`. | metrics | core or shell, open | no | plausible | plausible | plausible |
-| `power.battery` | Read battery level and charging state. | metrics (optional) | shell | no | plausible | plausible | plausible |
+| `power.battery` | Read battery level and charging state. | no reference addon | shell | no | plausible | plausible | plausible |
 | `process.pty` | Start a process attached to a pseudo-terminal, read and write it. | terminal | os (native addons): taken from the OS, disclosed, not limited by the host; host-provided only if a WASM terminal is ever wanted | no | plausible | plausible | plausible (recent Windows versions only, unverified) |
 
-`power.battery` is optional for metrics because desktops have no battery. Missing
-hardware is a runtime condition, not a platform one, and does not change the
+An addon that reads `power.battery` should declare it optional, because desktops
+have no battery. Missing hardware is a runtime condition, not a platform one, and does not change the
 badge.
 
 #### Media
@@ -517,7 +517,7 @@ optional (falling back to asking for the key each session) would turn Linux into
 | Windows | 1 | no binary |
 
 **Metrics (WASM).** R = `system.metrics` (scope `cpu`, `memory`, `network`),
-`storage.kv`. O = `power.battery`.
+`storage.kv`. O = none.
 
 | OS | Row hit | State |
 |---|---|---|

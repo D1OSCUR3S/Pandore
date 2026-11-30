@@ -1,8 +1,7 @@
 //! Metrics: processor and memory load from `system.metrics`, sampled by a
 //! base API timer. Beside the camera housing: one ring gauge each. Open: the
 //! icon and the percentage, above a line that shakes harder as the load rises.
-//! `power.battery` is declared optional but not shown. Settings: the refresh
-//! interval, and whether the rings show beside the notch.
+//! Settings: the refresh interval, and whether the rings show beside the notch.
 
 use pandore_addon::*;
 

@@ -49,8 +49,7 @@ fn all_five_reference_addons_are_accepted() {
         (
             "org.example.metrics",
             format!(
-                "tier = \"wasm\"\n[capabilities]\nrequired = [{{ name = \"system.metrics\", scope = [\"cpu\", \"memory\", \"network\"] }}, {{ name = \"storage.kv\" }}]\n\
-                 optional = [{{ name = \"power.battery\" }}]\n{WASM}"
+                "tier = \"wasm\"\n[capabilities]\nrequired = [{{ name = \"system.metrics\", scope = [\"cpu\", \"memory\", \"network\"] }}, {{ name = \"storage.kv\" }}]\n{WASM}"
             ),
             Tier::Wasm,
         ),

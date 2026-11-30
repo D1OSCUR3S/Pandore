@@ -335,12 +335,7 @@ mod tests {
             ),
             (
                 "metrics",
-                manifest(
-                    Tier::Wasm,
-                    &["system.metrics", "storage.kv"],
-                    &["power.battery"],
-                    &[],
-                ),
+                manifest(Tier::Wasm, &["system.metrics", "storage.kv"], &[], &[]),
                 [Works, Works, Works],
             ),
         ];

@@ -74,7 +74,7 @@ Capabilities and who implements what on macOS:
 | `storage.secret` | shell service | AI chat | `SecretStore` |
 | `system.metrics` | shell service | metrics | `MetricsSource` |
 | `net.http` | core policy, shell transport | AI chat | `HttpTransport` |
-| `power.battery` | shell | metrics (optional) | no core hook exists: not provided (section 5) |
+| `power.battery` | shell | no reference addon | no core hook exists: not provided (section 5) |
 | `process.pty`, `media.*` | | no WASM reference addon | not provided |
 
 ## 2. Project structure and build entry point (S1 to S5)
@@ -327,10 +327,10 @@ is remembered for the session only.
 | `storage.secret` | Keychain Services generic password items, service `io.github.d1oscur3s.pandore.addon.<addon id>`, account the key (S9) | may ask "allow access" after a rebuild (ad hoc signature) | provided |
 | `system.metrics` | Mach `host_statistics` with `HOST_CPU_LOAD_INFO` (CPU load from tick deltas) and `host_statistics64` plus `ProcessInfo.physicalMemory` (memory) (S10). `network` and `disk` return a service error. | none | provided |
 | `net.http` | `URLSession` with an ephemeral configuration and a delegate; redirects refused (`completionHandler(nil)`) so the scope holds (answers W14); every response header passed on (W15 unchanged); body streamed to `HttpSink`; task cancelled when the sink returns false | none without sandbox | provided |
-| `power.battery` | not built: the core has no host call or service for it | | missing, so metrics reads "partial" |
+| `power.battery` | not built: the core has no host call or service for it | | missing |
 | `process.pty`, `media.now-playing`, `media.control` | not built | | missing |
 
-Expected badges on macOS: notes "works", metrics "partial", AI chat "works".
+Expected badges on macOS: notes "works", metrics "works", AI chat "works".
 Linux and Windows read "unknown" (empty static table).
 
 Pages not read yet, to read before coding the service: `SecItemAdd`, Mach
