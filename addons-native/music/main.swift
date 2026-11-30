@@ -14,6 +14,8 @@
 
 import CPandoreNative
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 /// The last state read. Touched on the work queue only.
 struct Now {
@@ -25,6 +27,12 @@ struct Now {
 }
 
 nonisolated(unsafe) var now = Now()
+/// The cover of the shown track, a base64 JPEG thumbnail, and the track it
+/// belongs to. Touched on the work queue only.
+nonisolated(unsafe) var artwork: (track: String, data: String?) = ("", nil)
+/// Where the players write the cover before it is read back. Never the
+/// package folder, which can be inside the signed app.
+let artworkFile = NSTemporaryDirectory() + "pandore-music-artwork"
 let work = DispatchQueue(label: "pandore.music")
 
 func json(_ value: Any) -> Data {
@@ -48,28 +56,80 @@ func key(_ k: String) -> [String: Any] { ["key": k] }
 func value(_ v: String) -> [String: Any] { ["value": v] }
 
 func render() {
-    var children: [[String: Any]] = [
-        ["type": "header", "leading": [["type": "text", "text": key("addon.name"), "weight": "bold"]]],
-    ]
+    var children: [[String: Any]] = []
     if let title = now.title {
-        children.append(["type": "text", "text": value(title), "size": "large"])
-        if let artist = now.artist { children.append(["type": "text", "text": value(artist), "color": "secondary"]) }
-        if now.status == "music.paused" { children.append(["type": "text", "text": key("music.paused")]) }
+        let playing = now.status == "music.playing"
+        // Closed, the wings show the cover and the bars; open, the top band does.
+        var leading: [[String: Any]] = []
+        if let art = artwork.data { leading.append(["type": "image", "data": art, "size": 24]) }
+        children.append(["type": "header", "leading": leading,
+                         "trailing": [["type": "visualizer", "active": playing]]])
+        var info: [[String: Any]] = [["type": "text", "text": value(title), "size": "large", "weight": "bold", "marquee": true]]
+        if let artist = now.artist { info.append(["type": "text", "text": value(artist), "color": "secondary", "marquee": true]) }
+        if !playing { info.append(["type": "text", "text": key("music.paused"), "size": "small", "color": "secondary"]) }
+        let (_, granted) = call("granted", ["name": "media.control"])
+        if granted as? Bool == true {
+            info.append(["type": "row", "children": [
+                ["type": "button", "id": "previous", "label": key("music.previous"), "icon": "previous"],
+                ["type": "button", "id": "play-pause", "label": key("music.play-pause"), "icon": playing ? "pause" : "play"],
+                ["type": "button", "id": "next", "label": key("music.next"), "icon": "next"],
+            ]])
+        }
+        var row: [[String: Any]] = []
+        if let art = artwork.data { row.append(["type": "image", "data": art, "size": 112]) }
+        row.append(["type": "column", "children": info])
+        children.append(["type": "row", "children": row])
     } else {
+        children.append(["type": "header", "leading": [["type": "text", "text": key("addon.name"), "weight": "bold"]]])
         children.append(["type": "text", "text": key(now.status), "color": "secondary"])
-    }
-    let (_, granted) = call("granted", ["name": "media.control"])
-    if granted as? Bool == true, now.title != nil {
-        children.append(["type": "row", "children": [
-            ["type": "button", "id": "previous", "label": key("music.previous")],
-            ["type": "button", "id": "play-pause", "label": key("music.play-pause")],
-            ["type": "button", "id": "next", "label": key("music.next")],
-        ]])
     }
     let data = json(["type": "column", "children": children])
     _ = data.withUnsafeBytes { raw in
         pandore_native_render(raw.bindMemory(to: UInt8.self).baseAddress, raw.count)
     }
+}
+
+/// A small JPEG of the cover, base64: the tree carries it as text, so it must
+/// stay well under the core's 64 KiB string limit.
+func thumbnail(_ data: Data) -> String? {
+    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                   kCGImageSourceThumbnailMaxPixelSize: 240] as CFDictionary
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+          let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+    let out = NSMutableData()
+    guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.75] as CFDictionary)
+    guard CGImageDestinationFinalize(dest) else { return nil }
+    return (out as Data).base64EncodedString()
+}
+
+/// Reads the cover again only when the track changed. The Music app writes
+/// its artwork to a file; Spotify gives a URL on its own server, downloaded
+/// here; the system Now Playing wrote the file during the read already.
+func updateArtwork() {
+    guard let title = now.title else { artwork = ("", nil); return }
+    let track = [now.app ?? "system", title, now.artist ?? ""].joined(separator: "\n")
+    guard track != artwork.track else { return }
+    var bytes: Data?
+    switch now.app {
+    case "Music":
+        try? FileManager.default.removeItem(atPath: artworkFile)
+        let script = """
+        tell application "Music" to set d to raw data of artwork 1 of current track
+        set f to open for access POSIX file "\(artworkFile)" with write permission
+        write d to f
+        close access f
+        """
+        if case .success = osascript(script) { bytes = FileManager.default.contents(atPath: artworkFile) }
+    case "Spotify":
+        if case let .success(link) = osascript("tell application \"Spotify\" to artwork url of current track"),
+           let url = URL(string: link), url.scheme == "https" {
+            bytes = try? Data(contentsOf: url)
+        }
+    default:
+        bytes = FileManager.default.contents(atPath: artworkFile)
+    }
+    artwork = (track, bytes.flatMap(thumbnail))
 }
 
 /// Runs one AppleScript with osascript. Returns its output, or the AppleScript
@@ -127,6 +187,7 @@ func refresh() {
         let found = apps.first { $0.status == "music.playing" } ?? apps.first { $0.title != nil }
         // Without a track, keep the Music app's status (not open, not allowed).
         now = found ?? systemNowPlaying() ?? apps[0]
+        updateArtwork()
         render()
     }
 }
@@ -137,7 +198,9 @@ func refresh() {
 func systemNowPlaying(command: Int? = nil) -> Now? {
     let lib = FileManager.default.currentDirectoryPath + "/lib/nowplaying.dylib"
     let p = Process()
-    if let command { p.environment = ["PANDORE_NOW_PLAYING_COMMAND": String(command)] }
+    var env = ["PANDORE_NOW_PLAYING_ARTWORK": artworkFile]
+    if let command { env["PANDORE_NOW_PLAYING_COMMAND"] = String(command) }
+    p.environment = env
     p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
     p.arguments = ["-e", "use DynaLoader; DynaLoader::dl_load_file($ARGV[0], 0) or exit 1;", lib]
     let out = Pipe()

@@ -1,6 +1,6 @@
 "addon.name" = "Musique"
 "addon.description" = "Montre ce que joue l'app Musique, Spotify ou un autre lecteur, et le contrôle."
-"reason.now-playing" = "Pour lire le titre et l'artiste depuis l'app Musique ou Spotify par Apple Events, ou depuis le système pour les autres lecteurs."
+"reason.now-playing" = "Pour lire le titre, l'artiste et la pochette depuis l'app Musique ou Spotify par Apple Events, ou depuis le système pour les autres lecteurs. Pour Spotify, la pochette est téléchargée depuis les serveurs de Spotify."
 "reason.control" = "Pour envoyer lecture, pause, suivant et précédent au lecteur."
 "music.not-running" = "L'app Musique n'est pas ouverte."
 "music.stopped" = "Rien n'est en lecture."

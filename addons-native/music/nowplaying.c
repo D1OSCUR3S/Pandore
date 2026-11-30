@@ -5,7 +5,9 @@
 // /usr/bin/perl; the call runs when the library loads and prints two lines,
 // `title=` and `artist=`, then `playing=0|1`. Empty output: nothing playing.
 // With PANDORE_NOW_PLAYING_COMMAND set (2 toggle, 4 next, 5 previous), it
-// first sends that command to the player, then reads.
+// first sends that command to the player, then reads. With
+// PANDORE_NOW_PLAYING_ARTWORK set to a file path, it writes the cover there
+// (the file is removed first, so it is absent when there is no cover).
 #include <CoreFoundation/CoreFoundation.h>
 #include <dispatch/dispatch.h>
 #include <dlfcn.h>
@@ -50,6 +52,16 @@ __attribute__((constructor)) static void now_playing(void) {
             double r = 0;
             if (rate && CFGetTypeID(rate) == CFNumberGetTypeID()) CFNumberGetValue(rate, kCFNumberDoubleType, &r);
             printf("playing=%d\n", r > 0);
+            const char *path = getenv("PANDORE_NOW_PLAYING_ARTWORK");
+            CFTypeRef art = CFDictionaryGetValue(d, CFSTR("kMRMediaRemoteNowPlayingInfoArtworkData"));
+            if (path) {
+                unlink(path);
+                FILE *f = (art && CFGetTypeID(art) == CFDataGetTypeID()) ? fopen(path, "wb") : NULL;
+                if (f) {
+                    fwrite(CFDataGetBytePtr(art), 1, (size_t)CFDataGetLength(art), f);
+                    fclose(f);
+                }
+            }
         }
         fflush(stdout);
         dispatch_semaphore_signal(done);

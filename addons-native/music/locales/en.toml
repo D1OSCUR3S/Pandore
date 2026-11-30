@@ -1,6 +1,6 @@
 "addon.name" = "Music"
 "addon.description" = "Shows what the Music app, Spotify or another player plays, and controls it."
-"reason.now-playing" = "To read the title and artist from the Music app or Spotify through Apple Events, or from the system for other players."
+"reason.now-playing" = "To read the title, artist and cover from the Music app or Spotify through Apple Events, or from the system for other players. For Spotify, the cover is downloaded from Spotify's servers."
 "reason.control" = "To send play, pause, next and previous to the player."
 "music.not-running" = "The Music app is not open."
 "music.stopped" = "Nothing is playing."

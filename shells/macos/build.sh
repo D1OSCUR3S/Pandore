@@ -13,6 +13,8 @@ APP="$SHELL_DIR/build/Pandore.app"
 BRAND="$ROOT/docs/assets/brand"
 # Addons shipped inside the app (docs/shell/OPEN-QUESTIONS-STEP5.md, S13).
 BUNDLED="notes metrics"
+# Native addons shipped inside the app too (DECISIONS.md, music bundled).
+BUNDLED_NATIVE="music"
 
 core() {
     echo "== core bridge (static library)"
@@ -42,8 +44,8 @@ package_addon() {
 }
 
 # Native reference addons (docs/native/NATIVE-PLAN.md section 9), assembled
-# as packages to import. Not bundled in the app (N15). Their binaries keep the
-# linker's ad hoc signature; nothing is re-signed.
+# as packages. Terminal is imported; music is also copied into the app
+# (BUNDLED_NATIVE). Their binaries keep the linker's ad hoc signature.
 NATIVE="$SHELL_DIR/build/native"
 
 native() {
@@ -96,6 +98,7 @@ assemble() {
         --output-directory "$APP/Contents/Resources"
     icons
     for a in $BUNDLED; do package_addon "$a"; done
+    for a in $BUNDLED_NATIVE; do cp -R "$NATIVE/$a" "$APP/Contents/Resources/addons/$a"; done
     # Ad hoc signature for local development (S3). No entitlements (S4).
     codesign --force --sign - "$APP"
 }
@@ -104,8 +107,8 @@ build() {
     core
     addons
     swift_build
-    assemble
     native
+    assemble
     echo "built $APP"
 }
 
@@ -131,7 +134,7 @@ test)
     ;;
 native-archive)
     build
-    for name in terminal music; do
+    for name in terminal; do
         rm -f "$NATIVE/pandore-$name.zip"
         (cd "$NATIVE" && ditto -c -k --keepParent "$name" "pandore-$name.zip")
         echo "archive $NATIVE/pandore-$name.zip"
