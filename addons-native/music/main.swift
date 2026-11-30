@@ -116,7 +116,9 @@ func thumbnail(_ data: Data) -> String? {
 func updateArtwork() {
     guard let title = now.title else { artwork = ("", nil); return }
     let track = [now.app ?? "system", title, now.artist ?? ""].joined(separator: "\n")
-    guard track != artwork.track else { return }
+    // The system Now Playing often gets the cover after the title: read the
+    // file again while it is missing (cheap, the read wrote it already).
+    guard track != artwork.track || (now.app == nil && artwork.data == nil) else { return }
     var bytes: Data?
     switch now.app {
     case "Music":
@@ -209,7 +211,11 @@ func systemNowPlaying(command: Int? = nil) -> Now? {
     if let command { env["PANDORE_NOW_PLAYING_COMMAND"] = String(command) }
     p.environment = env
     p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-    p.arguments = ["-e", "use DynaLoader; DynaLoader::dl_load_file($ARGV[0], 0) or exit 1;", lib]
+    p.arguments = ["-e", """
+        use DynaLoader; my $l = DynaLoader::dl_load_file($ARGV[0], 0) or exit 1;
+        my $f = DynaLoader::dl_find_symbol($l, "pandore_now_playing") or exit 1;
+        DynaLoader::dl_install_xsub("main::now_playing", $f); now_playing();
+        """, lib]
     let out = Pipe()
     p.standardOutput = out
     p.standardError = FileHandle.nullDevice
