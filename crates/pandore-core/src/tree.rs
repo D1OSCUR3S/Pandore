@@ -1,0 +1,724 @@
+//! The widget tree an addon describes, docs/specs/MANIFEST.md section 5, and its
+//! resolved form for the shell. The addon sends the whole tree on each render;
+//! every node that sends events has an `id`, unique in the tree (decided).
+
+use std::collections::BTreeSet;
+use std::path::{Component, Path};
+
+use serde::{Deserialize, Serialize};
+
+use crate::UserMessage;
+use crate::l10n::AddonStrings;
+
+/// A visible string: an addon string key, or text produced at runtime. Exactly
+/// one of the two (Q4).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Label {
+    pub key: Option<String>,
+    pub value: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextSize {
+    Small,
+    #[default]
+    Normal,
+    Large,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Weight {
+    #[default]
+    Normal,
+    Bold,
+}
+
+/// Named text colors; the shell maps each to a system color (W6).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextColor {
+    #[default]
+    Default,
+    Secondary,
+    Error,
+}
+
+/// A named icon for a button; each shell draws its own symbol. The label
+/// stays the accessible name and tooltip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ButtonIcon {
+    Play,
+    Pause,
+    Previous,
+    Next,
+    Add,
+    Back,
+    Copy,
+    Delete,
+    /// Pin something; `unpin` is the pinned state, pressed to undo it.
+    Pin,
+    Unpin,
+}
+
+/// Limits on one tree, host settings (W10). Exceeding one is a bad tree. The
+/// encoded size is checked by the tier before decoding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TreeLimits {
+    pub max_encoded_bytes: usize,
+    pub max_nodes: usize,
+    pub max_depth: usize,
+    pub max_string_bytes: usize,
+}
+
+impl TreeLimits {
+    pub const DEFAULT: TreeLimits = TreeLimits {
+        max_encoded_bytes: 256 * 1024,
+        max_nodes: 1_000,
+        max_depth: 32,
+        max_string_bytes: 64 * 1024,
+    };
+}
+
+impl Default for TreeLimits {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// A node as the addon describes it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(tag = "type", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Node {
+    Column {
+        children: Vec<Node>,
+    },
+    Row {
+        children: Vec<Node>,
+    },
+    Scroll {
+        child: Box<Node>,
+    },
+    Text {
+        text: Label,
+        #[serde(default)]
+        size: TextSize,
+        #[serde(default)]
+        weight: Weight,
+        #[serde(default)]
+        monospace: bool,
+        #[serde(default)]
+        color: TextColor,
+        /// One line that scrolls sideways when it does not fit.
+        #[serde(default)]
+        marquee: bool,
+    },
+    Button {
+        id: String,
+        label: Label,
+        icon: Option<ButtonIcon>,
+    },
+    TextInput {
+        id: String,
+        #[serde(default)]
+        value: String,
+        placeholder: Option<Label>,
+        #[serde(default)]
+        multiline: bool,
+        #[serde(default)]
+        secure: bool,
+    },
+    /// An image: a file of the addon package (`path`), or encoded bytes the
+    /// addon provides in base64 (`data`, for artwork). Exactly one of the two.
+    /// `size` makes it a square of that many points with rounded corners.
+    Image {
+        path: Option<String>,
+        data: Option<String>,
+        size: Option<f64>,
+    },
+    Meter {
+        value: f64,
+    },
+    /// A few bars the shell animates while `active` (playing music), still
+    /// otherwise. They show no real audio level.
+    Visualizer {
+        #[serde(default)]
+        active: bool,
+    },
+    /// A line the shell shakes, wider and faster as `level` (0 to 1) rises,
+    /// coloured green, orange then red. Decoration: the value goes in text.
+    Wave {
+        level: f64,
+    },
+    /// A struct variant so that unknown fields are refused, like every other node.
+    Spacer {},
+    /// What goes on either side of the camera housing, in the top band of the
+    /// panel: `leading` on the left, `trailing` on the right. At most one, and
+    /// only as a direct child of a root `column`.
+    Header {
+        #[serde(default)]
+        leading: Vec<Node>,
+        #[serde(default)]
+        trailing: Vec<Node>,
+    },
+}
+
+/// A node as the shell receives it: every label is display text.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum ShellNode {
+    Column {
+        children: Vec<ShellNode>,
+    },
+    Row {
+        children: Vec<ShellNode>,
+    },
+    Scroll {
+        child: Box<ShellNode>,
+    },
+    Text {
+        text: String,
+        size: TextSize,
+        weight: Weight,
+        monospace: bool,
+        color: TextColor,
+        marquee: bool,
+    },
+    Button {
+        id: String,
+        label: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        icon: Option<ButtonIcon>,
+    },
+    TextInput {
+        id: String,
+        value: String,
+        placeholder: Option<String>,
+        multiline: bool,
+        secure: bool,
+    },
+    Image {
+        path: Option<String>,
+        data: Option<String>,
+        size: Option<f64>,
+    },
+    Meter {
+        value: f64,
+    },
+    Wave {
+        level: f64,
+    },
+    Visualizer {
+        active: bool,
+    },
+    Spacer,
+    Header {
+        leading: Vec<ShellNode>,
+        trailing: Vec<ShellNode>,
+    },
+}
+
+/// The largest `size` of an image, in points: the open panel is 560 wide.
+const MAX_IMAGE_SIZE: f64 = 400.0;
+
+/// What a tree is checked against.
+pub struct TreeContext<'a> {
+    pub strings: &'a AddonStrings,
+    pub chain: &'a [String],
+    /// Whether `ui.text-input` is declared, granted and provided.
+    pub text_input_available: bool,
+    pub limits: TreeLimits,
+}
+
+/// Checks the tree and resolves its labels. A bad tree is the addon's failure.
+pub fn resolve(node: &Node, cx: &TreeContext) -> Result<ShellNode, UserMessage> {
+    let mut walk = Walk {
+        ids: BTreeSet::new(),
+        nodes: 0,
+        header: false,
+    };
+    resolve_node(node, cx, &mut walk, 1)
+}
+
+struct Walk {
+    ids: BTreeSet<String>,
+    nodes: usize,
+    /// A header was seen.
+    header: bool,
+}
+
+fn resolve_node(
+    node: &Node,
+    cx: &TreeContext,
+    walk: &mut Walk,
+    depth: usize,
+) -> Result<ShellNode, UserMessage> {
+    walk.nodes += 1;
+    if walk.nodes > cx.limits.max_nodes {
+        return Err(UserMessage::new("tree.error.too-many-nodes")
+            .with("limit", cx.limits.max_nodes.to_string()));
+    }
+    if depth > cx.limits.max_depth {
+        return Err(
+            UserMessage::new("tree.error.too-deep").with("limit", cx.limits.max_depth.to_string())
+        );
+    }
+    let ids = &mut walk.ids;
+    let mut id = |id: &str| {
+        if id.is_empty() {
+            Err(UserMessage::new("tree.error.empty-id"))
+        } else if !ids.insert(id.to_string()) {
+            Err(UserMessage::new("tree.error.duplicate-id").with("id", id))
+        } else {
+            Ok(id.to_string())
+        }
+    };
+    let children = |list: &[Node], walk: &mut Walk| {
+        list.iter()
+            .map(|c| resolve_node(c, cx, walk, depth + 1))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    // A header is resolved where it is allowed, among the root column's
+    // children, below; anywhere else it is refused.
+    if matches!(node, Node::Header { .. }) {
+        return Err(UserMessage::new("tree.error.header-misplaced"));
+    }
+    Ok(match node {
+        Node::Column { children: c } if depth == 1 => ShellNode::Column {
+            children: c
+                .iter()
+                .map(|child| match child {
+                    Node::Header { leading, trailing } => {
+                        if std::mem::replace(&mut walk.header, true) {
+                            return Err(UserMessage::new("tree.error.header-misplaced"));
+                        }
+                        walk.nodes += 1;
+                        // The header is one level, its children the next.
+                        let side = |list: &[Node], walk: &mut Walk| {
+                            list.iter()
+                                .map(|c| resolve_node(c, cx, walk, depth + 2))
+                                .collect::<Result<Vec<_>, _>>()
+                        };
+                        Ok(ShellNode::Header {
+                            leading: side(leading, walk)?,
+                            trailing: side(trailing, walk)?,
+                        })
+                    }
+                    other => resolve_node(other, cx, walk, depth + 1),
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        },
+        Node::Column { children: c } => ShellNode::Column {
+            children: children(c, walk)?,
+        },
+        Node::Row { children: c } => ShellNode::Row {
+            children: children(c, walk)?,
+        },
+        Node::Scroll { child } => ShellNode::Scroll {
+            child: Box::new(resolve_node(child, cx, walk, depth + 1)?),
+        },
+        Node::Text {
+            text,
+            size,
+            weight,
+            monospace,
+            color,
+            marquee,
+        } => ShellNode::Text {
+            text: label(text, cx)?,
+            size: *size,
+            weight: *weight,
+            monospace: *monospace,
+            color: *color,
+            marquee: *marquee,
+        },
+        Node::Button {
+            id: i,
+            label: l,
+            icon,
+        } => ShellNode::Button {
+            id: id(i)?,
+            label: label(l, cx)?,
+            icon: *icon,
+        },
+        Node::TextInput {
+            id: i,
+            value,
+            placeholder,
+            multiline,
+            secure,
+        } => {
+            if !cx.text_input_available {
+                return Err(UserMessage::new("tree.error.text-input-not-available"));
+            }
+            ShellNode::TextInput {
+                id: id(i)?,
+                value: checked(value, cx)?.to_string(),
+                placeholder: placeholder.as_ref().map(|p| label(p, cx)).transpose()?,
+                multiline: *multiline,
+                secure: *secure,
+            }
+        }
+        Node::Image { path, data, size } => {
+            if path.is_some() == data.is_some()
+                || size.is_some_and(|s| !(1.0..=MAX_IMAGE_SIZE).contains(&s))
+            {
+                return Err(UserMessage::new("tree.error.invalid-image"));
+            }
+            if let Some(path) = path {
+                let ok = !path.is_empty()
+                    && Path::new(path)
+                        .components()
+                        .all(|c| matches!(c, Component::Normal(_)));
+                if !ok {
+                    return Err(UserMessage::new("tree.error.invalid-image-path"));
+                }
+            }
+            ShellNode::Image {
+                path: path.clone(),
+                data: data.as_ref().map(|d| checked(d, cx).cloned()).transpose()?,
+                size: *size,
+            }
+        }
+        Node::Visualizer { active } => ShellNode::Visualizer { active: *active },
+        Node::Wave { level } => {
+            if !(0.0..=1.0).contains(level) {
+                return Err(UserMessage::new("tree.error.wave-out-of-range"));
+            }
+            ShellNode::Wave { level: *level }
+        }
+        Node::Meter { value } => {
+            if !(0.0..=1.0).contains(value) {
+                return Err(UserMessage::new("tree.error.meter-out-of-range"));
+            }
+            ShellNode::Meter { value: *value }
+        }
+        Node::Spacer {} => ShellNode::Spacer,
+        Node::Header { .. } => unreachable!("refused above"),
+    })
+}
+
+/// A missing key is shown as the key itself, so the problem is visible without
+/// failing the addon (the spec makes it a fallback outside the default locale).
+fn label(l: &Label, cx: &TreeContext) -> Result<String, UserMessage> {
+    match (&l.key, &l.value) {
+        (Some(k), None) => Ok(cx
+            .strings
+            .resolve(cx.chain, checked(k, cx)?)
+            .unwrap_or(k)
+            .to_string()),
+        (None, Some(v)) => Ok(checked(v, cx)?.clone()),
+        _ => Err(UserMessage::new("tree.error.label-key-or-value")),
+    }
+}
+
+fn checked<'s>(s: &'s String, cx: &TreeContext) -> Result<&'s String, UserMessage> {
+    if s.len() > cx.limits.max_string_bytes {
+        return Err(UserMessage::new("tree.error.string-too-long")
+            .with("limit", cx.limits.max_string_bytes.to_string()));
+    }
+    Ok(s)
+}
+
+impl ShellNode {
+    /// Whether a node with this `id` is in the tree, so events for stale ids
+    /// can be dropped.
+    pub fn has_id(&self, wanted: &str) -> bool {
+        match self {
+            ShellNode::Column { children } | ShellNode::Row { children } => {
+                children.iter().any(|c| c.has_id(wanted))
+            }
+            ShellNode::Scroll { child } => child.has_id(wanted),
+            ShellNode::Header { leading, trailing } => {
+                leading.iter().chain(trailing).any(|c| c.has_id(wanted))
+            }
+            ShellNode::Button { id, .. } | ShellNode::TextInput { id, .. } => id == wanted,
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(json: &str) -> Node {
+        serde_json::from_str(json).unwrap()
+    }
+
+    fn cx(strings: &AddonStrings, text_input: bool) -> TreeContext<'_> {
+        static CHAIN: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+        TreeContext {
+            strings,
+            chain: CHAIN.get_or_init(|| vec!["en".into()]),
+            text_input_available: text_input,
+            limits: TreeLimits {
+                max_encoded_bytes: 0,
+                max_nodes: 6,
+                max_depth: 3,
+                max_string_bytes: 8,
+            },
+        }
+    }
+
+    fn strings() -> AddonStrings {
+        let dir = crate::test_dir("tree");
+        std::fs::write(
+            dir.join("en.toml"),
+            "title = \"Counter\"\nadd = \"Add one\"\n",
+        )
+        .unwrap();
+        AddonStrings::load(&dir).unwrap()
+    }
+
+    #[test]
+    fn resolves_keys_and_keeps_runtime_text() {
+        let s = strings();
+        let tree = parse(
+            r#"{"type":"column","children":[
+                {"type":"text","text":{"key":"title"},"weight":"bold"},
+                {"type":"text","text":{"value":"3"}},
+                {"type":"button","id":"inc","label":{"key":"add"}},
+                {"type":"meter","value":0.5},
+                {"type":"spacer"}]}"#,
+        );
+        let out = resolve(&tree, &cx(&s, false)).unwrap();
+        let json = serde_json::to_value(&out).unwrap();
+        assert_eq!(json["children"][0]["text"], "Counter");
+        assert_eq!(json["children"][0]["weight"], "bold");
+        assert_eq!(json["children"][0]["marquee"], false);
+        assert_eq!(json["children"][1]["text"], "3");
+        assert_eq!(
+            json["children"][2],
+            serde_json::json!({"type":"button","id":"inc","label":"Add one"})
+        );
+    }
+
+    #[test]
+    fn artwork_and_visualizer_pass_through() {
+        let s = strings();
+        let tree = parse(
+            r#"{"type":"row","children":[
+                {"type":"image","data":"AA==","size":40},
+                {"type":"visualizer","active":true},
+                {"type":"wave","level":0.5},
+                {"type":"button","id":"p","label":{"value":"Play"},"icon":"play"}]}"#,
+        );
+        let json = serde_json::to_value(resolve(&tree, &cx(&s, false)).unwrap()).unwrap();
+        assert_eq!(
+            json["children"][0],
+            serde_json::json!({"type":"image","path":null,"data":"AA==","size":40.0})
+        );
+        assert_eq!(
+            json["children"][1],
+            serde_json::json!({"type":"visualizer","active":true})
+        );
+        assert_eq!(
+            json["children"][2],
+            serde_json::json!({"type":"wave","level":0.5})
+        );
+        assert_eq!(
+            json["children"][3],
+            serde_json::json!({"type":"button","id":"p","label":"Play","icon":"play"})
+        );
+    }
+
+    #[test]
+    fn bad_trees_are_refused_with_a_key() {
+        let s = strings();
+        let rows = [
+            (
+                r#"{"type":"row","children":[{"type":"button","id":"a","label":{"value":"x"}},{"type":"button","id":"a","label":{"value":"y"}}]}"#,
+                true,
+                "tree.error.duplicate-id",
+            ),
+            (
+                r#"{"type":"button","id":"","label":{"value":"x"}}"#,
+                true,
+                "tree.error.empty-id",
+            ),
+            (
+                r#"{"type":"text","text":{"key":"title","value":"x"}}"#,
+                true,
+                "tree.error.label-key-or-value",
+            ),
+            (
+                r#"{"type":"text","text":{}}"#,
+                true,
+                "tree.error.label-key-or-value",
+            ),
+            (
+                r#"{"type":"text-input","id":"t"}"#,
+                false,
+                "tree.error.text-input-not-available",
+            ),
+            (
+                r#"{"type":"image","path":"../x.png"}"#,
+                true,
+                "tree.error.invalid-image-path",
+            ),
+            (r#"{"type":"image"}"#, true, "tree.error.invalid-image"),
+            (
+                r#"{"type":"image","path":"a.png","data":"AA=="}"#,
+                true,
+                "tree.error.invalid-image",
+            ),
+            (
+                r#"{"type":"image","data":"AA==","size":0}"#,
+                true,
+                "tree.error.invalid-image",
+            ),
+            (
+                r#"{"type":"image","data":"AAAAAAAAAAAA"}"#,
+                true,
+                "tree.error.string-too-long",
+            ),
+            (
+                r#"{"type":"meter","value":1.5}"#,
+                true,
+                "tree.error.meter-out-of-range",
+            ),
+        ];
+        for (json, text_input, key) in rows {
+            assert_eq!(
+                resolve(&parse(json), &cx(&s, text_input)).unwrap_err().key,
+                key,
+                "{json}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_tree_limit_is_enforced() {
+        let s = strings();
+        let spacers = |n: usize| vec![r#"{"type":"spacer"}"#; n].join(",");
+        let rows = [
+            (
+                format!(r#"{{"type":"column","children":[{}]}}"#, spacers(5)),
+                None,
+            ),
+            (
+                format!(r#"{{"type":"column","children":[{}]}}"#, spacers(6)),
+                Some("tree.error.too-many-nodes"),
+            ),
+            (
+                r#"{"type":"scroll","child":{"type":"scroll","child":{"type":"spacer"}}}"#.into(),
+                None,
+            ),
+            (
+                r#"{"type":"scroll","child":{"type":"scroll","child":{"type":"scroll","child":{"type":"spacer"}}}}"#.into(),
+                Some("tree.error.too-deep"),
+            ),
+            (r#"{"type":"text","text":{"value":"12345678"}}"#.into(), None),
+            (
+                r#"{"type":"text","text":{"value":"123456789"}}"#.into(),
+                Some("tree.error.string-too-long"),
+            ),
+            (
+                r#"{"type":"text","text":{"key":"123456789"}}"#.into(),
+                Some("tree.error.string-too-long"),
+            ),
+            (
+                r#"{"type":"text-input","id":"t","value":"123456789"}"#.into(),
+                Some("tree.error.string-too-long"),
+            ),
+        ];
+        for (json, key) in rows {
+            let got = resolve(&parse(&json), &cx(&s, true));
+            assert_eq!(got.err().map(|e| e.key), key.map(str::to_string), "{json}");
+        }
+    }
+
+    #[test]
+    fn color_decodes_and_ids_are_found() {
+        let s = strings();
+        let t = parse(
+            r#"{"type":"row","children":[{"type":"text","text":{"value":"x"},"color":"error"},{"type":"button","id":"go","label":{"value":"x"}}]}"#,
+        );
+        let out = resolve(&t, &cx(&s, true)).unwrap();
+        assert_eq!(
+            serde_json::to_value(&out).unwrap()["children"][0]["color"],
+            "error"
+        );
+        assert!(out.has_id("go") && !out.has_id("nope"));
+        assert!(
+            serde_json::from_str::<Node>(r#"{"type":"text","text":{"value":"x"},"color":"red"}"#)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn decoding_rejects_unknown_nodes_fields_and_missing_ids() {
+        for json in [
+            r#"{"type":"canvas"}"#,
+            r#"{"type":"spacer","size":3}"#,
+            r#"{"type":"button","label":{"value":"x"}}"#,
+        ] {
+            assert!(serde_json::from_str::<Node>(json).is_err(), "{json}");
+        }
+    }
+
+    #[test]
+    fn a_header_is_allowed_once_at_the_top_of_the_root_column() {
+        let s = strings();
+        let mut c = cx(&s, true);
+        c.limits.max_nodes = 20;
+        let header = r#"{"type":"header","leading":[{"type":"text","text":{"key":"title"}}],"trailing":[{"type":"button","id":"inc","label":{"key":"add"}}]}"#;
+        let ok = parse(&format!(
+            r#"{{"type":"column","children":[{header},{{"type":"spacer"}}]}}"#
+        ));
+        let out = resolve(&ok, &c).unwrap();
+        assert_eq!(
+            serde_json::to_value(&out).unwrap()["children"][0],
+            serde_json::json!({"type":"header",
+                "leading":[{"type":"text","text":"Counter","size":"normal","weight":"normal","monospace":false,"color":"default","marquee":false}],
+                "trailing":[{"type":"button","id":"inc","label":"Add one"}]})
+        );
+        assert!(out.has_id("inc"));
+        let empty = parse(r#"{"type":"column","children":[{"type":"header"}]}"#);
+        assert!(resolve(&empty, &c).is_ok(), "both sides are optional");
+        for bad in [
+            header.to_string(),
+            format!(r#"{{"type":"row","children":[{header}]}}"#),
+            format!(
+                r#"{{"type":"column","children":[{{"type":"column","children":[{header}]}}]}}"#
+            ),
+            format!(r#"{{"type":"column","children":[{header},{header}]}}"#),
+            format!(r#"{{"type":"column","children":[{{"type":"header","leading":[{header}]}}]}}"#),
+        ] {
+            assert_eq!(
+                resolve(&parse(&bad), &c).unwrap_err().key,
+                "tree.error.header-misplaced",
+                "{bad}"
+            );
+        }
+        let dup = format!(
+            r#"{{"type":"column","children":[{header},{{"type":"button","id":"inc","label":{{"value":"x"}}}}]}}"#
+        );
+        assert_eq!(
+            resolve(&parse(&dup), &c).unwrap_err().key,
+            "tree.error.duplicate-id"
+        );
+    }
+
+    #[test]
+    fn text_input_when_available_and_missing_key_falls_back_to_the_key() {
+        let s = strings();
+        let t =
+            parse(r#"{"type":"text-input","id":"q","placeholder":{"key":"nope"},"secure":true}"#);
+        let out = resolve(&t, &cx(&s, true)).unwrap();
+        assert_eq!(
+            out,
+            ShellNode::TextInput {
+                id: "q".into(),
+                value: String::new(),
+                placeholder: Some("nope".into()),
+                multiline: false,
+                secure: true
+            }
+        );
+    }
+}

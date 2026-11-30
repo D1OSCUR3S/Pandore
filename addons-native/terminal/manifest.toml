@@ -1,0 +1,23 @@
+manifest_version = 1
+id = "org.pandore.terminal"
+version = "0.1.0"
+name = "addon.name"
+icon = "icon.svg"
+description = "addon.description"
+license = "MIT"
+tier = "native"
+api = ">=0.1.0, <0.2.0"
+
+[capabilities]
+required = [{ name = "process.pty", reason = "reason.pty" }, { name = "ui.text-input" }]
+optional = [{ name = "clipboard.write", reason = "reason.copy" }]
+
+[[binaries]]
+os = "macos"
+arch = "arm64"
+path = "bin/pandore-terminal"
+entry = "pandore-process-1"
+
+[localization]
+default_locale = "en"
+resources = "locales"

@@ -6,8 +6,14 @@ anything.
 ## What this repository is
 
 Pandore is an independent project under the MIT license: a notch app with a Rust
-core, native shells per OS and two addon tiers. It is in the design phase. There
-is no code yet, only documentation. Notch handling was studied from
+core, native shells per OS and two addon tiers. The Rust core exists in
+`crates/` and the WASM tier with reference addons in `addons/` (unstable 0.x
+API and ABI), the macOS shell in `shells/macos/` (Step 5, awaiting manual
+checks), and the native tier in `crates/pandore-native*` with reference addons
+in `addons-native/` (Step 6, awaiting manual checks). Step 7 (Linux and
+Windows) is not started. A native addon runs with
+the user's rights: the native tier is not a sandbox, and no code, document or
+UI string may say it is. Notch handling was studied from
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils); see
 [docs/reference/vorssaint-notch.md](docs/reference/vorssaint-notch.md).
 
@@ -23,11 +29,21 @@ information that is no longer valid and write the new one, in the same change.
 Do not invent decisions. What is not decided goes under "Open questions", with the
 options considered.
 
-Other documents:
+Other documents (index: `docs/README.md`):
 
-- `docs/ARCHITECTURE.md`: target architecture.
-- `docs/ROADMAP.md`: proposed order of work.
+- `docs/ARCHITECTURE.md`: current and target architecture.
+- `docs/ROADMAP.md`: proposed order of work, and the source of truth for step
+  status.
+- `docs/specs/MANIFEST.md`: addon specification.
+- `docs/specs/ADDON-ABI.md`: how addons of both tiers talk to the host.
+- `docs/design/IDENTITY.md`: the visual identity. Every shell follows it; a
+  change to a value is made there and in the macOS shell together.
+- `docs/PORTING.md`: what a Linux or Windows shell must build (Step 7).
+- `docs/DEPENDENCIES.md`: every dependency with its license.
+- `docs/checks/`: manual checklists filled by the owner.
 - `docs/reference/vorssaint-notch.md`: reference notes in prose.
+- `docs/reference/vorssaint-visual-notes.md`: visual notes in prose, observed
+  from the running app under the 2026-11-29 exception in `docs/DECISIONS.md`.
 
 ## Clean-room policy
 
@@ -39,10 +55,51 @@ Other documents:
 
 ## Rules
 
-- Until a decision allows it, only documentation changes. Do not create source
-  code, build files or configs.
-- Never claim that something was built, run or tested unless it was. There is no
-  code, so nothing is.
+- Code is allowed only where a decision allows it: today the core workspace
+  (root `Cargo.toml`, `Cargo.lock`, `crates/`), `addons/`, `addons-native/`
+  (DECISIONS.md "Native tier from Step 6"), and the macOS shell in
+  `shells/macos/` (DECISIONS.md "macOS shell from Step 5").
+- The macOS shell uses documented Apple APIs only, no private API, and no
+  Swift package without the owner's validation.
+- Never claim that something was built, run or tested unless it was run in the
+  same session, with the command, its output and the machine.
+- Dependencies follow the decided license list in `docs/DECISIONS.md`, pinned
+  exactly, each listed with its license in `docs/DEPENDENCIES.md`.
+- Step plans, questions and findings are not kept in `docs/` once a step is
+  reviewed: what stays true goes into DECISIONS.md, ARCHITECTURE.md or the
+  specs, and git keeps the rest.
+- Every string the core shows to users is a localization key plus parameters.
+
+## Commands
+
+Run from the repository root (run by the agent on macOS 27.0.1, arm64, rustc
+1.97.1):
+
+- `cargo build`
+- `cargo test`, and `cargo test --release` (the fuel limit must hold in the
+  shipping profile)
+- `cargo fmt --all --check`
+- `cargo clippy --workspace --all-targets -- -D warnings`
+
+`cargo build` and `cargo test` also build `addons/` for `wasm32-unknown-unknown`
+(target must be installed), and the native tier: `crates/pandore-native*`, its
+test addons and `addons-native/terminal`. From `addons/`:
+
+- `cargo fmt --all --check`
+- `cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings`
+
+The macOS shell, from the repository root (run by the agent on macOS 27.0.1,
+arm64, Xcode 27.2, Swift 6.4.2):
+
+- `shells/macos/build.sh build`: core bridge, addons, shell, `Pandore.app`
+- `shells/macos/build.sh run`: build, then run in the terminal
+- `shells/macos/build.sh test`: `pandore-ffi` tests, Swift tests, localization
+  check, then the Swift music addon and its protocol test
+- `shells/macos/build.sh native-archive`: build, then zip the terminal package
+  in `shells/macos/build/native/`
+
+Other rules:
+
 - Do not use any upstream branding for Pandore: name, logo, icon, bundle
   identifier, signing identity or update feed.
 - Write in English. No em dashes: use "-" or ",".

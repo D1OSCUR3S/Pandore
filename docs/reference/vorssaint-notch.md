@@ -155,5 +155,8 @@ They are pointers, not decisions:
 - Notifications for sleep, wake, screen lock, display changes and Space changes.
 - Core Animation for animating a shape separately from layout.
 
-Whether the same behaviour is reachable with documented APIs only is a question
-for the first spike (see the open question "First spike" in [../DECISIONS.md](../DECISIONS.md)).
+Whether the same behaviour is reachable with documented APIs only was studied
+in the first spike and the macOS shell (Steps 2 and 5 of
+[../ROADMAP.md](../ROADMAP.md)); what stays out of reach is listed in
+[../PORTING.md](../PORTING.md) and the open questions of
+[../DECISIONS.md](../DECISIONS.md).

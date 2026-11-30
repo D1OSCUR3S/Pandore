@@ -1,0 +1,20 @@
+manifest_version = 1
+id = "org.pandore.notes"
+version = "0.1.0"
+name = "addon.name"
+icon = "icon.svg"
+description = "addon.description"
+license = "MIT"
+tier = "wasm"
+api = ">=0.1.0, <0.2.0"
+
+[capabilities]
+required = [{ name = "storage.kv" }, { name = "ui.text-input" }]
+optional = [{ name = "clipboard.write", reason = "reason.copy-note" }]
+
+[entry]
+module = "notes.wasm"
+
+[localization]
+default_locale = "en"
+resources = "locales"

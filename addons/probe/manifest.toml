@@ -1,0 +1,27 @@
+# Test fixture, not a reference addon: calls one host function per button and
+# shows the result code, so tests can check each capability rule.
+manifest_version = 1
+id = "org.pandore.test.probe"
+version = "0.1.0"
+name = "addon.name"
+description = "addon.description"
+icon = "icon.svg"
+tier = "wasm"
+api = ">=0.1.0, <0.2.0"
+
+[capabilities]
+required = [{ name = "storage.kv" }, { name = "ui.text-input" }]
+optional = [
+  { name = "clipboard.write" },
+  { name = "storage.secret" },
+  { name = "system.metrics", scope = ["cpu"] },
+  { name = "net.http", scope = ["api.example.org"] },
+  { name = "power.battery" },
+]
+
+[entry]
+module = "probe.wasm"
+
+[localization]
+default_locale = "en"
+resources = "locales"

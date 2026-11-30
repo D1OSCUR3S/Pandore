@@ -1,0 +1,16 @@
+[package]
+name = "pandore-wasm"
+description = "WASM tier host for the Pandore core. Unstable 0.x API."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pandore-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasmi.workspace = true
+
+[dev-dependencies]
+wat.workspace = true

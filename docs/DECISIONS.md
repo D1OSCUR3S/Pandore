@@ -15,19 +15,35 @@ history: git keeps the history.
   is written, in the same change.
 - Do not invent decisions. What is not decided goes under "Open questions" with the
   options considered.
+- The plans, open questions and findings of Steps 2 to 6 were deleted on
+  2026-11-30. They hold the evidence behind the entries below (commands,
+  outputs, machines) and explain the question ids that code comments still
+  use (Q for Step 3, W for Step 4, S and C for Step 5, N, NC and NS for
+  Step 6). Read them in git: `git show 11ab0e1:docs/<folder>/<file>.md`,
+  folders `spikes`, `core`, `wasm`, `shell`, `native`.
 
 Other documents:
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): target architecture.
-- [ROADMAP.md](ROADMAP.md): proposed order of work.
+- [ARCHITECTURE.md](ARCHITECTURE.md): architecture as it exists.
+- [ROADMAP.md](ROADMAP.md): proposed order of work, and step status.
+- [specs/MANIFEST.md](specs/MANIFEST.md): addon specification (manifest,
+  capabilities, badges, widget vocabulary, import flow, crash guard).
+- [specs/ADDON-ABI.md](specs/ADDON-ABI.md): how addons of both tiers talk to
+  the host.
+- [design/IDENTITY.md](design/IDENTITY.md): the visual identity every shell
+  follows.
+- [PORTING.md](PORTING.md): what Linux and Windows shells must build.
+- [DEPENDENCIES.md](DEPENDENCIES.md): every dependency and its license.
 - [reference/vorssaint-notch.md](reference/vorssaint-notch.md): reference notes on
   how another project handles the notch.
+- [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md):
+  visual notes on how that project's notch and settings look.
 
 ---
 
 ## Decided
 
-Stated by the project owner, 2026-11-25.
+Stated by the project owner on 2026-11-25, unless an entry gives another date.
 
 ### Project and license
 
@@ -35,14 +51,54 @@ Stated by the project owner, 2026-11-25.
 - License: MIT. All GPL-3.0 material, GPL notices and fork-related obligations are
   removed, because no upstream code remains. The copyright holder is D1OSCUR3S.
 - Pandore started as a fork of vorssaint-utils (GPL-3.0-or-later). That project is
-  kept in one place only, [reference/vorssaint-notch.md](reference/vorssaint-notch.md),
-  as a prose description in our own words of how it handles the notch. No code and
-  no verbatim text. A pointer to its URL is allowed.
+  kept in two places only, as prose descriptions in our own words:
+  [reference/vorssaint-notch.md](reference/vorssaint-notch.md) for how it handles
+  the notch, and [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md)
+  for how its notch and settings look. No code and no verbatim text. A pointer to its
+  URL is allowed.
 - Pandore uses its own branding only: no upstream name, logo, icon, bundle
   identifier, signing identity or update feed.
 - Clean-room policy: upstream code is never pasted into this repository or into
   prompts. Implementation starts from Apple documentation and the reference notes.
   Any exception is written here first.
+- Exception, decided by the owner on 2026-11-29: the Music reference native
+  addon (`addons-native/music`) may read the system Now Playing through the
+  private framework MediaRemote, loaded by Apple's `/usr/bin/perl` (a process
+  macOS still answers), as a fallback when neither the Music app nor Spotify
+  has something to show. Through the same route it may send play or pause,
+  next and previous to that player, only when `media.control` is granted
+  (extended by the owner on 2026-11-29). The code is
+  written for Pandore, nothing is taken from another project. The core and the
+  shells stay on documented APIs. It reads what any app plays, and Apple can
+  close the route in any update. The route borrows the access of an
+  Apple-signed tool, which weakens a macOS restriction; the owner accepted that
+  cost (evidence in git: NATIVE-FINDINGS.md of Step 6).
+- Exception, decided by the owner on 2026-11-29 and extended to the settings
+  window on 2026-11-30: to redo the look of the Pandore notch and of its
+  settings window, the agent may observe how the vorssaint-utils notch looks and
+  behaves, from public screenshots, README images, release media and the
+  running app. It does not read the upstream source code or the contents of
+  the app bundle. What it sees is written in prose in
+  [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md),
+  with approximate measurements taken by eye. The licensing constraint is
+  unchanged: no code, constant set, view structure, name, asset or string is
+  taken.
+
+### Visual identity
+
+Decided by the owner on 2026-11-30.
+
+- [design/IDENTITY.md](design/IDENTITY.md) is the visual identity of Pandore:
+  brand files and colors, notch geometry, colors on the notch surface, shapes,
+  type, named icons, motion, and the structure of the settings and
+  confirmation windows. Every shell follows it, so Pandore looks the same on
+  macOS, Linux and Windows.
+- Its values were taken from the macOS shell of 2026-11-30, which stays the
+  reference implementation. A change to a value is made in IDENTITY.md and in
+  the macOS shell in the same change.
+- The notch surface is identical on every OS. The settings and confirmation
+  windows use each OS's native controls, fonts and accent color, with the
+  structure IDENTITY.md gives.
 
 ### Technology
 
@@ -62,13 +118,28 @@ Stated by the project owner, 2026-11-25.
   permissions as any other addon.
 - The confirmation before an imported addon is installed shows a stronger warning
   for native addons.
-- Reference addons planned to test the specification against: terminal, notes,
-  metrics, music, AI chat.
+- Permissions: an addon asks for its capabilities, and confirming it grants all
+  of them, required and optional together. No per-capability toggle, at
+  confirmation or later; disabling or uninstalling is the way to withdraw them.
+  `capabilities.optional` only means the addon works where the platform does
+  not provide it. A package that declares a capability its stored grants lack
+  is confirmed again before it starts. Decided by the owner on 2026-11-30.
+- Addon settings: a manifest declares `[[settings]]` (`toggle`, `choice`,
+  `number`, `text`), each with a required default (specs/MANIFEST.md section
+  2). The core checks and stores the values per addon, and sends them to the
+  addon in a `settings` event after `start` and after each change. The shell
+  draws them on the addon's page in the settings window. Decided by the owner
+  on 2026-11-30.
+- Every manifest declares a `description` (a localized string key). The shell
+  shows it under a "Description" title on the addon's page, and marked as
+  declared by the author in the confirmation window. Decided by the owner on 2026-11-30.
+- Reference addons to test the specification against: notes, metrics and AI
+  chat (WASM), terminal and music (native). All five exist.
 
-### Kept from the earlier design, to be restated in the addon specification
+### Kept from the earlier design
 
-These ideas are still valid. Their details are not written yet. How the crash
-guard applies to each tier is open.
+These ideas are still valid. Their details are written in
+[specs/MANIFEST.md](specs/MANIFEST.md).
 
 - A manifest declaring identity, version, compatibility, capabilities and
   permissions.
@@ -79,7 +150,282 @@ guard applies to each tier is open.
 - A semver-versioned public API that only grows within a major version.
 - One loading path for bundled and external addons.
 
-Nothing is built, run or tested. This repository has no code.
+### Addon specification
+
+- [specs/MANIFEST.md](specs/MANIFEST.md) is decided for sections 2 to 7:
+  manifest fields and validation, capability model and initial catalog,
+  compatibility badges, widget vocabulary, import and confirmation flow, crash
+  guard per tier. What it marks "proposed" in those sections is decided.
+- The manifest file format is TOML. The manifest is `manifest.toml` at the root
+  of the package.
+- Every addon ships an icon: the required manifest field `icon` names a
+  monochrome SVG file inside the package, at most 64 KiB. Shells draw it as a
+  template in the addon's circle.
+- Still open: what the spec marks "to validate by spike" or "unverified", and the
+  questions in its section 8 other than the manifest file format.
+
+### Rust to Swift bridge
+
+- A hand-written C ABI between the core and the macOS shell.
+- Callbacks run on a core thread, never on the main thread. The shell moves to the
+  main thread itself.
+- Data crosses as borrowed bytes that the receiver copies.
+- No panic crosses the boundary.
+- Freeing the host joins its threads, so no callback runs after it.
+
+### WASM runtime
+
+- wasmi 2.0.3, plain modules, with a hand-written ABI. Decided for Step 3 and
+  kept for Step 4 and after (owner, 2026-11-25).
+- A fuel budget per call into the addon stops runaway code. Running out counts as
+  a failure for the crash guard. The budget is a host setting, not part of the
+  spec.
+- Builds that run addons use `opt-level = 3`, and a test runs the fuel limit in
+  the shipping profile. In the first spike, `opt-level = "s"` turned an addon's
+  infinite loop into a stack overflow of the whole process.
+
+### Widget tree
+
+- An addon sends the whole tree on each render. Enough for small trees.
+- Every node that sends events has an `id` attribute, set by the addon, unique in
+  the tree. Events return by that `id`.
+- Events reach the addon one at a time, in order, on the thread that owns the
+  addon instance, never on a shell thread.
+- An addon can put one `header` node, with `leading` and `trailing` children,
+  as a direct child of its root `column`. The shell shows it beside the notch
+  (specs/MANIFEST.md section 5). Decided by the owner on 2026-11-26. On macOS
+  the header of the shown module also shows while the panel is closed, in
+  black wings that widen the notch shape; there it is not clickable, a click
+  opens the panel. Decided by the owner on 2026-11-30.
+- A visible string in a node is either `key` (an addon string key) or `value`
+  (runtime text), exactly one. The core resolves keys and sends display text to
+  the shell. A key missing in every locale is shown as the key itself.
+- The tree and the events cross the WASM boundary as JSON. Events have `type`
+  first: `start`, `stop`, `grants-changed`, `settings` (with `values`), or
+  `widget` with `node`, `kind`
+  (`press`, `change`, `submit`, `focus`, `blur`) and `value` for text. Step 4
+  adds `timer` and, for `net.http`, `http-head`, `http-chunk`, `http-end` and
+  `http-error`, also with `type` first.
+- An identical tree is not sent to the shell again. An event for an `id` that
+  is not in the current tree is dropped.
+- `text` takes a `color`: `default`, `secondary` or `error`.
+- A `wave` node (`level` 0 to 1) draws a line the shell animates, wider,
+  faster and warmer in colour as the level rises (specs/MANIFEST.md section
+  5). The shell animates it, not the addon, since a WASM timer cannot go
+  under 250 ms. Decided by the owner on 2026-11-30.
+- A `text-input` node in the tree of an addon without `ui.text-input` is a bad
+  tree.
+
+### Dependency licenses
+
+- The list of dependencies with their licenses is
+  [DEPENDENCIES.md](DEPENDENCIES.md), updated with every lock file change.
+- Accepted licenses: MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception,
+  BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, and any license expression
+  with at least one accepted branch.
+- MPL, LGPL and GPL are refused, unless the owner decides otherwise for one crate.
+- Every package in the lock file is checked, from `cargo metadata`, not only the
+  crates that are built. This covers `addons/Cargo.lock` as well.
+
+### Build entry point for the core
+
+- A Cargo workspace at the repository root holds the core. Its commands are
+  `cargo build`, `cargo test`, `cargo test --release` (the fuel limit must hold
+  in the shipping profile), `cargo fmt --all --check` and
+  `cargo clippy --workspace --all-targets -- -D warnings`.
+- `cargo build` and `cargo test` also build the WASM addons in `addons/`,
+  through the build script of `crates/pandore-testshell`. The `addons/`
+  workspace has two more commands, run in `addons/`: `cargo fmt --all --check`
+  and `cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings`.
+
+### First spike code
+
+- The spike code is discarded. The core is written from the specification and the
+  spike findings, not by promoting spike code.
+- `spikes/first-spike/` was deleted on 2026-11-29, after the owner reviewed
+  Step 3, and its documents on 2026-11-30. Both stay in the git history.
+
+### Core rules from Step 3
+
+Validated by the owner for Step 3 and used by the code in `crates/`.
+
+- Addon strings: one flat TOML file per locale, `<locale>.toml`, in
+  `localization.resources`, string values only.
+- Host API for addons starts at `0.1.0`. For a 0.x lowest version, the `api`
+  upper bound must be below the next minor (`>=0.1.0, <0.2.0`); otherwise below
+  the next major after the lowest major the range names.
+- Manifest checks: SPDX expressions, BCP 47 tags and `https` URLs are checked for
+  syntax only. An unknown manifest field has its own host string key.
+- `net.http` scope: exact lowercase host names, no wildcard, port or IP address.
+- Storage: JSON files under the platform's data directory (`state.json`,
+  `markers/<id>`, `addons/<id>/kv.json`), written to a temporary file then
+  renamed. A file that does not parse is renamed to `.corrupt`, replaced by an
+  empty value, and reported to the user. Lost grants never come back as granted.
+- `storage.kv`: string keys and string values; get, set, delete, list keys.
+- Crash guard: quarantine after 3 failures in 10 minutes by default, as host
+  settings. No automatic restart: a failed addon stays failed until the next
+  launch or until the user enables it again. A quarantined addon is enabled again
+  only after the warning.
+- WASM limits: exceeding the memory cap traps and counts as a failure. Fuel per
+  call and the memory cap are host settings, with the defaults of "WASM tier
+  from Step 4".
+- Event bus: one bounded queue per addon. Lifecycle events are never dropped;
+  widget events are dropped when the queue is full. Its size is a host setting,
+  with the default of "WASM tier from Step 4". Addons cannot send events to
+  other addons.
+- Step 3 builds the generic addon host and `storage.kv`; the other capabilities
+  and the reference addons are Step 4.
+- A native addon runs when a runtime for the native tier is registered.
+  Without one, it validates, gets badges and can be confirmed, but is installed
+  disabled with a notice (changed by NC2, Step 6).
+- Every confirmation request carries a notice that the package is not signed.
+- An addon failure is shown as a host string in place of the addon's UI.
+
+### WASM tier from Step 4
+
+Validated by the owner on 2026-11-25 (W1 to W13), written here on
+2026-11-29.
+
+- Platform services (clipboard, secret store, metrics, HTTP transport) sit
+  behind traits that a shell implements. A capability backed by a service is
+  provided only when the shell supplies that service. For `net.http`, the core
+  owns the policy (scope, limits, events) and the shell the transport.
+- Base API timers: `timer_set` and `timer_clear`, at most 4 per addon, an
+  interval of at least 250 ms.
+- The host API stays `0.1.0` until a first release.
+- `clipboard.write` works only while the addon handles a `press` event.
+- HTTP bodies are text only.
+- No spacing property and no preferred size in the tree: the shell chooses.
+  No label parameters yet: a number with a unit is not localizable.
+- `system.metrics` sample: one JSON entry per granted kind: `cpu` (`load` 0 to
+  1), `memory` (`used`, `total` bytes), `network` (`rx`, `tx` bytes per second),
+  `disk` (`used`, `total` bytes).
+- `power.battery`, `media.now-playing`, `media.control` and `process.pty` have no
+  host call in the WASM tier.
+- Defaults, all host settings: fuel 10,000,000 per call, memory 32 MiB, queue
+  64 events, 200 host calls per second per addon; tree 256 KiB encoded, 1,000
+  nodes, depth 32, 64 KiB per string; HTTP 2 open requests, 64 KiB request
+  body, 4 MiB response, 16 KiB chunks, 60 s timeout.
+
+### macOS shell from Step 5
+
+Validated by the owner on 2026-11-26 (S1 to S16 of
+Step 5, C0 to C3), with
+the owner's feedback of the same day, written here on 2026-11-29. Evidence per
+rule in git (SHELL-FINDINGS.md of Step 5). On-screen behaviour
+is unverified until [checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md)
+has results.
+
+- Build entry point: a SwiftPM package in `shells/macos`, driven by
+  `shells/macos/build.sh build|run|test`. It builds the `pandore-ffi` static
+  library and the addons with cargo, builds the shell with SwiftPM, assembles
+  `Pandore.app` and signs it ad hoc. Arm64 only.
+- Identity: bundle identifier `io.github.d1oscur3s.pandore`, ad hoc signing for
+  development, no entitlements, no App Sandbox, macOS 14 or later.
+- Bridge shape: the C ABI of `crates/pandore-ffi/include/pandore.h`, one JSON
+  message channel each way, platform services as optional callbacks.
+- Widget tree in the shell: the whole tree is replaced on each render, SwiftUI
+  identity follows the node `id`, and a focused text field is not overwritten
+  by a new tree.
+- The HTTP transport refuses redirects; the addon receives the 3xx response.
+- The panel opens on hover or on a click on the notch. There is no menu bar
+  item. Circles around the open panel open the settings, the list of running
+  addons, and the addons the user assigns to them. A circle shows the addon's
+  icon. Only an enabled addon can be assigned to a circle.
+- What the panel shows when it opens is a setting on the Notch page: the last
+  module shown (default), the module list, or one module. With a list or a
+  module chosen, a reopen within a chosen delay (off, 5 s to 5 min) shows the
+  last one instead. A module that is not running is skipped. Stored by the
+  shell. Decided by the owner on 2026-11-30.
+- Full screen: the panel hides only on a display without a notch.
+- Screen lock, screen saver and Mission Control get no handling: no documented
+  notification exists.
+- Bundled addons: notes, metrics and music (native, decided by the owner on
+  2026-11-30). A bundled native addon still asks for the native confirmation
+  at first enable.
+- `storage.secret`: one keychain item per addon key, service
+  `io.github.d1oscur3s.pandore.addon.<addon id>`.
+- Host strings: translations use `{name}` for parameters; a parameter that is a
+  host key is translated too.
+- The set of capabilities macOS provides is reported at runtime only.
+- `system.metrics` (decided by the owner on 2026-11-30): `mach_host_self` is
+  accepted as documented by the SDK header and the Kernel pages that take its
+  result. `cpu` is the share of non-idle ticks from `host_statistics`
+  (`HOST_CPU_LOAD_INFO`) since the previous sample; `memory` is app pages
+  (internal minus purgeable), wired and compressed pages from
+  `host_statistics64` (`HOST_VM_INFO64`), out of
+  `ProcessInfo.physicalMemory`. `network` and `disk` are not read: a request
+  for them is a service error. The capability stays all or nothing, a shell
+  cannot provide some kinds only.
+
+### Native tier from Step 6
+
+Validated by the owner on 2026-11-26 (N1 to N16 of
+Step 6, `libc`, NC1 to
+NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
+2026-11-29.
+
+- Not a sandbox: a native addon is a program that runs with the user's rights.
+  No code, document or UI string says otherwise. The process boundary, the
+  confirmation, the pins and the crash guard are mitigations.
+- Contract: one child process per native addon. Frames on its stdin and
+  stdout: a 4-byte little-endian length, then UTF-8 JSON. Standard error is the
+  addon's log. The stable surface for authors is the C ABI
+  `crates/pandore-native-sdk/include/pandore_native.h`. `binaries[].entry` names
+  the contract; `pandore-process-1` is the only one, any other value reads "does
+  not work". The UI is the widget tree, with the WASM vocabulary and limits; no
+  native view is embedded.
+- Host calls go through the same checks as WASM, with the same codes, plus -11
+  when the host is gone.
+- Swift native addons are Swift executables that link
+  `libpandore_native_sdk.a` and no shell module.
+- Before anything runs, the binary for the local OS and architecture must be a
+  regular file with code for them (Mach-O, thin or universal, on macOS);
+  otherwise the addon reads "does not work".
+- Signing: the confirmation shows the signature state as reported, the
+  Hardened Runtime and App Sandbox flags and the download quarantine. A broken
+  signature is refused. The SHA-256 of the binary and of every package file is
+  pinned at confirmation; a change, or a worse signature, asks again before
+  anything runs. Pandore never removes the download quarantine, never re-signs
+  and never adds entitlements. An OS sandbox is not required.
+- A binary that carries the download quarantine gets a notice that macOS may
+  block it. No answer to the handshake reads "did not start in time", not as a
+  hang (owner, 2026-11-28).
+- The child starts with a cleared environment plus `HOME`, `PATH`, `LANG`,
+  `LC_ALL`, `LC_CTYPE`, `TMPDIR`, `USER`, `LOGNAME` and `SHELL`, in its own
+  process group, which is killed as a whole.
+- Limits, host settings: handshake 5 s, `done` for an event 5 s (time waiting on
+  a host reply not counted), stop 2 s then kill, frame 512 KiB. No memory limit
+  on macOS: `setrlimit` was not enforced there.
+- Failures counted by the crash guard: exited (also with code 0 without
+  `stop`), signaled, unresponsive, protocol, OS refused, not started. A new
+  confirmation keeps the failure history.
+- Capability provider `os` for `process.pty`, `media.now-playing` and
+  `media.control`: provided for a native addon wherever it ships a binary,
+  never for a WASM addon unless a shell provides it. The confirmation says that
+  Pandore cannot limit it.
+- Native packages are folders. Music is bundled in the app; other native
+  packages are imported.
+- Dependency: `libc` 0.2.191 (`MIT OR Apache-2.0`), native tier only.
+- Reference addon ids: `org.pandore.terminal`, `org.pandore.music`. The
+  `org.pandore` prefix assumes a domain the project is not known to own.
+- Build: `cargo build` and `cargo test` also build the native crates, their test
+  addons and `addons-native/terminal`. `shells/macos/build.sh build` and `test`
+  also build the Swift music addon and the native packages; `build` copies
+  music into the app, and `shells/macos/build.sh native-archive` zips the
+  terminal package.
+
+### Addon removal
+
+Decided by the owner on 2026-11-28, for both tiers
+(N8).
+
+- An imported addon can be uninstalled: it is stopped, its grants, pins and
+  failure history are forgotten, its `storage.kv` data is deleted, and the
+  shell deletes its keychain items. The folder it was imported from is never
+  touched.
+- A bundled addon cannot be uninstalled, only disabled.
+- Importing an addon whose `id` is installed is refused.
 
 ---
 
@@ -89,46 +435,25 @@ Nothing below is decided. Options are listed to frame the choice.
 
 ### Widget vocabulary for WASM addons
 
-How WASM addons describe their UI, and what they cannot do.
+The model and the node list are decided in [specs/MANIFEST.md](specs/MANIFEST.md)
+section 5, with the widget tree rules above. The limits and the color palette
+are decided under "WASM tier from Step 4". Still open:
 
-- Options: a declarative widget tree that the shell renders; a list of draw
-  commands for a surface the shell owns; a mix of both.
-- To define in either case: the vocabulary, text input and keyboard focus, drag and
-  drop, animation, how events return to the addon.
-- What addons cannot do is undefined: direct access to system APIs, ownership of
-  windows, custom rendering outside the vocabulary, network access, file access.
-  Each needs a yes or no, tied to capabilities.
-
-### Rust to Swift bridge
-
-- Options: UniFFI, swift-bridge, a hand-written C ABI.
-- Open points: who owns memory across the boundary, which thread each callback runs
-  on, how callbacks reach the main thread that AppKit requires, how errors and
-  panics cross the boundary, how async work is expressed.
-
-### Native addon contract
-
-How native addons work, and how Swift native addons fit.
-
-- Options: a C ABI loaded as a dynamic library; a separate process with IPC; a
-  Swift module that only the macOS shell loads and that talks to the core through
-  the bridge.
-- Open points: how a native addon declares what it needs, how it is isolated or
-  not, and how it is signed and loaded on each OS. Earlier notes flagged that
-  hardened-runtime builds restrict loading code signed by another party. That has
-  not been verified for this design.
-
-### Compatibility badges
-
-- Inputs: capabilities that the manifest requires and optionally uses, capabilities
-  that each shell provides on each platform, and for native addons the binaries
-  actually shipped per OS.
-- Open points: the badge states (for example compatible, partial, incompatible),
-  whether a shell reports its capabilities at runtime or the project keeps a static
-  table, how versions of capabilities are compared, and where the badge is shown
-  before installation.
+- A diff or the whole tree for large or fast-changing trees (a terminal grid, a
+  log), and the update rate the round trip supports.
+- How keyboard focus moves into the panel for `text-input`, given the focus rules
+  of a non-activating panel on macOS. The macOS shell lets the panel
+  become key only while it is open with a text field; it is unverified until shell
+  manual checks 14 to 16 have results.
+- Animation and image size limits.
+- Later additions: drag and drop, rich text, charts, a styled character grid
+  (a full-screen terminal needs it, N6), alt text for `image`.
+- Label parameters, so that a number with a unit can be localized (W9).
 
 ### Linux and Windows shells
+
+What a shell must build, and the per-OS options for each part, are in
+[PORTING.md](PORTING.md).
 
 - Linux options: GTK, Qt, another toolkit. Windows options: Win32, WinUI, another
   toolkit. A cross-platform Rust UI toolkit goes against "native per OS" and is
@@ -138,37 +463,88 @@ How native addons work, and how Swift native addons fit.
   at the screen edge; X11 through a compatibility layer; a compositor-specific
   extension. Whether it works is unknown. A spike is needed, per compositor.
 
-### Build entry point
+### Build entry point for the shells
 
-- Options: a Cargo workspace at the root that drives the shells; a shell project
-  (for example a Swift package or an Xcode project) that calls Cargo; a task runner
-  on top of both.
-- Open points: how the macOS shell consumes the core, what the single command for
-  contributors is, where continuous integration runs.
+The core's workspace and the macOS shell's build are decided above. Still open:
+where continuous integration runs, universal binaries, distribution signing
+(Developer ID, notarization), and the builds of the Linux and Windows shells.
 
-### Dependency licenses
+### Dependency licenses: enforcement
 
-Each dependency has to be checked for MIT compatibility before it is adopted,
-including WASM runtimes, bridge tools and UI toolkits. Open points: the accepted
-license list, how transitive dependencies are checked, and whether a tool enforces
-it.
+The accepted list and the lock file check are decided above. Still open: the tool
+that enforces it in continuous integration, how Swift dependencies are
+checked, and whether crates that are in a lock file but never built need the
+owner's validation by name. The packages are listed in
+[DEPENDENCIES.md](DEPENDENCIES.md).
 
-### First spike
+### Addon update
 
-Rust host, one WASM addon, minimal macOS notch shell.
+Removal is decided above. Still open: how an installed addon is updated, whether
+a WASM addon can be replaced while the app runs, grants after an update that adds
+capabilities, and whether an update clears the crash-guard quarantine.
 
-- Open points: which questions the spike must answer (bridge viability, callback
-  threading, widget round trip, notch window behaviour according to the reference
-  notes), which addon it uses, which WASM runtime, and whether the spike code is
-  thrown away or kept.
+### WASM runtime and module format, long term
 
-### Addon removal and update
+wasmi with plain modules is decided (above). Still open: the component
+model versus plain modules, and with it wasmtime versus wasmi.
 
-Whether a WASM addon can be unloaded or replaced while the app runs, and what a
-native addon needs, is open.
+### Keyboard and VoiceOver access to the panel
 
-### WASM runtime and module format
+Without a menu bar item, the panel cannot be opened with the keyboard alone or
+with VoiceOver (S17). Options: a global keyboard shortcut (needs the
+accessibility permission); a setting that brings back a menu bar item; accept
+the gap for now.
 
-Not chosen. Options include the existing Rust runtimes, and the choice between
-plain modules and the component model. It depends on the widget vocabulary, the
-dependency licenses and the spike.
+### HTTP response headers and blocking services
+
+- Which response headers an addon sees: all, an allow list, or none (W15).
+  Today the transport passes all of them.
+- A secret store or metrics service that blocks (a keychain prompt) stalls the
+  addon's thread, and the fuel limit does not count that time (W16). Options:
+  accept and document; a per-call time limit; make these calls asynchronous.
+
+### Package format and trust
+
+- Package format: a folder today. Options: a zip archive that Pandore extracts;
+  an installer package (spec section 8, N11).
+- Trust for WASM addons: no signing today; the confirmation says the package is
+  not signed. Options are in spec section 8.
+
+### Limits and versioning left open
+
+- No size limit for an addon's storage (Q5). Options: none;
+  a fixed cap; a host setting.
+- Capabilities are versioned by the host API version, but the catalog records
+  no version per capability yet. Open: whether a manifest naming a capability
+  newer than its `api` range is invalid or only gets a badge reason
+  (Step 3 findings, gap 5).
+- Spec section 8 also leaves open the capability granularity and how optional
+  capabilities degrade; both have a proposed answer there, not validated.
+
+### Gaps found while building Steps 3 to 6
+
+Reported in the findings of those steps, not decided, not re-checked since.
+
+- Where an imported package lives: today the core loads it from the folder
+  the user picked, so moving that folder breaks the addon. Options: copy the
+  package into the data directory at install; keep it in place. Tied to the
+  package format.
+- A corrupt `state.json` makes the core forget every installed addon:
+  bundled ones need a new confirmation, imported ones a new import. Options:
+  accept; keep a second copy of the install list.
+- Badge reason parameters reach the user as raw values (`macos`, `arm64`, a
+  joined capability list). Options: host keys for OS names; a list
+  parameter type. Needed before a second OS shows them.
+- A failure reason can lose its own parameters (a bad tree's `limit` or
+  `id`), so the shell shows the placeholder.
+- `power.battery` is in the catalog but has no host call or service, so no
+  shell can provide it.
+- The core logs to standard error. Option: a log sink in `Platform`, so each
+  shell routes logs to the system log.
+
+### Visual identity: accent color
+
+The settings windows use the OS accent color today; the brand colors
+([design/IDENTITY.md](design/IDENTITY.md) section 2) appear only in the logo.
+Options: keep the OS accent; use the brand indigo (`#7C8CFF`) or amber
+(`#FFB454`) as the accent on every OS.

@@ -4,8 +4,19 @@ Addon specification for Pandore: the manifest, the capabilities, the
 compatibility badges, the widget vocabulary for WASM addons, the import flow and
 the crash guard.
 
-Status: written, awaiting review by the owner. Nothing here is built, run or
-tested. There is no code.
+Status: sections 2 to 7 decided by the owner on 2026-11-25, together with TOML
+as the manifest file format (see [../DECISIONS.md](../DECISIONS.md)). In those
+sections, "proposed" now reads as decided. What is marked "to validate by spike"
+or "unverified", and the questions in section 8 other than the file format, stay
+open. Sections 2 to 7 are implemented in `crates/pandore-core` (findings of
+Steps 3 to 6).
+
+Note, 2026-11-29: this file was brought in line with
+[../DECISIONS.md](../DECISIONS.md) for the points it marked open and that are
+decided now: file format, bridge, WASM runtime, native contract, removal,
+quarantine threshold, host API version, provider `os`. Limits, colors and the
+event list are not copied here; they are in DECISIONS.md. Where this file and
+DECISIONS.md differ, DECISIONS.md applies.
 
 ## How to read this document
 
@@ -43,13 +54,14 @@ addon declares, what the host offers, and how the two are matched, for both tier
 
 ### Not covered
 
-- The manifest file format and the package format (open, see section 8).
-- The WASM runtime, the module format and the interface description language
-  (to validate by spike).
-- The native addon contract: loading, isolation, signing (open, Step 6).
-- The Rust to Swift bridge (open, Step 2).
-- Addon removal and update while the app runs (open question "Addon removal and
-  update").
+- The package format (open, see section 8). The manifest file format is TOML
+  (decided).
+- The WASM runtime and the module format: wasmi with plain modules is decided;
+  the component model stays open (DECISIONS.md).
+- The native addon contract: decided in DECISIONS.md, "Native tier from Step 6".
+- The Rust to Swift bridge: decided in DECISIONS.md.
+- Addon update (open, DECISIONS.md "Addon update"). Removal is decided
+  (DECISIONS.md "Addon removal").
 - Trust and signing of imported addons (open, see section 8).
 - Distribution: catalogs, update feeds, stores.
 
@@ -67,7 +79,8 @@ From [../DECISIONS.md](../DECISIONS.md):
 - An explicit confirmation, showing source and permissions, before an imported
   addon is installed, with a stronger warning for native addons.
 - A compatibility badge per OS next to each addon.
-- A crash guard based on per-addon markers. How it applies per tier is open.
+- A crash guard based on per-addon markers. Section 7 says how it applies per
+  tier.
 
 ### Localization rule
 
@@ -92,8 +105,9 @@ key naming scheme is proposed in section 2.
 ### Package
 
 An addon is distributed as a package: a manifest plus the files it references
-(module or binaries, localization resources, assets). How a package is laid out
-and archived is open, together with the manifest file format.
+(module or binaries, localization resources, assets). The manifest is
+`manifest.toml` at the root of the package (decided). How a package is laid out
+and archived is open.
 
 ### Fields
 
@@ -106,22 +120,24 @@ All fields apply to both tiers unless the "Tier" column says otherwise.
 | `id` | yes | both | Stable identity of the addon, across versions. | Reverse-domain form, lowercase, at least two segments, each segment of letters, digits and `-`. At most 128 characters. Unique per installation. No prefix grants anything (no back door). |
 | `version` | yes | both | Version of the addon. | Semantic Versioning 2.0.0. |
 | `name` | yes | both | Display name, as a localized string key. | The key must exist in the default locale. |
-| `description` | no | both | Short description, as a localized string key. | If present, the key must exist in the default locale. |
+| `description` | yes | both | Short description, as a localized string key. Shown on the addon's page and in the confirmation window. | The key must exist in the default locale. |
 | `authors` | no | both | Author names as declared. | List of plain text. Shown as declared, marked unverified. |
 | `license` | no | both | License of the addon. | An SPDX license expression. |
 | `homepage` | no | both | Link given by the author. | An `https` URL. Shown, never trusted. |
+| `icon` | yes | both | Icon shown in the addon's circle around the panel. A monochrome SVG: shells draw it as a template, in their own colour. | Relative path inside the package to an existing `.svg` file of at most 64 KiB. |
 | `tier` | yes | both | `wasm` or `native`. | One of the two values. |
 | `api` | yes | both | Range of host API versions the addon works with. | A semver range with an upper bound below the next major version. A range that allows every major is rejected. |
 | `capabilities.required` | no | both | Capabilities the addon cannot run without. | List of capability entries. Default empty. |
-| `capabilities.optional` | no | both | Capabilities the addon uses when granted and available, and works without. | List of capability entries. Default empty. A name may not appear in both lists. |
+| `capabilities.optional` | no | both | Capabilities the addon uses where the platform provides them, and works without. Granted with the required ones. | List of capability entries. Default empty. A name may not appear in both lists. |
 | `entry.module` | WASM only, then yes | wasm | Path of the WASM module inside the package. | Relative path inside the package. Forbidden for native addons. |
 | `binaries` | native only, then yes | native | The binaries shipped, one entry per OS and architecture. | At least one entry. Forbidden for WASM addons. |
 | `binaries[].os` | yes | native | `macos`, `linux` or `windows`. | One of the values. |
 | `binaries[].arch` | yes | native | `arm64` or `x86_64`. | One of the values. The pair `os`, `arch` is unique in the list. |
 | `binaries[].path` | yes | native | Path of the binary inside the package. | Relative path inside the package. |
-| `binaries[].entry` | yes | native | Entry point inside the binary. | Its meaning depends on the native addon contract, which is open. |
+| `binaries[].entry` | yes | native | The name of the native contract the binary speaks. | `pandore-process-1` is the only one; any other value reads "does not work". |
 | `localization.default_locale` | yes | both | Locale used when the user's locale is missing. | A BCP 47 language tag. |
 | `localization.resources` | yes | both | Path of the directory holding the addon strings per locale. | Relative path inside the package. Must contain the default locale, with every key the manifest references. |
+| `settings` | no | both | Values the user can change in the addon's settings page, each with a default. | Array of setting entries, at most 32. Default empty. |
 
 A capability entry has these fields:
 
@@ -130,6 +146,24 @@ A capability entry has these fields:
 | `name` | yes | Capability name from the catalog (section 3). | See "Unknown capabilities" below. |
 | `scope` | only when the capability defines one | Limits what the capability covers, for example a list of hosts. | Must match what the capability defines. |
 | `reason` | no | Localized string key: why the addon needs it, in the author's words. | If present, the key must exist in the default locale. Shown below the host's own description, never instead of it. |
+
+A setting entry (`[[settings]]`) has these fields:
+
+| Field | Required | Meaning | Validation |
+|---|---|---|---|
+| `id` | yes | Name the addon reads the value by. | Lowercase letters, digits and `-`, 1 to 64 characters, unique in the list. |
+| `title` | yes | Localized string key shown beside the control. | The key must exist in the default locale. |
+| `kind` | yes | `toggle` (boolean), `choice` (one of `options`), `number` (between `min` and `max`, on `step` when given) or `text` (at most 1024 characters). | One of the four values. Fields of another kind are unknown fields. |
+| `default` | yes | Value used until the user changes it, and when a stored value no longer fits. | Must fit the kind: a boolean, an option `value`, a number in range, or a string. |
+| `options` | `choice` only, then yes | `{ value, title }` entries. `title` is a string key. | At least one, values unique, every `title` key in the default locale. |
+| `min`, `max` | `number` only, then yes | Bounds, inclusive. | Numbers, `min` below `max`. |
+| `step` | `number` only, no | Spacing of allowed values from `min`. | A number above 0. |
+
+The core stores the values the user chose per addon (`addons/<id>/settings.json`)
+and checks every new value against the entry. The addon gets every value in a
+`settings` event, `{"type":"settings","values":{...}}`, right after `start` and
+again after each change. Settings need no capability: they hold only what the
+user typed or chose for this addon.
 
 ### Validation rules (proposed)
 
@@ -156,8 +190,8 @@ The manifest is the same for both tiers (decided). Only these points differ:
 | Point | WASM | Native |
 |---|---|---|
 | What is shipped | One module for every OS. | One binary per OS and architecture. |
-| Entry point | `entry.module` | `binaries[].entry`, meaning open. |
-| Capability enforcement | The host is the only way out of the sandbox, so a capability not granted cannot be used. | Native code can call the OS directly. Declared capabilities are a disclosure the user consents to. Whether the host can enforce them depends on the native addon contract (open). |
+| Entry point | `entry.module` | `binaries[].entry`, the contract name (`pandore-process-1`). |
+| Capability enforcement | The host functions are the only way out of the module, so a capability not granted cannot be used. | Native code can call the OS directly. Declared capabilities are a disclosure the user consents to. The host checks every call that goes through it; it cannot check calls made straight to the OS. |
 | Badge input | Capabilities only. | Capabilities and shipped binaries. |
 
 This difference in enforcement is why the import confirmation shows a stronger
@@ -200,7 +234,7 @@ A WASM notes addon:
 | `description` | key `addon.description` |
 | `license` | `MIT` |
 | `tier` | `wasm` |
-| `api` | `>=1.0.0, <2.0.0` |
+| `api` | `>=0.1.0, <0.2.0` |
 | `capabilities.required` | `storage.kv`, `ui.text-input` |
 | `capabilities.optional` | `clipboard.write`, reason key `reason.copy-note` |
 | `entry.module` | `notes.wasm` |
@@ -216,10 +250,10 @@ A native terminal addon:
 | `version` | `0.1.0` |
 | `name` | key `addon.name` |
 | `tier` | `native` |
-| `api` | `>=1.0.0, <2.0.0` |
+| `api` | `>=0.1.0, <0.2.0` |
 | `capabilities.required` | `process.pty`, `ui.text-input`, `storage.kv` |
 | `capabilities.optional` | `clipboard.write` |
-| `binaries` | one entry: `os` `macos`, `arch` `arm64`, `path` `bin/terminal-macos-arm64`, `entry` (meaning open) |
+| `binaries` | one entry: `os` `macos`, `arch` `arm64`, `path` `bin/terminal-macos-arm64`, `entry` `pandore-process-1` |
 | `localization.default_locale` | `en` |
 | `localization.resources` | `locales/` |
 
@@ -258,13 +292,16 @@ A native terminal addon:
 - Storage capabilities are always scoped to the addon's own `id`. An addon cannot
   read another addon's data. There is no scope field for this, it is implicit.
 
-### Required and optional (proposed)
+### Required and optional
 
+- Both lists are granted together when the user confirms the addon (decided by
+  the owner on 2026-11-30). There is no per-capability choice and nothing to
+  grant or withdraw later.
 - **Required**: if one is unavailable on the platform, the addon does not work
-  there. If the user denies one, the addon is not installed (or not enabled).
-- **Optional**: the addon must work without it. The host tells the addon, at
-  start and on change, which optional capabilities are granted and available. A
-  call to one that is not granted returns a "not granted" error, never a crash.
+  there.
+- **Optional**: the addon must work where the platform does not provide it. A
+  call to one that is not provided returns a "not provided" error, never a
+  crash. It changes the badge (partial), not the grants.
 - See section 6 for what the user sees.
 
 ### Base API, without capabilities (proposed)
@@ -277,7 +314,8 @@ is a capability.
 
 ### How a platform declares what it provides
 
-This answers part of the open question "Compatibility badges".
+This answers part of the badge question, now decided (DECISIONS.md "Addon
+specification").
 
 - Options considered:
   1. Each shell reports its provided set at runtime to the core.
@@ -299,16 +337,17 @@ This answers part of the open question "Compatibility badges".
   "silent" below, which are granted with the addon because they only touch the
   addon's own data.
 - Grants are given in the import confirmation (section 6) and stored by the core
-  per addon `id`. Optional grants can be changed later in the addon settings.
-  Required grants can only be withdrawn by disabling the addon.
+  per addon `id`: every declared capability, required and optional. They can
+  only be withdrawn by disabling or uninstalling the addon. When a package
+  declares a capability its stored grants lack (a changed package), the core
+  asks for the confirmation again before it starts.
 - Bundled addons go through the same grants, shown the first time they are
   enabled. No addon is granted anything because of who published it (decided: no
   back door).
 - Some capabilities also need an OS-level permission (for example a system
   privacy prompt on macOS). The host grant comes first, then the shell asks the
   OS. Which capabilities need it on which OS is to validate by spike, macOS only.
-- Grants after an update that adds capabilities: open, tied to "Addon removal and
-  update".
+- Grants after an update that adds capabilities: open, tied to "Addon update".
 
 ### Initial catalog
 
@@ -322,7 +361,7 @@ depends on that choice.
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `storage.kv` | Persistent key-value data owned by the addon. | notes, terminal, metrics, music, AI chat | core | yes | plausible | plausible | plausible |
+| `storage.kv` | Persistent key-value data owned by the addon. | notes, terminal, music, AI chat | core | yes | plausible | plausible | plausible |
 | `storage.secret` | Store a small secret (an API key) in the OS secret store. | AI chat | shell | no | plausible (system keychain) | unknown (depends on a secret service running in the desktop session) | plausible (credential store) |
 
 #### Network
@@ -349,19 +388,19 @@ provide it (focus in an overlay), and the badge must show that.
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
 | `system.metrics` | Read system load. Scope lists the kinds: `cpu`, `memory`, `network`, `disk`. | metrics | core or shell, open | no | plausible | plausible | plausible |
-| `power.battery` | Read battery level and charging state. | metrics (optional) | shell | no | plausible | plausible | plausible |
-| `process.pty` | Start a process attached to a pseudo-terminal, read and write it. | terminal | for native addons, direct OS access disclosed; host-provided only if a WASM terminal is ever wanted | no | plausible | plausible | plausible (recent Windows versions only, unverified) |
+| `power.battery` | Read battery level and charging state. | no reference addon | shell | no | plausible | plausible | plausible |
+| `process.pty` | Start a process attached to a pseudo-terminal, read and write it. | terminal | os (native addons): taken from the OS, disclosed, not limited by the host; host-provided only if a WASM terminal is ever wanted | no | plausible | plausible | plausible (recent Windows versions only, unverified) |
 
-`power.battery` is optional for metrics because desktops have no battery. Missing
-hardware is a runtime condition, not a platform one, and does not change the
+An addon that reads `power.battery` should declare it optional, because desktops
+have no battery. Missing hardware is a runtime condition, not a platform one, and does not change the
 badge.
 
 #### Media
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `media.now-playing` | Read what another app is playing: title, artist, artwork, position. | music | shell | no | doubtful with public APIs only, unverified | plausible (common desktop media interface, depends on the player) | plausible (system media session interface) |
-| `media.control` | Send play, pause, next, previous to the app that is playing. | music | shell | no | doubtful with public APIs only, unverified | plausible | plausible |
+| `media.now-playing` | Read what another app is playing: title, artist, artwork, position. | music | os (native addons) | no | doubtful with public APIs only, unverified | plausible (common desktop media interface, depends on the player) | plausible (system media session interface) |
+| `media.control` | Send play, pause, next, previous to the app that is playing. | music | os (native addons) | no | doubtful with public APIs only, unverified | plausible | plausible |
 
 Reading and controlling are split because their risk differs: one exposes what
 the user listens to, the other acts on another app. If macOS turns out to need
@@ -372,7 +411,8 @@ undocumented APIs for these, that is a cost DECISIONS.md asks to avoid or isolat
 
 ## 4. Compatibility badges
 
-Answers part of the open question "Compatibility badges". All of this section is
+Answers part of the badge question, now decided (DECISIONS.md "Addon
+specification"). All of this section is
 **proposed**.
 
 ### States
@@ -412,9 +452,7 @@ Notes:
 - "no binary" comes first, so a missing binary is never shown as "does not work".
 - For the local OS, the local architecture is also checked: a native addon with a
   binary for the OS but not for this architecture shows "no binary" locally.
-- The badge describes the platform, not the user's grants. A user who denied an
-  optional capability still sees "works" on the badge, and sees the denial in the
-  addon settings.
+- The badge describes the platform, not the user's grants.
 - Where the badge appears: in the addon list, and in the import confirmation
   before anything is installed (proposed answer to "where the badge is shown
   before installation").
@@ -479,7 +517,7 @@ optional (falling back to asking for the key each session) would turn Linux into
 | Windows | 1 | no binary |
 
 **Metrics (WASM).** R = `system.metrics` (scope `cpu`, `memory`, `network`),
-`storage.kv`. O = `power.battery`.
+`storage.kv`. O = none.
 
 | OS | Row hit | State |
 |---|---|---|
@@ -513,12 +551,18 @@ the level the first spike needs.
 |---|---|---|
 | `column`, `row` | Stack children vertically or horizontally, with spacing. | none |
 | `scroll` | A scrollable region around one child. | none |
-| `text` | A run of text. Style limited to: size step (small, normal, large), weight (normal, bold), monospace or not, color from a small named palette. | none |
-| `button` | A labelled control. | `press` |
+| `text` | A run of text. Style limited to: size step (small, normal, large), weight (normal, bold), monospace or not, color from a small named palette. `marquee`: one line that scrolls sideways when too long. | none |
+| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
 | `text-input` | Single or multi-line text entry. Attribute `secure` hides the text (for an API key). Requires `ui.text-input`. | `change`, `submit`, `focus`, `blur` |
-| `image` | An image from the addon package, or bytes provided by the addon (artwork). | none |
+| `image` | An image: `path`, a file of the addon package, or `data`, encoded bytes in base64 provided by the addon (artwork), exactly one of the two. Optional `size` (1 to 400 points) makes it a square with rounded corners. | none |
+| `visualizer` | A few bars the shell animates while `active` is true (music playing). Decoration, not an audio level. | none |
 | `meter` | A value between 0 and 1 (progress, load). | none |
+| `wave` | A line the shell shakes, wider and faster as `level` (0 to 1) rises, coloured green under 0.5, orange under 0.8, red above. Still with reduce motion. Decoration, hidden from accessibility: the addon shows the value as text. | none |
 | `spacer` | Flexible empty space. | none |
+| `header` | What goes on either side of the notch: `leading` nodes on the left, `trailing` nodes on the right, both optional. At most one, only as a direct child of the root `column`; anywhere else the tree is refused. | none (its children send theirs) |
+
+A shell shows the header beside the notch, or at the top of the panel where
+there is none. A later compact mode may show only the header.
 
 Every visible string in the tree is either an addon string key or text the addon
 produced at runtime (user content). Labels that are part of the addon's UI are
@@ -541,9 +585,8 @@ Each answer below is tied to capabilities, as the open question asks.
 ### What native addons can do that WASM addons cannot
 
 Native addons can call OS APIs directly, render with native views and their own
-drawing, and run code at native speed. Whether they can own windows or must draw
-inside a surface the shell gives them is part of the native addon contract, which
-is open.
+drawing, and run code at native speed. Under the decided contract, their UI is
+the same widget tree as WASM addons; no native view is embedded in the shell.
 
 ### To validate by spike
 
@@ -582,8 +625,7 @@ All of this section is **proposed**, except where marked decided.
 | Authors, homepage | manifest | Marked unverified. |
 | Source | observed by the host | The file location or the download address, as the host saw it. Never taken from the manifest. |
 | Badges | host | One per OS, with reasons on demand. |
-| Required permissions | host strings, plus the optional addon `reason` below each | All granted together. Refusing them cancels the import. |
-| Optional permissions | host strings, plus the optional addon `reason` | One toggle each, off by default. |
+| Permissions | host strings, plus the optional addon `reason` below each | One list, required and optional together, all granted by confirming. Cancelling cancels the import. |
 | Native warning | host string `import.warning.native` | Native addons only, see below. |
 
 ### Stronger warning for native addons
@@ -597,14 +639,16 @@ Decided: native addons get a stronger warning. Proposed form:
 - Confirming needs one extra explicit action, for example ticking a box that
   repeats the warning, before the install button is enabled.
 - All its text comes from host strings and is localizable.
+- The native confirmation also shows the binaries shipped, the signature state
+  as reported, the Hardened Runtime and App Sandbox flags, the download
+  quarantine, and a notice when macOS may block the binary (DECISIONS.md
+  "Native tier from Step 6").
 
-### When an optional capability is denied
+### When an optional capability is not provided
 
 - The addon is installed and enabled.
-- At start, the host tells the addon which optional capabilities are not granted.
-  Calls to them return "not granted".
-- The addon settings show the denied capability with a toggle to grant it later.
-- The badge does not change (it describes the platform).
+- Calls to it return "not provided"; the addon adapts.
+- The badge says "partial" with the missing capability as reason.
 
 ---
 
@@ -620,6 +664,10 @@ tier. This section is **proposed**, with limits to validate by spike.
 | enabled | user | Loaded and running. | `addon.state.enabled` |
 | disabled | user | Installed, not loaded. | `addon.state.disabled` |
 | quarantined | crash guard | Not loaded because it failed. Only the user can enable it again, after a warning. | `addon.state.quarantined` |
+
+The code tracks more states between these (discovered, validated, rejected,
+awaiting confirmation, starting, running, failed); see
+`crates/pandore-core/src/lifecycle.rs`.
 
 ### Markers
 
@@ -640,20 +688,21 @@ tier. This section is **proposed**, with limits to validate by spike.
 
 ### Native tier
 
-- A crash in native code inside the app process ends the app. The marker is the
-  only way to know which addon caused it.
-- If the native addon contract places addons in a separate process, a crash ends
-  only that process and is counted like a WASM trap. That depends on the open
-  contract.
+- A native addon runs in its own process (decided). A crash, a hang, a protocol
+  error or a start the OS refuses ends only that process and counts as a
+  failure, like a WASM trap. Failure kinds: exited, signaled, unresponsive,
+  protocol, OS refused, not started.
+- The marker still covers the phases that run inside Pandore, such as the start
+  of the process and the handshake.
 
 ### Quarantine
 
-- After a number of failures within a time window, the addon is quarantined. The
-  numbers are to validate by spike, none are proposed now.
+- After a number of failures within a time window, the addon is quarantined:
+  3 failures in 10 minutes by default, as host settings (decided).
 - The user sees a localized notice naming the addon, and can enable it again from
   the addon list, after a warning.
 - Bundled addons are quarantined the same way (decided: no back door).
-- Whether an update clears quarantine is open, with "Addon removal and update".
+- Whether an update clears quarantine is open, with "Addon update".
 
 ---
 
@@ -682,15 +731,16 @@ Only the owner's validation moves an answer into DECISIONS.md.
 
 ### Optional capability degradation
 
-- Options: the host hides the parts of the UI that depend on a denied capability;
+- Options: the host hides the parts of the UI that depend on a missing capability;
   the addon is told and adapts; both.
-- Proposed: the addon is told and adapts, and calls return "not granted"
+- Proposed: the addon is told and adapts, and calls return "not provided"
   (section 3 and 6). Trade-off: simple for the host, but each addon must handle
   it, and a careless addon may show controls that do nothing.
 
 ### WASM runtime and interface description
 
-To validate by spike. No answer proposed. Options include the existing Rust
+Decided for now: wasmi with plain modules and a hand-written interface
+(DECISIONS.md). Still open: the component model. Options include the existing Rust
 runtimes, plain modules or the component model, and an interface description
 language or a hand-written interface. Candidates, none adopted, each **to check
 for MIT compatibility**:
@@ -703,10 +753,9 @@ for MIT compatibility**:
 
 ### Native addon contract
 
-Open (Step 6). Options from DECISIONS.md: a C ABI loaded as a dynamic library, a
-separate process with IPC, a Swift module loaded by the macOS shell. It decides
-the meaning of `binaries[].entry`, whether declared capabilities can be enforced,
-and how the crash guard counts native failures. No answer proposed.
+Decided: one separate process per addon (DECISIONS.md "Native tier from Step
+6"). The options considered were a C ABI loaded as a dynamic library, a separate
+process with IPC, and a Swift module loaded by the macOS shell.
 
 ### Trust and signing for imported addons
 
@@ -720,12 +769,13 @@ and how the crash guard counts native failures. No answer proposed.
 
 ### Already open in DECISIONS.md and touched here
 
-- "Compatibility badges": proposed answers in section 3 (runtime and static
+- Compatibility badges (decided since, DECISIONS.md "Addon specification"):
+  proposed answers in section 3 (runtime and static
   table), section 4 (states, computation, where shown) and section 3 (version
   comparison through the API version).
 - "Widget vocabulary for WASM addons": proposed answers in section 5.
-- "Addon removal and update": untouched, still open. It decides grants after an
-  update and whether an update clears quarantine.
+- "Addon update": still open. Removal is decided. Update decides grants after
+  an update and whether an update clears quarantine.
 
 ---
 
@@ -739,4 +789,4 @@ How each reference addon is expressed with this manifest, and the gaps found.
 | metrics | WASM | yes | No chart node, only `meter`. A history graph needs a chart node or a drawing surface. Whether `system.metrics` is provided by the core or the shell is open. |
 | music | WASM | yes | On macOS, `media.now-playing` and `media.control` may not be reachable with public APIs (unverified), so the badge would be "does not work" there. That is a platform gap, not a manifest gap. |
 | AI chat | WASM | yes | Streamed HTTP responses through the WASM interface: to validate by spike. No rich text for formatted answers. On Linux, `storage.secret` depends on the desktop session. |
-| terminal | native | partly | The manifest can express it, but `binaries[].entry` has no meaning until the native addon contract exists. As a WASM addon it cannot be expressed: it would need a styled character grid in the vocabulary, a high update rate (to validate by spike) and a host-provided `process.pty`. |
+| terminal | native | partly | The manifest expresses it with `binaries[].entry = "pandore-process-1"`. As a WASM addon it cannot be expressed: it would need a styled character grid in the vocabulary, a high update rate (to validate by spike) and a host-provided `process.pty`. |

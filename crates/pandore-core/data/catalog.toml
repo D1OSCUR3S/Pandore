@@ -1,0 +1,58 @@
+# Initial capability catalog, docs/specs/MANIFEST.md section 3.
+# provider: "core" (same code on every OS), "shell" (OS-specific), "open"
+#   (not decided by the spec), or "os" (a native addon takes it from the OS
+#   itself; the host cannot limit it; docs/DECISIONS.md, "Native tier from Step 6").
+# scope: absent, "hosts" (net.http) or "metric-kinds" (system.metrics).
+# silent: granted with the addon, no prompt.
+
+[[capability]]
+name = "storage.kv"
+provider = "core"
+silent = true
+
+[[capability]]
+name = "storage.secret"
+provider = "shell"
+silent = false
+
+[[capability]]
+name = "net.http"
+provider = "core"
+silent = false
+scope = "hosts"
+
+[[capability]]
+name = "ui.text-input"
+provider = "shell"
+silent = true
+
+[[capability]]
+name = "clipboard.write"
+provider = "shell"
+silent = false
+
+[[capability]]
+name = "system.metrics"
+provider = "open"
+silent = false
+scope = "metric-kinds"
+
+[[capability]]
+name = "power.battery"
+provider = "shell"
+silent = false
+
+[[capability]]
+name = "process.pty"
+provider = "os"
+silent = false
+
+[[capability]]
+name = "media.now-playing"
+provider = "os"
+silent = false
+
+[[capability]]
+name = "media.control"
+provider = "os"
+silent = false

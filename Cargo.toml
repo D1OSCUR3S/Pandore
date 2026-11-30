@@ -1,0 +1,44 @@
+# Pandore core workspace. Decided in docs/DECISIONS.md, "Build entry point for the core".
+[workspace]
+resolver = "3"
+members = [
+    "crates/pandore-core",
+    "crates/pandore-wasm",
+    "crates/pandore-testshell",
+    "crates/pandore-ffi",
+    "crates/pandore-native-sdk",
+    "crates/pandore-native",
+    "crates/pandore-native-tests",
+    "addons-native/terminal",
+]
+# The reference addons build for wasm32 only, in their own workspace.
+exclude = ["addons"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# Every dependency is pinned exactly and listed in docs/DEPENDENCIES.md.
+[workspace.dependencies]
+pandore-core = { path = "crates/pandore-core" }
+pandore-wasm = { path = "crates/pandore-wasm" }
+pandore-testshell = { path = "crates/pandore-testshell" }
+pandore-native = { path = "crates/pandore-native" }
+pandore-native-sdk = { path = "crates/pandore-native-sdk" }
+serde = { version = "=1.0.229", features = ["derive"] }
+toml = "=1.2.3"
+semver = "=1.0.28"
+serde_json = "=1.0.154"
+# Default features pull the text format parser; not needed. `validate` gates
+# Module::new (docs/DECISIONS.md, "WASM runtime").
+wasmi = { version = "=2.0.3", default-features = false, features = ["std", "validate", "auto-dispatch"] }
+wat = "=1.263.0"
+# Native tier only: setrlimit, kill and pseudo-terminals (N13, validated 2026-11-26).
+libc = "=0.2.191"
+
+# Decided: builds that run addons use opt-level 3. At "s" the first spike's fuel
+# test overflowed the host stack and aborted the process.
+[profile.release]
+opt-level = 3

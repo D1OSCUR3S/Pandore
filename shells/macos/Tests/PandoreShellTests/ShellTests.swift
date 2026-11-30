@@ -1,0 +1,358 @@
+import CoreGraphics
+import Foundation
+@testable import PandoreShellCore
+import XCTest
+
+private func fixture(_ name: String) throws -> Data {
+    let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+    return try Data(contentsOf: url)
+}
+
+final class MessageTests: XCTestCase {
+    func testNotesTreeDecodesEveryNode() throws {
+        guard case let .tree(id, tree) = try ShellMessage.decode(fixture("notes-tree")) else {
+            return XCTFail("not a tree")
+        }
+        XCTAssertEqual(id, "org.pandore.notes")
+        let (header, body) = tree.splitHeader
+        let h = try XCTUnwrap(header)
+        XCTAssertEqual(h.leading, [.text("Notes", .init(size: .normal, weight: .bold, monospace: false, color: .default, marquee: false))])
+        guard case .button(id: "new", label: _, icon: nil) = h.trailing.first else { return XCTFail("\(h.trailing)") }
+        guard case let .column(children) = body, case .scroll = children.first else {
+            return XCTFail("header removed from the body: \(body)")
+        }
+        XCTAssertFalse(tree.hasTextInput)
+    }
+
+    func testConfirmationsDecode() throws {
+        for name in ["notes", "metrics", "ai-chat"] {
+            guard case let .confirmationRequest(r) = try ShellMessage.decode(fixture("\(name)-confirmation")) else {
+                return XCTFail(name)
+            }
+            XCTAssertEqual(r.unsignedNotice.key, "import.notice.unsigned")
+            XCTAssertNil(r.nativeWarning)
+            XCTAssertEqual(Set(r.badges.keys), ["macos", "linux", "windows"])
+            XCTAssertFalse(r.required.isEmpty)
+        }
+        guard case let .confirmationRequest(m) = try ShellMessage.decode(fixture("metrics-confirmation")) else {
+            return XCTFail()
+        }
+        XCTAssertEqual(m.badges["macos"]?.state, .doesNotWork)
+        XCTAssertEqual(m.badges["macos"]?.reasons.first?.params.first, .init(name: "capabilities", value: "system.metrics"))
+        XCTAssertEqual(m.required.first?.titleKey, "permission.system.metrics.title")
+        XCTAssertEqual(m.required.first?.scope, ["cpu", "memory"])
+    }
+
+    func testNativeConfirmationDecodes() throws {
+        guard case let .confirmationRequest(r) = try ShellMessage.decode(fixture("native-confirmation")) else {
+            return XCTFail()
+        }
+        XCTAssertEqual(r.tier, .native)
+        XCTAssertEqual(r.nativeWarning?.key, "import.warning.native")
+        XCTAssertEqual(r.unsandboxedWarning?.key, "import.warning.native-unsandboxed")
+        XCTAssertEqual(r.quarantineNotice?.key, "import.notice.may-be-blocked")
+        XCTAssertEqual(r.binaries, [BinaryLine(os: "macos", arch: "arm64", local: true)])
+        XCTAssertEqual(r.inspection?.signature, .adHoc)
+        XCTAssertEqual(r.inspection?.downloadQuarantine, true)
+        XCTAssertEqual(r.required.first { $0.capability == "process.pty" }?.disclosedOnly, true)
+        XCTAssertEqual(r.optional.first?.disclosedOnly, false)
+        XCTAssertEqual(r.badges["linux"]?.state, .noBinary)
+    }
+
+    func testUninstallRoundTrip() throws {
+        let m = try ShellMessage.decode(Data(#"{"Uninstalled":{"id":"org.x.y"}}"#.utf8))
+        XCTAssertEqual(m, .uninstalled(id: "org.x.y"))
+        let json = String(decoding: ShellInput.uninstall(id: "org.x.y").json(), as: UTF8.self)
+        XCTAssertEqual(json, #"{"Uninstall":{"id":"org.x.y"}}"#)
+    }
+
+    func testAddonListDecodesInOsOrder() throws {
+        guard case let .addons(list) = try ShellMessage.decode(fixture("addons")) else { return XCTFail() }
+        XCTAssertEqual(list.first?.state, .running)
+        XCTAssertEqual(list.first?.state.key, "addon.state.enabled")
+        XCTAssertEqual(list.first?.orderedBadges.map(\.0), [.macos, .linux, .windows])
+        XCTAssertEqual(list.first?.package, "/fixture/notes")
+        XCTAssertEqual(list.first?.settings, [])
+    }
+
+    func testSettingsDecodeAndEncode() throws {
+        let json = #"[{"id":"n","title":"N","kind":"number","min":1,"max":10,"step":1,"value":2},"#
+            + #"{"id":"c","title":"C","kind":"choice","options":[{"value":"a","title":"A"}],"value":"a"},"#
+            + #"{"id":"t","title":"T","kind":"toggle","value":true}]"#
+        let s = try JSONDecoder().decode([SettingView].self, from: Data(json.utf8))
+        XCTAssertEqual(s.map(\.value), [.number(2), .text("a"), .bool(true)])
+        XCTAssertEqual(s[0].max, 10)
+        XCTAssertEqual(s[1].options?.first?.title, "A")
+        let json3 = String(decoding: ShellInput.setSetting(id: "a", setting: "n", value: .number(3)).json(), as: UTF8.self)
+        XCTAssertEqual(json3, #"{"SetSetting":{"id":"a","setting":"n","value":3}}"#)
+        let half = String(decoding: ShellInput.setSetting(id: "a", setting: "n", value: .number(2.5)).json(), as: UTF8.self)
+        XCTAssertEqual(half, #"{"SetSetting":{"id":"a","setting":"n","value":2.5}}"#)
+    }
+
+    func testTextInputAndMeterDecode() throws {
+        let json = #"{"Tree":{"id":"a","tree":{"type":"column","children":[{"type":"text-input","id":"k","value":"x","placeholder":null,"multiline":false,"secure":true},{"type":"meter","value":0.5},{"type":"image","path":"art.png"},{"type":"image","path":null,"data":"AA==","size":40.0},{"type":"visualizer","active":true},{"type":"button","id":"p","label":"Play","icon":"play"}]}}}"#
+        guard case let .tree(_, tree) = try ShellMessage.decode(Data(json.utf8)) else { return XCTFail() }
+        XCTAssertTrue(tree.hasTextInput)
+        XCTAssertEqual(tree, .column([
+            .textInput(.init(id: "k", value: "x", placeholder: nil, multiline: false, secure: true)),
+            .meter(0.5), .image(path: "art.png", data: nil, size: nil),
+            .image(path: nil, data: "AA==", size: 40), .visualizer(active: true),
+            .button(id: "p", label: "Play", icon: "play"),
+        ]))
+    }
+
+    func testATreeWithoutHeaderIsKeptWhole() {
+        let tree = Node.column([.spacer])
+        XCTAssertNil(tree.splitHeader.header)
+        XCTAssertEqual(tree.splitHeader.body, tree)
+    }
+
+    func testUnknownNodeIsAnError() {
+        let json = #"{"Tree":{"id":"a","tree":{"type":"canvas"}}}"#
+        XCTAssertThrowsError(try ShellMessage.decode(Data(json.utf8)))
+    }
+
+    func testNoticesDecode() throws {
+        let json = #"{"Notice":{"id":"a","message":{"key":"addon.failure.bad-tree","params":[["reason","tree.error.too-deep"]]}}}"#
+        XCTAssertEqual(try ShellMessage.decode(Data(json.utf8)),
+                       .notice(id: "a", message: .init(key: "addon.failure.bad-tree",
+                                                       params: [.init(name: "reason", value: "tree.error.too-deep")])))
+    }
+}
+
+final class InputTests: XCTestCase {
+    private func object(_ input: ShellInput) throws -> NSDictionary {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: input.json()) as? NSDictionary)
+    }
+
+    func testWidgetEventsEncodeAsTheCoreReadsThem() throws {
+        XCTAssertEqual(try object(.widget(id: "n", event: .init(node: "new", kind: .press))),
+                       ["Widget": ["id": "n", "event": ["node": "new", "kind": "press"]]])
+        XCTAssertEqual(try object(.widget(id: "n", event: .init(node: "body", kind: .change, value: "hé"))),
+                       ["Widget": ["id": "n", "event": ["node": "body", "kind": "change", "value": "hé"]]])
+    }
+
+    func testOtherInputs() throws {
+        XCTAssertEqual(try object(.answer(token: 7, confirm: false, nativeAcknowledged: false)),
+                       ["Answer": ["token": 7, "decision": "Cancel", "native_acknowledged": false]])
+        XCTAssertEqual(try object(.enable(id: "a", warningAcknowledged: true)),
+                       ["Enable": ["id": "a", "warning_acknowledged": true]])
+        XCTAssertEqual(try object(.importPackage(path: "/p", source: "/p")), ["Import": ["package": "/p", "source": "/p"]])
+        XCTAssertEqual(try object(.disable(id: "a")), ["Disable": ["id": "a"]])
+    }
+}
+
+final class LocalizerTests: XCTestCase {
+    private let table = [
+        "addon.failure.bad-tree": "Bad interface: {reason}",
+        "tree.error.too-deep": "deeper than {limit}",
+        "badge.state.partial": "Partial",
+        "shell.badge.label": "{os}: {state}",
+    ]
+
+    private var l: Localizer { Localizer { [table] in table[$0] } }
+
+    func testParametersAndNestedKeys() {
+        XCTAssertEqual(l.text("addon.failure.bad-tree", [("reason", "tree.error.too-deep")]),
+                       "Bad interface: deeper than {limit}")
+        XCTAssertEqual(l.text("shell.badge.label", [("os", "macOS"), ("state", "badge.state.partial")]), "macOS: Partial")
+    }
+
+    func testMissingKeyShowsTheKey() {
+        XCTAssertEqual(l.text("nope.key"), "nope.key")
+    }
+}
+
+final class GeometryTests: XCTestCase {
+    /// The built-in display measured in Step 2: 1470 x 956, notch 179 x 32.
+    private let notch = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 1470, height: 956),
+                                   visibleFrame: CGRect(x: 0, y: 0, width: 1470, height: 924), safeTop: 32,
+                                   auxiliaryTopLeft: CGRect(x: 0, y: 924, width: 645.5, height: 32),
+                                   auxiliaryTopRight: CGRect(x: 824.5, y: 924, width: 645.5, height: 32),
+                                   menuBarThickness: 24)
+    private let external = ScreenInfo(frame: CGRect(x: 1470, y: 0, width: 1920, height: 1080),
+                                      visibleFrame: CGRect(x: 1470, y: 0, width: 1920, height: 1055), safeTop: 0,
+                                      auxiliaryTopLeft: nil, auxiliaryTopRight: nil, menuBarThickness: 24)
+
+    func testNotchShapeMatchesTheCameraHousing() {
+        XCTAssertEqual(NotchGeometry.collapsed(on: notch), CGRect(x: 645.5, y: 924, width: 179, height: 32))
+    }
+
+    func testWingsWidenTheClosedShapeEvenly() {
+        let w = NotchGeometry.wing
+        XCTAssertEqual(NotchGeometry.collapsed(on: notch, wing: w),
+                       CGRect(x: 645.5 - w, y: 924, width: 179 + 2 * w, height: 32))
+        XCTAssertEqual(NotchGeometry.collapsed(on: external, wing: w).midX, external.frame.midX)
+    }
+
+    func testArtworkOnlyHeadersGetCompactWings() {
+        XCTAssertEqual(NotchGeometry.wing(for: nil), 0)
+        XCTAssertEqual(NotchGeometry.wing(for: ([.image(path: nil, data: "AA==", size: 20)], [.visualizer(active: true)])),
+                       NotchGeometry.compactWing)
+        XCTAssertEqual(NotchGeometry.wing(for: ([.meter(0.5)], [])),
+                       NotchGeometry.wing)
+    }
+
+    func testFallbackShapeOnAScreenWithoutNotch() {
+        XCTAssertEqual(NotchGeometry.collapsed(on: external), CGRect(x: 2340, y: 1055, width: 180, height: 25))
+    }
+
+    func testAutoHiddenMenuBarUsesTheStatusBarThickness() {
+        let hidden = ScreenInfo(frame: external.frame, visibleFrame: CGRect(x: 1470, y: 0, width: 1920, height: 1080),
+                                safeTop: 0, auxiliaryTopLeft: nil, auxiliaryTopRight: nil, menuBarThickness: 24)
+        XCTAssertEqual(NotchGeometry.collapsed(on: hidden).height, 24)
+    }
+
+    func testScreenChoice() {
+        XCTAssertEqual(NotchGeometry.pickScreen([external, notch]), 1, "the notch screen wins, even when not main")
+        XCTAssertEqual(NotchGeometry.pickScreen([external]), 0, "lid closed: the first screen")
+        XCTAssertNil(NotchGeometry.pickScreen([]))
+    }
+
+    func testOpenPanelFitsItsContentUpToAMaximum() {
+        let small = NotchGeometry.open(on: notch, contentHeight: 20, bottomCircles: 0)
+        // Short content: the minimum, with as much room under the third
+        // circle as above the first one.
+        XCTAssertEqual(small.shape.height, 180)
+        XCTAssertEqual(small.shape.height - (small.left[2].y + NotchGeometry.circle / 2),
+                       small.left[0].y - NotchGeometry.circle / 2)
+        let mid = NotchGeometry.open(on: notch, contentHeight: 200, bottomCircles: 0)
+        XCTAssertEqual(mid.shape.height, 32 + 200 + NotchGeometry.bottomPadding)
+        let big = NotchGeometry.open(on: notch, contentHeight: 5000, bottomCircles: 0)
+        XCTAssertEqual(big.shape.height, 400)
+        XCTAssertEqual(big.shape.maxY, notch.frame.maxY)
+        XCTAssertEqual(big.shape.midX, NotchGeometry.collapsed(on: notch).midX, "grows evenly from the notch")
+        XCTAssertEqual(big.shape.width, 560)
+    }
+
+    func testCirclesSitBesideAndUnderTheShape() {
+        let o = NotchGeometry.open(on: notch, contentHeight: 150, bottomCircles: 3)
+        let d = NotchGeometry.circle, gap = NotchGeometry.gap
+        XCTAssertEqual(o.window.width, o.shape.width + 2 * (d + gap))
+        XCTAssertEqual(o.window.height, o.shape.height + gap + d)
+        XCTAssertEqual(o.left.map(\.x), [d / 2, d / 2, d / 2])
+        XCTAssertEqual(o.right.map(\.x), Array(repeating: o.window.width - d / 2, count: 3))
+        XCTAssertEqual(o.left.map(\.y), [gap + d / 2, 2 * gap + 1.5 * d, 3 * gap + 2.5 * d], "from the top of the screen")
+        XCTAssertEqual(o.bottom.map(\.x), [o.window.width / 2 - d - gap, o.window.width / 2, o.window.width / 2 + d + gap])
+        XCTAssertTrue(o.bottom.allSatisfy { $0.y == o.shape.height + gap + d / 2 })
+        let none = NotchGeometry.open(on: notch, contentHeight: 150, bottomCircles: 0)
+        XCTAssertEqual(none.window.height, none.shape.height, "no row reserved without bottom circles")
+        XCTAssertTrue(notch.frame.contains(o.window))
+    }
+
+    func testOpenPanelStaysInsideASmallScreen() {
+        let small = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 400, height: 300),
+                               visibleFrame: CGRect(x: 0, y: 0, width: 400, height: 276), safeTop: 0,
+                               auxiliaryTopLeft: nil, auxiliaryTopRight: nil, menuBarThickness: 24)
+        let o = NotchGeometry.open(on: small, contentHeight: 5000, bottomCircles: 1)
+        XCTAssertTrue(small.frame.contains(o.window), "\(o.window)")
+        XCTAssertEqual(o.shape.height, 24 + 138)
+    }
+}
+
+final class PanelStateTests: XCTestCase {
+    func testOpensAfterTheHoverDelay() {
+        var s = PanelState()
+        XCTAssertFalse(s.sample(inCollapsed: true, inExpanded: true, isKey: false, now: 0))
+        XCTAssertFalse(s.sample(inCollapsed: true, inExpanded: true, isKey: false, now: 0.05))
+        XCTAssertTrue(s.sample(inCollapsed: true, inExpanded: true, isKey: false, now: 0.1))
+        XCTAssertEqual(s.phase, .expanded)
+    }
+
+    func testAPassingPointerDoesNotOpen() {
+        var s = PanelState()
+        s.sample(inCollapsed: true, inExpanded: true, isKey: false, now: 0)
+        s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 0.05)
+        s.sample(inCollapsed: true, inExpanded: true, isKey: false, now: 0.08)
+        XCTAssertEqual(s.phase, .collapsed)
+        XCTAssertFalse(s.idle)
+        s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 0.1)
+        XCTAssertTrue(s.idle)
+    }
+
+    func testClosesAfterThePointerStaysOut() {
+        var s = PanelState()
+        s.open()
+        XCTAssertFalse(s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 1))
+        XCTAssertFalse(s.sample(inCollapsed: false, inExpanded: true, isKey: false, now: 1.2), "back inside resets")
+        XCTAssertFalse(s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 1.3))
+        XCTAssertTrue(s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 1.6))
+        XCTAssertEqual(s.phase, .collapsed)
+    }
+
+    func testStaysOpenWhileKey() {
+        var s = PanelState()
+        s.open()
+        XCTAssertFalse(s.sample(inCollapsed: false, inExpanded: false, isKey: true, now: 0))
+        XCTAssertFalse(s.sample(inCollapsed: false, inExpanded: false, isKey: true, now: 5))
+        XCTAssertEqual(s.phase, .expanded)
+    }
+}
+
+@MainActor
+final class ModelTests: XCTestCase {
+    private func summary(_ id: String, _ state: AddonState) throws -> AddonSummary {
+        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","description":"d","state":"\#(state.rawValue)","bundled":true,"package":"/p","icon":"/p/icon.svg","badges":{},"settings":[]}"#
+        return try JSONDecoder().decode(AddonSummary.self, from: Data(json.utf8))
+    }
+
+    func testTreesNoticesAndSelection() throws {
+        let m = AppModel()
+        m.apply(.addons([try summary("a", .running), try summary("b", .disabled)]))
+        XCTAssertEqual(m.selected, "a")
+        m.apply(.tree(id: "a", tree: .column([.textInput(.init(id: "t", value: "", placeholder: nil, multiline: false, secure: false))])))
+        XCTAssertTrue(m.wantsKeyboard)
+        m.apply(.notice(id: "a", message: .init(key: "addon.failure.trap")))
+        XCTAssertNil(m.selectedTree, "a notice replaces the addon UI")
+        XCTAssertFalse(m.wantsKeyboard)
+        m.apply(.addons([try summary("a", .failed)]))
+        XCTAssertEqual(m.running.map(\.id), ["a"], "a failed addon with a notice still shows it")
+        m.apply(.notice(id: nil, message: .init(key: "storage.error.write")))
+        XCTAssertEqual(m.notices.map(\.key), ["storage.error.write"])
+    }
+
+    func testCirclesShowOnlyAssignedRunningModules() throws {
+        let m = AppModel()
+        m.apply(.addons([try summary("a", .running), try summary("b", .disabled), try summary("c", .running)]))
+        m.slots[CircleSlot.rightBottom.rawValue] = "a"
+        m.slots[CircleSlot.rightTop.rawValue] = "c"
+        m.slots[CircleSlot.bottomLeft.rawValue] = "b"
+        m.slots[CircleSlot.bottomRight.rawValue] = "c"
+        XCTAssertEqual(m.circles(CircleSlot.right).map { $0.0 }, [.rightTop, .rightBottom])
+        XCTAssertEqual(CircleSlot.settingsOrder.count, CircleSlot.allCases.count, "every slot has a picker")
+        XCTAssertEqual(m.circles(CircleSlot.bottom).map { $0.1.id }, ["c"], "a disabled module has no circle")
+        m.showingList = true
+        XCTAssertFalse(m.wantsKeyboard)
+        m.show("c")
+        XCTAssertEqual(m.selected, "c")
+        XCTAssertFalse(m.showingList)
+    }
+
+    func testOpenTabRule() throws {
+        let m = AppModel()
+        m.apply(.addons([try summary("a", .running), try summary("b", .running), try summary("c", .disabled)]))
+        m.show("b")
+        // Last: nothing changes.
+        m.panelClosed(now: 0)
+        m.panelOpened(now: 100)
+        XCTAssertEqual(m.selected, "b")
+        // A fixed module, unless reopened within keepLastFor.
+        m.openTab = OpenTab(start: .module("a"), keepLastFor: 10)
+        m.panelClosed(now: 100)
+        m.panelOpened(now: 105)
+        XCTAssertEqual(m.selected, "b", "reopened within 10 s: the last one")
+        m.panelClosed(now: 110)
+        m.panelOpened(now: 121)
+        XCTAssertEqual(m.selected, "a")
+        // The list; a module that is not running leaves the last one.
+        m.openTab = OpenTab(start: .list)
+        m.panelOpened(now: 200)
+        XCTAssertTrue(m.showingList)
+        m.show("b")
+        m.openTab = OpenTab(start: .module("c"))
+        m.panelOpened(now: 300)
+        XCTAssertEqual(m.selected, "b")
+        XCTAssertEqual(OpenTab.start(stored: OpenTab(start: .module("x.y")).stored), .module("x.y"))
+        XCTAssertEqual(OpenTab.start(stored: nil), .last)
+    }
+}

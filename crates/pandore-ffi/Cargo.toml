@@ -1,0 +1,20 @@
+[package]
+name = "pandore-ffi"
+description = "C ABI between the Pandore core and the macOS shell. Unstable 0.x ABI."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+pandore-core.workspace = true
+pandore-wasm.workspace = true
+pandore-native.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+pandore-testshell.workspace = true
