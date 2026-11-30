@@ -68,7 +68,7 @@ Capabilities and who implements what on macOS:
 
 | Capability | Provider | Needed by | Shell work |
 |---|---|---|---|
-| `storage.kv` | core | notes, metrics, AI chat | none |
+| `storage.kv` | core | notes, AI chat | none |
 | `ui.text-input` | shell | notes, AI chat | report it, and make focus work (S6) |
 | `clipboard.write` | shell service | notes, AI chat (optional) | `Clipboard` |
 | `storage.secret` | shell service | AI chat | `SecretStore` |

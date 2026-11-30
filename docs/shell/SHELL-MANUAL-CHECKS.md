@@ -49,7 +49,7 @@ at the screen. They still need the owner's result.
 | 11 | | Move the pointer quickly across the notch without stopping. | The panel does not open. | |
 | 12 | Panel closed, another app frontmost | Click the notch shape once. | The panel opens. The other app stays frontmost. | |
 | 12b | Notes, panel open | Look at the top band. | "Notes" left of the camera housing, "New" right of it, nothing hidden by the camera; the note list starts right under the band. Seen by the agent. | |
-| 12c | AI chat or metrics running | Open them. | Their title on the left of the camera housing (and "Forget key" on the right for AI chat), cut with an ellipsis if too long. | |
+| 12c | AI chat or metrics running | Open them. | AI chat: its title on the left of the camera housing and "Forget key" on the right, cut with an ellipsis if too long. Metrics: the chip on the left and the memory stick on the right, filled green, orange or red with the load. | |
 | 13 | Panel open | Click "New" once. | A note "Untitled" and a text area appear on the first click; the panel grows to fit them, no more. Seen by the agent (click through accessibility): height 112 then 216, before the minimum was raised to 152. | |
 | 14 | | Click in the text area and type two lines. | Text appears as typed; the note's button shows the first line. The menu bar still shows the other app's name. Agent: text set through accessibility updated the note title; real typing not tried. | |
 | 15 | Typing in the panel | Move the pointer out of the panel. | The panel stays open while it has the keyboard. | |

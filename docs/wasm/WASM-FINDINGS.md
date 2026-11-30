@@ -110,7 +110,7 @@ Module sizes, release, `opt-level = "s"`, LTO: notes 171,494 bytes, metrics
 | `text` | `text`, `size`, `weight`, `monospace`, `color` | none | all; `size`: metrics; `weight`: all; `color`: all | `tree::tests::color_decodes_and_ids_are_found`, metrics tree snapshot |
 | `button` | `id`, `label` | `press` | all | every reference test |
 | `text-input` | `id`, `value`, `placeholder`, `multiline`, `secure` | `change`, `submit` (`focus`, `blur` routed, unused) | notes (`multiline`), AI chat (`secure`, `submit`) | `notes_edit_copy...`, `chat_with_key` |
-| `meter` | `value` 0..1 | none | metrics | `metrics_sample_on_a_timer_and_keep_pause` |
+| `meter` | `value` 0..1 | none | metrics | `metrics_sample_on_a_timer` |
 | `spacer` | none | none | notes, AI chat | notes tree snapshot |
 | `image` | `path` | none | none (Step 3, unchanged) | Step 3 tests |
 

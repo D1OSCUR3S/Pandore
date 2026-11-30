@@ -337,7 +337,7 @@ depends on that choice.
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `storage.kv` | Persistent key-value data owned by the addon. | notes, terminal, metrics, music, AI chat | core | yes | plausible | plausible | plausible |
+| `storage.kv` | Persistent key-value data owned by the addon. | notes, terminal, music, AI chat | core | yes | plausible | plausible | plausible |
 | `storage.secret` | Store a small secret (an API key) in the OS secret store. | AI chat | shell | no | plausible (system keychain) | unknown (depends on a secret service running in the desktop session) | plausible (credential store) |
 
 #### Network

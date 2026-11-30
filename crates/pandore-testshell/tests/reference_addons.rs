@@ -114,7 +114,7 @@ fn sample(cpu: f64, used: u64, total: u64) -> MetricsSample {
 }
 
 #[test]
-fn metrics_sample_on_a_timer_and_keep_pause() {
+fn metrics_sample_on_a_timer() {
     let h = Harness::start(Options::default());
     *h.shell.metrics.sample.lock().unwrap() = sample(0.25, 4, 16);
     let request = h.install(&addon_package("metrics"), &[]);
@@ -128,7 +128,7 @@ fn metrics_sample_on_a_timer_and_keep_pause() {
     );
     assert_eq!(
         h.tree(METRICS),
-        "column\n  header\n    leading\n      image data 460 bytes size 18\n    trailing\n      image data 428 bytes size 18\n  column\n    row\n      image data 460 bytes size 16\n      text \"Processor\" small secondary\n    meter 0.25\n  column\n    row\n      image data 428 bytes size 16\n      text \"Memory\" small secondary\n    meter 0.25\n  row\n    spacer\n    button #pause \"Pause\" icon Pause\n  text \"Battery not available.\" small secondary\n"
+        "column\n  header\n    leading\n      image data 460 bytes size 18\n    trailing\n      image data 444 bytes size 18\n  row\n    row\n      image data 760 bytes size 52\n      column\n        text \"Processor\" small secondary\n        text \"25%\" large bold\n    spacer\n    row\n      image data 744 bytes size 52\n      column\n        text \"Memory\" small secondary\n        text \"25%\" large bold\n"
     );
     assert_eq!(
         h.shell.metrics.asked.lock().unwrap()[0],
@@ -136,16 +136,8 @@ fn metrics_sample_on_a_timer_and_keep_pause() {
     );
 
     *h.shell.metrics.sample.lock().unwrap() = sample(0.5, 8, 16);
-    let t = h.tree_where(METRICS, |t| t.contains("meter 0.5"));
-    assert_eq!(t.matches("meter 0.5").count(), 2, "{t}");
-
-    h.press(METRICS, "pause");
-    h.tree_where(METRICS, |t| t.contains("\"Resume\""));
-    let root = h.root.clone();
-    h.core.shutdown();
-    let h = Harness::start_at(root, Options::default());
-    let t = h.tree(METRICS);
-    assert!(t.contains("button #pause \"Resume\""), "{t}");
+    let t = h.tree_where(METRICS, |t| t.contains("\"50%\""));
+    assert_eq!(t.matches("\"50%\"").count(), 2, "{t}");
 }
 
 #[test]
