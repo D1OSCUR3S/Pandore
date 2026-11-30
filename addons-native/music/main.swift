@@ -18,9 +18,12 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+/// What the player is doing. Only `notAllowed` and `error` are shown as text.
+enum Status { case notRunning, stopped, paused, playing, notAllowed, error }
+
 /// The last state read. Touched on the work queue only.
 struct Now {
-    var status = "music.not-running"
+    var status = Status.notRunning
     var title: String?
     var artist: String?
     /// The scriptable app it was read from, or nil for the system Now Playing.
@@ -59,7 +62,7 @@ func value(_ v: String) -> [String: Any] { ["value": v] }
 func render() {
     var children: [[String: Any]] = []
     if let title = now.title {
-        let playing = now.status == "music.playing"
+        let playing = now.status == .playing
         // Closed, the wings show the cover and the bars; open, the top band does.
         var leading: [[String: Any]] = []
         if let art = artwork.data { leading.append(["type": "image", "data": art, "size": 24]) }
@@ -83,8 +86,8 @@ func render() {
     } else {
         // Same layout as a track, without header, artist or buttons.
         var info: [[String: Any]] = [["type": "text", "text": key("music.none"), "size": "large", "weight": "bold"]]
-        if now.status == "music.not-allowed" || now.status == "music.error" {
-            info.append(["type": "text", "text": key(now.status), "size": "small", "color": "secondary", "marquee": true])
+        if let problem = [Status.notAllowed: "music.not-allowed", .error: "music.error"][now.status] {
+            info.append(["type": "text", "text": key(problem), "size": "small", "color": "secondary", "marquee": true])
         }
         children.append(["type": "row", "children": [
             ["type": "image", "path": "placeholder.svg", "size": 112],
@@ -199,17 +202,17 @@ func read(_ app: String, bundle: String) -> Now {
     // Most ticks find no player open: answer without starting osascript.
     // The script still checks, in case the app quits in between.
     if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty {
-        return Now(status: "music.not-running")
+        return Now(status: .notRunning)
     }
     switch osascript(readScript(app)) {
-    case .success("not-running"): return Now(status: "music.not-running")
-    case .success("stopped"): return Now(status: "music.stopped")
+    case .success("not-running"): return Now(status: .notRunning)
+    case .success("stopped"): return Now(status: .stopped)
     case let .success(text):
         let parts = text.components(separatedBy: "\n")
-        return Now(status: parts.first == "paused" ? "music.paused" : "music.playing",
+        return Now(status: parts.first == "paused" ? .paused : .playing,
                    title: parts.count > 1 ? parts[1] : nil, artist: parts.count > 2 ? parts[2] : nil, app: app)
-    case let .failure(e) where e.number == -1743: return Now(status: "music.not-allowed")
-    case .failure: return Now(status: "music.error")
+    case let .failure(e) where e.number == -1743: return Now(status: .notAllowed)
+    case .failure: return Now(status: .error)
     }
 }
 
@@ -217,7 +220,7 @@ func refresh() {
     work.async {
         // A playing app wins, then a paused one, then the system Now Playing.
         let apps = [("Music", "com.apple.Music"), ("Spotify", "com.spotify.client")].map { read($0, bundle: $1) }
-        let found = apps.first { $0.status == "music.playing" } ?? apps.first { $0.title != nil }
+        let found = apps.first { $0.status == .playing } ?? apps.first { $0.title != nil }
         // Without a track, keep the Music app's status (not open, not allowed).
         now = found ?? systemNowPlaying() ?? apps[0]
         updateArtwork()
@@ -252,7 +255,7 @@ func systemNowPlaying(command: Int? = nil) -> Now? {
         if pair.count == 2 { fields[String(pair[0])] = String(pair[1]) }
     }
     guard let title = fields["title"], !title.isEmpty else { return nil }
-    return Now(status: fields["playing"] == "1" ? "music.playing" : "music.paused",
+    return Now(status: fields["playing"] == "1" ? .playing : .paused,
                title: title, artist: fields["artist"])
 }
 

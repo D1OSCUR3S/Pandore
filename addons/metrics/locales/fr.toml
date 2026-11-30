@@ -1,0 +1,8 @@
+"addon.name" = "Métriques"
+"addon.description" = "Charge du processeur et de la mémoire."
+"metrics.cpu" = "Processeur"
+"metrics.memory" = "Mémoire"
+"metrics.error.unavailable" = "Les métriques ne sont pas disponibles ici."
+"metrics.error.read" = "Impossible de lire les métriques."
+"settings.interval" = "Actualiser toutes les (secondes)"
+"settings.beside-notch" = "Afficher les anneaux à côté de l'encoche"
