@@ -305,6 +305,8 @@ pub struct AddonSummary {
     pub bundled: bool,
     /// The package directory, so a shell can find files a tree names (`image`).
     pub package: String,
+    /// Full path of the addon's SVG icon, drawn in its circle.
+    pub icon: String,
     pub badges: BTreeMap<Os, Badge>,
     /// Installed addons: each optional capability and whether it is granted,
     /// so the user can change it later (`ShellInput::SetOptional`).

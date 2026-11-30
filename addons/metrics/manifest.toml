@@ -2,6 +2,7 @@ manifest_version = 1
 id = "org.pandore.metrics"
 version = "0.1.0"
 name = "addon.name"
+icon = "icon.svg"
 description = "addon.description"
 license = "MIT"
 tier = "wasm"

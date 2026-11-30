@@ -16,6 +16,7 @@ fn package() -> PathBuf {
     std::fs::create_dir_all(dst.join("locales")).unwrap();
     std::fs::create_dir_all(dst.join("bin")).unwrap();
     std::fs::copy(src.join("manifest.toml"), dst.join("manifest.toml")).unwrap();
+    std::fs::copy(src.join("icon.svg"), dst.join("icon.svg")).unwrap();
     for f in ["en.toml", "fr.toml"] {
         std::fs::copy(src.join("locales").join(f), dst.join("locales").join(f)).unwrap();
     }

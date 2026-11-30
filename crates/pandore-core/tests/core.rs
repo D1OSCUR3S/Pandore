@@ -226,6 +226,11 @@ fn temp(name: &str) -> PathBuf {
 fn package(dir: &Path, id: &str, tier: Tier) -> PathBuf {
     let p = dir.join(id);
     std::fs::create_dir_all(p.join("locales")).unwrap();
+    std::fs::write(
+        p.join("icon.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    )
+    .unwrap();
     std::fs::write(p.join("locales/en.toml"), "\"addon.name\" = \"Counter\"\ntitle = \"Counter\"\nadd = \"Add one\"\nwhy = \"Copy the count\"\n").unwrap();
     std::fs::write(
         p.join("locales/fr.toml"),
@@ -243,7 +248,7 @@ fn package(dir: &Path, id: &str, tier: Tier) -> PathBuf {
         }
     };
     let manifest = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"addon.name\"\napi = \"^0.1\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"addon.name\"\nicon = \"icon.svg\"\napi = \"^0.1\"\n\
          [capabilities]\nrequired = [{{ name = \"storage.kv\" }}]\n\
          optional = [{{ name = \"clipboard.write\", reason = \"why\" }}, {{ name = \"power.battery\" }}]\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n{tier_fields}"

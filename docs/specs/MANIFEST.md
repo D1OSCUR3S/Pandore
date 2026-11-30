@@ -124,6 +124,7 @@ All fields apply to both tiers unless the "Tier" column says otherwise.
 | `authors` | no | both | Author names as declared. | List of plain text. Shown as declared, marked unverified. |
 | `license` | no | both | License of the addon. | An SPDX license expression. |
 | `homepage` | no | both | Link given by the author. | An `https` URL. Shown, never trusted. |
+| `icon` | yes | both | Icon shown in the addon's circle around the panel. A monochrome SVG: shells draw it as a template, in their own colour. | Relative path inside the package to an existing `.svg` file of at most 64 KiB. |
 | `tier` | yes | both | `wasm` or `native`. | One of the two values. |
 | `api` | yes | both | Range of host API versions the addon works with. | A semver range with an upper bound below the next major version. A range that allows every major is rejected. |
 | `capabilities.required` | no | both | Capabilities the addon cannot run without. | List of capability entries. Default empty. |

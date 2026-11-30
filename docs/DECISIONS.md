@@ -117,6 +117,9 @@ These ideas are still valid. Their details are written in
   guard per tier. What it marks "proposed" in those sections is decided.
 - The manifest file format is TOML. The manifest is `manifest.toml` at the root
   of the package.
+- Every addon ships an icon: the required manifest field `icon` names a
+  monochrome SVG file inside the package, at most 64 KiB. Shells draw it as a
+  template in the addon's circle.
 - Still open: what the spec marks "to validate by spike" or "unverified", and the
   questions in its section 8 other than the manifest file format.
 
@@ -285,7 +288,8 @@ has results.
 - The HTTP transport refuses redirects; the addon receives the 3xx response.
 - The panel opens on hover or on a click on the notch. There is no menu bar
   item. Circles around the open panel open the settings, the list of running
-  addons, and the addons the user assigns to them.
+  addons, and the addons the user assigns to them. A circle shows the addon's
+  icon. Only an enabled addon can be assigned to a circle.
 - Full screen: the panel hides only on a display without a notch.
 - Screen lock, screen saver and Mission Control get no handling: no documented
   notification exists.

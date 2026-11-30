@@ -272,7 +272,7 @@ final class PanelStateTests: XCTestCase {
 @MainActor
 final class ModelTests: XCTestCase {
     private func summary(_ id: String, _ state: AddonState) throws -> AddonSummary {
-        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","state":"\#(state.rawValue)","bundled":true,"package":"/p","badges":{},"optional":[]}"#
+        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","state":"\#(state.rawValue)","bundled":true,"package":"/p","icon":"/p/icon.svg","badges":{},"optional":[]}"#
         return try JSONDecoder().decode(AddonSummary.self, from: Data(json.utf8))
     }
 

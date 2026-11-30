@@ -182,8 +182,7 @@ private struct SlotCircle: View {
                 if let addon {
                     Circle().fill(.black)
                     Circle().strokeBorder(Color.accentColor, lineWidth: choosing ? 2 : 0)
-                    Text(verbatim: String(addon.name.prefix(1))).font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
+                    AddonIcon(addon: addon, size: 14).foregroundStyle(.white)
                 } else {
                     Circle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                     Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.accentColor)
@@ -200,27 +199,34 @@ private struct SlotCircle: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: L.text(slot.key)).font(.headline).padding(.bottom, 6)
                 choice(nil, L.text("shell.settings.none"))
-                ForEach(model.addons) { choice($0.id, $0.name) }
+                ForEach(model.addons) { addon in
+                    // A disabled module cannot be placed: its circle would not be drawn.
+                    choice(addon.id, addon.name, addon: addon,
+                           enabled: addon.state == .running || addon.state == .starting)
+                }
             }
             .padding(12)
             .frame(minWidth: 200, alignment: .leading)
         }
     }
 
-    private func choice(_ id: String?, _ name: String) -> some View {
+    private func choice(_ id: String?, _ name: String, addon: AddonSummary? = nil, enabled: Bool = true) -> some View {
         Button {
             setSlot(slot, id)
             choosing = false
         } label: {
             HStack {
+                if let addon { AddonIcon(addon: addon, size: 14) }
                 Text(verbatim: name)
                 Spacer()
+                if !enabled { Text(verbatim: L.text(addon?.state.key ?? "")).foregroundStyle(.secondary) }
                 if model.slots[slot.rawValue] == id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(!enabled)
         .accessibilityAddTraits(model.slots[slot.rawValue] == id ? .isSelected : [])
     }
 }

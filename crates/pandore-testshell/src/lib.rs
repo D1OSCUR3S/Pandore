@@ -556,6 +556,7 @@ pub fn addon_package(name: &str) -> PathBuf {
     let dst = temp(&format!("pkg-{name}")).join(name);
     std::fs::create_dir_all(dst.join("locales")).unwrap();
     std::fs::copy(src.join("manifest.toml"), dst.join("manifest.toml")).unwrap();
+    std::fs::copy(src.join("icon.svg"), dst.join("icon.svg")).unwrap();
     for f in std::fs::read_dir(src.join("locales")).unwrap() {
         let f = f.unwrap().path();
         std::fs::copy(&f, dst.join("locales").join(f.file_name().unwrap())).unwrap();
@@ -572,9 +573,14 @@ pub fn wat_package(id: &str, wat: &str, required: &str, optional: &str) -> PathB
     let p = temp("wat").join(id);
     std::fs::create_dir_all(p.join("locales")).unwrap();
     std::fs::write(p.join("locales/en.toml"), "name = \"Test\"\n").unwrap();
+    std::fs::write(
+        p.join("icon.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    )
+    .unwrap();
     std::fs::write(p.join("addon.wasm"), wat::parse_str(wat).unwrap()).unwrap();
     let manifest = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\ntier = \"wasm\"\napi = \">=0.1.0, <0.2.0\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\nicon = \"icon.svg\"\ntier = \"wasm\"\napi = \">=0.1.0, <0.2.0\"\n\
          [capabilities]\nrequired = [{required}]\noptional = [{optional}]\n[entry]\nmodule = \"addon.wasm\"\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"
     );
@@ -590,10 +596,15 @@ pub fn native_package(id: &str, binary: &Path, required: &str, optional: &str) -
     std::fs::create_dir_all(p.join("locales")).unwrap();
     std::fs::create_dir_all(p.join("bin")).unwrap();
     std::fs::write(p.join("locales/en.toml"), "name = \"Test\"\n").unwrap();
+    std::fs::write(
+        p.join("icon.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    )
+    .unwrap();
     std::fs::copy(binary, p.join("bin/addon"))
         .unwrap_or_else(|e| panic!("{}: {e}", binary.display()));
     let manifest = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\ntier = \"native\"\napi = \">=0.1.0, <0.2.0\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\nicon = \"icon.svg\"\ntier = \"native\"\napi = \">=0.1.0, <0.2.0\"\n\
          [capabilities]\nrequired = [{required}]\noptional = [{optional}]\n\
          [[binaries]]\nos = \"macos\"\narch = \"arm64\"\npath = \"bin/addon\"\nentry = \"pandore-process-1\"\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"

@@ -36,7 +36,7 @@ package_addon() {
     module=$(sed -n 's/^module = "\(.*\)"/\1/p' "$src/manifest.toml")
     dest="$APP/Contents/Resources/addons/$name"
     mkdir -p "$dest"
-    cp "$src/manifest.toml" "$dest/"
+    cp "$src/manifest.toml" "$src/icon.svg" "$dest/"
     cp -R "$src/locales" "$dest/"
     cp "$ROOT/addons/target/wasm32-unknown-unknown/release/$module" "$dest/$module"
 }
@@ -59,7 +59,7 @@ native() {
     for name in terminal music; do
         src="$ROOT/addons-native/$name"
         mkdir -p "$NATIVE/$name/bin"
-        cp "$src/manifest.toml" "$NATIVE/$name/"
+        cp "$src/manifest.toml" "$src/icon.svg" "$NATIVE/$name/"
         cp -R "$src/locales" "$NATIVE/$name/"
     done
     cp "$ROOT/target/release/pandore-terminal" "$NATIVE/terminal/bin/"
