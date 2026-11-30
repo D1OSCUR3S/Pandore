@@ -108,7 +108,7 @@ struct NotchRootView: View {
 
     private var context: TreeContext? {
         guard let id = model.selected, let addon = model.addons.first(where: { $0.id == id }) else { return nil }
-        return TreeContext(addonName: addon.name, package: addon.package) { event in
+        return TreeContext(addonID: id, addonName: addon.name, package: addon.package) { event in
             send(.widget(id: id, event: event))
         }
     }
@@ -117,10 +117,12 @@ struct NotchRootView: View {
     /// its trailing nodes right of it, one line each, cut when too long.
     /// Closed, the band is the wings; open, it spans the shape.
     @ViewBuilder private var band: some View {
-        if let header = split?.header, let cx = context {
-            let compact = NotchGeometry.wing(for: header) == NotchGeometry.compactWing
+        let openOnly = model.shownTree?.headerOpenOnly ?? false
+        if let header = split?.header, let cx = context, layout.isOpen || !openOnly {
+            let wing = NotchGeometry.wing(for: openOnly ? nil : header)
+            let compact = wing == NotchGeometry.compactWing
             let pad: CGFloat = layout.isOpen ? 16 : compact ? 6 : 10
-            let housing = layout.collapsed.width - 2 * NotchGeometry.wing(for: header)
+            let housing = layout.collapsed.width - 2 * wing
             let side = max(0, (shape.width - housing) / 2 - pad - (compact ? 4 : 8))
             // Open, when the leading side held only the cover and it moved
             // to the body, the visualizer fills both sides of the housing.

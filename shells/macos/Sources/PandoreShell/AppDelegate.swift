@@ -49,9 +49,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func received(_ message: ShellMessage) {
+        // Terminal output is frequent and changes no model state.
+        if case let .terminal(id, node, data) = message {
+            return Terminals.shared.feed(addon: id, node: node, data: data)
+        }
+        if case let .terminalClosed(id, node) = message {
+            return Terminals.shared.close(addon: id, node: node)
+        }
         switch message {
         case let .addons(list):
             log.notice("addons: \(list.map { "\($0.id)=\($0.state.rawValue)" }.joined(separator: " "))")
+            Terminals.shared.keep(running: Set(list.filter { $0.state == .running || $0.state == .starting }.map(\.id)))
         case let .tree(id, _): log.debug("tree from \(id)")
         case let .notice(id, m): log.notice("notice \(id ?? "-"): \(m.key)")
         default: break

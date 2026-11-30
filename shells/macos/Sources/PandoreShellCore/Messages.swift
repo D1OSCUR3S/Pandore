@@ -227,17 +227,23 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
     case notice(id: String?, message: HostMessage)
     /// The core forgot an imported addon and deleted its data.
     case uninstalled(id: String)
+    /// Output for the `terminal` node `node` of addon `id`, in order.
+    case terminal(id: String, node: String, data: String)
+    /// The addon closed that terminal: its screen goes.
+    case terminalClosed(id: String, node: String)
 
     enum Tag: String, CodingKey {
         case addons = "Addons", confirmationRequest = "ConfirmationRequest"
         case importRejected = "ImportRejected", tree = "Tree", notice = "Notice"
-        case uninstalled = "Uninstalled"
+        case uninstalled = "Uninstalled", terminal = "Terminal", terminalClosed = "TerminalClosed"
     }
 
     private struct Rejected: Decodable { let errors: [HostMessage] }
     private struct TreeBody: Decodable { let id: String; let tree: Node }
     private struct NoticeBody: Decodable { let id: String?; let message: HostMessage }
     private struct UninstalledBody: Decodable { let id: String }
+    private struct TerminalBody: Decodable { let id: String; let node: String; let data: String }
+    private struct TerminalClosedBody: Decodable { let id: String; let node: String }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Tag.self)
@@ -258,6 +264,12 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
         case .uninstalled:
             let b = try c.decode(UninstalledBody.self, forKey: tag)
             self = .uninstalled(id: b.id)
+        case .terminal:
+            let b = try c.decode(TerminalBody.self, forKey: tag)
+            self = .terminal(id: b.id, node: b.node, data: b.data)
+        case .terminalClosed:
+            let b = try c.decode(TerminalClosedBody.self, forKey: tag)
+            self = .terminalClosed(id: b.id, node: b.node)
         }
     }
 
@@ -268,7 +280,7 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
 
 // MARK: - Inputs
 
-public enum WidgetEventKind: String, Encodable, Sendable { case press, change, submit, focus, blur }
+public enum WidgetEventKind: String, Encodable, Sendable { case press, change, submit, focus, blur, input, resize }
 
 public struct WidgetEvent: Encodable, Equatable, Sendable {
     public let node: String

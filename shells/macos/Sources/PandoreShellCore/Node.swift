@@ -31,6 +31,8 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     /// `icon`, if set, is a named symbol (`ButtonIcon` in the core); drawn instead of the label.
     case button(id: String, label: String, icon: String?)
     case textInput(TextInput)
+    /// A terminal the shell draws; output comes as `ShellMessage.terminal`.
+    case terminal(id: String)
     /// A package file (`path`) or base64 bytes (`data`); a square of `size` points if set.
     case image(path: String?, data: String?, size: Double?)
     case meter(Double)
@@ -40,11 +42,12 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     case wave(level: Double)
     case spacer
     /// Either side of the camera housing, in the top band of the panel.
-    case header(leading: [Node], trailing: [Node])
+    /// `openOnly`: shown only in the open panel, so the closed notch has no wings.
+    case header(leading: [Node], trailing: [Node], openOnly: Bool = false)
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee, level
+        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee, level, openOnly = "open_only"
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,6 +56,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         case "column": self = .column(try c.decode([Node].self, forKey: .children))
         case "row": self = .row(try c.decode([Node].self, forKey: .children))
         case "scroll": self = .scroll(try c.decode(Node.self, forKey: .child))
+        case "terminal": self = .terminal(id: try c.decode(String.self, forKey: .id))
         case "text":
             self = .text(try c.decode(String.self, forKey: .text), TextStyle(
                 size: try c.decode(TextSize.self, forKey: .size),
@@ -81,11 +85,24 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         case "spacer": self = .spacer
         case "header":
             self = .header(leading: try c.decode([Node].self, forKey: .leading),
-                           trailing: try c.decode([Node].self, forKey: .trailing))
+                           trailing: try c.decode([Node].self, forKey: .trailing),
+                           openOnly: try c.decodeIfPresent(Bool.self, forKey: .openOnly) ?? false)
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c,
                                                    debugDescription: "unknown node \(other)")
         }
+    }
+
+    /// Whether the root column's header shows only in the open panel.
+    public var headerOpenOnly: Bool {
+        guard case let .column(children) = self else { return false }
+        return children.contains { if case .header(_, _, true) = $0 { true } else { false } }
+    }
+
+    /// The header drawn beside the notch while it is closed: none for an
+    /// open-only header.
+    public var wingHeader: (leading: [Node], trailing: [Node])? {
+        headerOpenOnly ? nil : splitHeader.header
     }
 
     /// The root column's header, if any, and the tree without it. The core
@@ -93,7 +110,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     public var splitHeader: (header: (leading: [Node], trailing: [Node])?, body: Node) {
         guard case let .column(children) = self,
               let i = children.firstIndex(where: { if case .header = $0 { true } else { false } }),
-              case let .header(leading, trailing) = children[i]
+              case let .header(leading, trailing, _) = children[i]
         else { return (nil, self) }
         var rest = children
         rest.remove(at: i)
@@ -103,9 +120,9 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     /// Whether the tree has a text field, so the panel may take the keyboard.
     public var hasTextInput: Bool {
         switch self {
-        case .textInput: return true
+        case .textInput, .terminal: return true
         case let .column(c), let .row(c): return c.contains { $0.hasTextInput }
-        case let .header(l, t): return (l + t).contains { $0.hasTextInput }
+        case let .header(l, t, _): return (l + t).contains { $0.hasTextInput }
         case let .scroll(child): return child.hasTextInput
         default: return false
         }

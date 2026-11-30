@@ -13,8 +13,8 @@ APP="$SHELL_DIR/build/Pandore.app"
 BRAND="$ROOT/docs/assets/brand"
 # Addons shipped inside the app (docs/DECISIONS.md, "macOS shell from Step 5").
 BUNDLED="notes metrics"
-# Native addons shipped inside the app too (DECISIONS.md, music bundled).
-BUNDLED_NATIVE="music"
+# Native addons shipped inside the app too (DECISIONS.md, music and terminal bundled).
+BUNDLED_NATIVE="music terminal"
 
 core() {
     echo "== core bridge (static library)"
@@ -45,7 +45,7 @@ package_addon() {
 }
 
 # Native reference addons (docs/DECISIONS.md, "Native tier from Step 6"), assembled
-# as packages. Terminal is imported; music is also copied into the app
+# as packages. Music and terminal are also copied into the app
 # (BUNDLED_NATIVE). Their binaries keep the linker's ad hoc signature.
 NATIVE="$SHELL_DIR/build/native"
 

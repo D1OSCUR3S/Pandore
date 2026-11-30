@@ -4,6 +4,7 @@ import SwiftUI
 
 /// What a node needs from its surroundings.
 struct TreeContext {
+    let addonID: String
     let addonName: String
     let package: String
     let send: (WidgetEvent) -> Void
@@ -43,6 +44,8 @@ struct NodeView: View {
             }
         case let .textInput(input):
             TextInputView(input: input, cx: cx).id(input.id)
+        case let .terminal(id):
+            TerminalNode(addon: cx.addonID, node: id, send: cx.send)
         case let .image(path, data, size):
             ImageNode(path: path, data: data, size: size.map { CGFloat($0) }, cx: cx)
         case let .visualizer(active):
@@ -55,7 +58,7 @@ struct NodeView: View {
                 .accessibilityValue(Text(verbatim: L.text("shell.meter.value", [("percent", "\(Int((value * 100).rounded()))")])))
         case .spacer:
             Spacer(minLength: 0).accessibilityHidden(true)
-        case let .header(leading, trailing):
+        case let .header(leading, trailing, _):
             // Shown in the top band by the panel; the core refuses it elsewhere.
             HStack(spacing: 8) { kids(leading); Spacer(minLength: 0); kids(trailing) }
                 .environment(\.inColumn, false)
@@ -315,7 +318,8 @@ private struct IconButton: View {
     static let symbols = ["play": "play.fill", "pause": "pause.fill",
                           "previous": "backward.fill", "next": "forward.fill",
                           "add": "plus", "back": "chevron.left", "copy": "doc.on.doc",
-                          "delete": "trash", "pin": "pin", "unpin": "pin.fill"]
+                          "delete": "trash", "pin": "pin", "unpin": "pin.fill",
+                          "restart": "arrow.clockwise", "forward": "chevron.right"]
     let symbol: String
     let label: String
     let prominent: Bool

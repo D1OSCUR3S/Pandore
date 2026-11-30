@@ -198,3 +198,23 @@ public struct PanelState: Equatable, Sendable {
         outsideSince = nil
     }
 }
+
+/// How many rows the `terminal` node shows: as few as its content needs, at
+/// least `minRows`, at most `maxRows`, so the panel opens small and grows.
+public enum TerminalRows {
+    public static let minRows = 6
+
+    /// `thumb` is the scroller's share of the content (rows / all lines), 0
+    /// on the alternate screen, where a full-screen program wants every row.
+    /// `lastUsedRow` is the last visible row with text, or the cursor's.
+    public static func needed(rows: Int, thumb: Double, lastUsedRow: Int, maxRows: Int) -> Int {
+        let want: Int
+        if thumb <= 0 {
+            want = maxRows
+        } else {
+            let lines = Int((Double(rows) / thumb).rounded())
+            want = lines > rows ? lines : lastUsedRow + 1
+        }
+        return min(max(want, minRows), max(maxRows, minRows))
+    }
+}

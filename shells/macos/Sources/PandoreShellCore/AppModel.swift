@@ -46,6 +46,9 @@ public final class AppModel {
             trees[id] = nil
             addonNotices[id] = nil
             slots = slots.map { $0 == id ? nil : $0 }
+        case .terminal, .terminalClosed:
+            // Fed straight to the terminal view by the shell, not kept here.
+            break
         }
     }
 

@@ -101,6 +101,30 @@ final class MessageTests: XCTestCase {
         ]))
     }
 
+    func testTerminalNodeAndOutputDecode() throws {
+        let tree = #"{"Tree":{"id":"a","tree":{"type":"column","children":[{"type":"terminal","id":"term"}]}}}"#
+        guard case let .tree(_, node) = try ShellMessage.decode(Data(tree.utf8)) else { return XCTFail() }
+        XCTAssertEqual(node, .column([.terminal(id: "term")]))
+        XCTAssertTrue(node.hasTextInput)
+        let out = #"{"Terminal":{"id":"a","node":"term","data":"\u001b[1mhi"}}"#
+        XCTAssertEqual(try ShellMessage.decode(Data(out.utf8)), .terminal(id: "a", node: "term", data: "\u{1b}[1mhi"))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let keys = try encoder.encode(WidgetEvent(node: "term", kind: .resize, value: "80x24"))
+        XCTAssertEqual(String(decoding: keys, as: UTF8.self), #"{"kind":"resize","node":"term","value":"80x24"}"#)
+    }
+
+    func testAnOpenOnlyHeaderHasNoWings() throws {
+        let json = #"{"Tree":{"id":"a","tree":{"type":"column","children":[{"type":"header","leading":[{"type":"button","id":"add","label":"New","icon":"add"}],"trailing":[],"open_only":true},{"type":"terminal","id":"term-1"}]}}}"#
+        guard case let .tree(_, tree) = try ShellMessage.decode(Data(json.utf8)) else { return XCTFail() }
+        XCTAssertTrue(tree.headerOpenOnly)
+        XCTAssertNotNil(tree.splitHeader.header)
+        XCTAssertNil(tree.wingHeader)
+        XCTAssertEqual(NotchGeometry.wing(for: tree.wingHeader), 0)
+        let closed = #"{"TerminalClosed":{"id":"a","node":"term-1"}}"#
+        XCTAssertEqual(try ShellMessage.decode(Data(closed.utf8)), .terminalClosed(id: "a", node: "term-1"))
+    }
+
     func testATreeWithoutHeaderIsKeptWhole() {
         let tree = Node.column([.spacer])
         XCTAssertNil(tree.splitHeader.header)
@@ -139,6 +163,20 @@ final class InputTests: XCTestCase {
                        ["Enable": ["id": "a", "warning_acknowledged": true]])
         XCTAssertEqual(try object(.importPackage(path: "/p", source: "/p")), ["Import": ["package": "/p", "source": "/p"]])
         XCTAssertEqual(try object(.disable(id: "a")), ["Disable": ["id": "a"]])
+    }
+}
+
+final class TerminalRowsTests: XCTestCase {
+    func testStartsSmallGrowsWithContentAndStopsAtTheMaximum() {
+        // A prompt on the first row: the minimum.
+        XCTAssertEqual(TerminalRows.needed(rows: 6, thumb: 1, lastUsedRow: 0, maxRows: 20), 6)
+        // Text down to row 8 of 10, nothing scrolled off: 9 rows.
+        XCTAssertEqual(TerminalRows.needed(rows: 10, thumb: 1, lastUsedRow: 8, maxRows: 20), 9)
+        // 6 rows showing 15 lines: grow to 15, then no further than the maximum.
+        XCTAssertEqual(TerminalRows.needed(rows: 6, thumb: 0.4, lastUsedRow: 5, maxRows: 20), 15)
+        XCTAssertEqual(TerminalRows.needed(rows: 6, thumb: 0.1, lastUsedRow: 5, maxRows: 20), 20)
+        // A full-screen program (alternate screen): every row.
+        XCTAssertEqual(TerminalRows.needed(rows: 6, thumb: 0, lastUsedRow: 0, maxRows: 20), 20)
     }
 }
 
