@@ -166,6 +166,13 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(NotchGeometry.collapsed(on: notch), CGRect(x: 645.5, y: 924, width: 179, height: 32))
     }
 
+    func testWingsWidenTheClosedShapeEvenly() {
+        let w = NotchGeometry.wing
+        XCTAssertEqual(NotchGeometry.collapsed(on: notch, wings: true),
+                       CGRect(x: 645.5 - w, y: 924, width: 179 + 2 * w, height: 32))
+        XCTAssertEqual(NotchGeometry.collapsed(on: external, wings: true).midX, external.frame.midX)
+    }
+
     func testFallbackShapeOnAScreenWithoutNotch() {
         XCTAssertEqual(NotchGeometry.collapsed(on: external), CGRect(x: 2340, y: 1055, width: 180, height: 25))
     }
@@ -184,10 +191,10 @@ final class GeometryTests: XCTestCase {
 
     func testOpenPanelFitsItsContentUpToAMaximum() {
         let small = NotchGeometry.open(on: notch, contentHeight: 20, bottomCircles: 0)
-        // Short content: the minimum, with as much room under the second
+        // Short content: the minimum, with as much room under the third
         // circle as above the first one.
-        XCTAssertEqual(small.shape.height, 152)
-        XCTAssertEqual(small.shape.height - (small.left[1].y + NotchGeometry.circle / 2),
+        XCTAssertEqual(small.shape.height, 180)
+        XCTAssertEqual(small.shape.height - (small.left[2].y + NotchGeometry.circle / 2),
                        small.left[0].y - NotchGeometry.circle / 2)
         let mid = NotchGeometry.open(on: notch, contentHeight: 200, bottomCircles: 0)
         XCTAssertEqual(mid.shape.height, 32 + 200 + NotchGeometry.bottomPadding)
@@ -195,7 +202,7 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(big.shape.height, 400)
         XCTAssertEqual(big.shape.maxY, notch.frame.maxY)
         XCTAssertEqual(big.shape.midX, NotchGeometry.collapsed(on: notch).midX, "grows evenly from the notch")
-        XCTAssertEqual(big.shape.width, 480)
+        XCTAssertEqual(big.shape.width, 560)
     }
 
     func testCirclesSitBesideAndUnderTheShape() {
@@ -203,9 +210,9 @@ final class GeometryTests: XCTestCase {
         let d = NotchGeometry.circle, gap = NotchGeometry.gap
         XCTAssertEqual(o.window.width, o.shape.width + 2 * (d + gap))
         XCTAssertEqual(o.window.height, o.shape.height + gap + d)
-        XCTAssertEqual(o.left.map(\.x), [d / 2, d / 2])
-        XCTAssertEqual(o.right.map(\.x), [o.window.width - d / 2, o.window.width - d / 2])
-        XCTAssertEqual(o.left[0].y, 32 + gap + d / 2, "under the notch line, not over the menu bar")
+        XCTAssertEqual(o.left.map(\.x), [d / 2, d / 2, d / 2])
+        XCTAssertEqual(o.right.map(\.x), Array(repeating: o.window.width - d / 2, count: 3))
+        XCTAssertEqual(o.left.map(\.y), [gap + d / 2, 2 * gap + 1.5 * d, 3 * gap + 2.5 * d], "from the top of the screen")
         XCTAssertEqual(o.bottom.map(\.x), [o.window.width / 2 - d - gap, o.window.width / 2, o.window.width / 2 + d + gap])
         XCTAssertTrue(o.bottom.allSatisfy { $0.y == o.shape.height + gap + d / 2 })
         let none = NotchGeometry.open(on: notch, contentHeight: 150, bottomCircles: 0)
@@ -288,9 +295,11 @@ final class ModelTests: XCTestCase {
         let m = AppModel()
         m.apply(.addons([try summary("a", .running), try summary("b", .disabled), try summary("c", .running)]))
         m.slots[CircleSlot.rightBottom.rawValue] = "a"
+        m.slots[CircleSlot.rightTop.rawValue] = "c"
         m.slots[CircleSlot.bottomLeft.rawValue] = "b"
         m.slots[CircleSlot.bottomRight.rawValue] = "c"
-        XCTAssertEqual(m.circles(CircleSlot.right).map { $0.0 }, [.rightBottom])
+        XCTAssertEqual(m.circles(CircleSlot.right).map { $0.0 }, [.rightTop, .rightBottom])
+        XCTAssertEqual(CircleSlot.settingsOrder.count, CircleSlot.allCases.count, "every slot has a picker")
         XCTAssertEqual(m.circles(CircleSlot.bottom).map { $0.1.id }, ["c"], "a disabled module has no circle")
         m.showingList = true
         XCTAssertFalse(m.wantsKeyboard)

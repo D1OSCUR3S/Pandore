@@ -93,7 +93,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                     setSlot: { [weak self] slot, id in self?.setSlot(slot, id) },
                                     importAddon: { [weak self] in self?.importAddon() },
                                     quit: { NSApp.terminate(nil) })
-            settingsWindow = window(L.text("shell.settings.title"), view)
+            let w = window(L.text("shell.settings.title"), view)
+            // The sidebar runs under a unified title bar.
+            w.styleMask.insert(.fullSizeContentView)
+            w.toolbar = NSToolbar()
+            w.toolbarStyle = .unified
+            settingsWindow = w
         }
         present(settingsWindow!)
     }

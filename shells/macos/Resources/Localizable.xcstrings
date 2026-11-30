@@ -2874,6 +2874,23 @@
         }
       }
     },
+    "shell.settings.circles.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click a circle to choose the module it opens. The two upper left circles always open the settings and the module list."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur un cercle pour choisir le module qu’il ouvre. Les deux cercles en haut à gauche ouvrent toujours les réglages et la liste des modules."
+          }
+        }
+      }
+    },
     "shell.settings.none": {
       "extractionState": "manual",
       "localizations": {
@@ -2887,6 +2904,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun"
+          }
+        }
+      }
+    },
+    "shell.settings.page.notch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notch"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encoche"
           }
         }
       }
@@ -3027,6 +3061,23 @@
         }
       }
     },
+    "shell.slot.left-bottom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left, bottom"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche, en bas"
+          }
+        }
+      }
+    },
     "shell.slot.right-bottom": {
       "extractionState": "manual",
       "localizations": {
@@ -3040,6 +3091,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Droite, en bas"
+          }
+        }
+      }
+    },
+    "shell.slot.right-middle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right, middle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droite, au milieu"
           }
         }
       }

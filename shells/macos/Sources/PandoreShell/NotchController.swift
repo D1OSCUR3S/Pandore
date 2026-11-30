@@ -11,6 +11,9 @@ final class PanelLayout {
     var collapsed: CGRect = .zero
     var open = OpenLayout(shape: .zero, window: .zero, left: [], right: [], bottom: [])
     var isOpen = false
+    /// The content and the circles are shown. Follows `isOpen`, slightly
+    /// later on opening and earlier on closing.
+    var showsContent = false
     /// Height of what the panel shows, measured by the view.
     @ObservationIgnored var contentHeight: CGFloat = 0 {
         didSet { if abs(contentHeight - oldValue) > 0.5 { onContentHeight?() } }
@@ -70,10 +73,44 @@ final class NotchController {
     /// and the bottom row of circles with the running addons.
     func modelChanged() {
         updateKey()
-        if let screen, openLayout(on: screen) != layout.open { resize() }
+        guard let screen else { return }
+        if openLayout(on: screen) != layout.open { resize() }
+        updateWings(on: screen)
     }
 
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Opening: a spring with little bounce. Closing is quicker and does not bounce.
+    private static let openMotion = Animation.spring(duration: 0.34, bounce: 0.1)
+    private static let closeMotion = Animation.easeIn(duration: 0.2)
+
+    /// The shown module has a header, drawn in wings beside the notch.
+    private var hasWings: Bool { model.shownTree?.splitHeader.header != nil }
+
+    /// The header appeared or went away: the closed shape grows or loses its
+    /// wings. The window grows before the shape and shrinks after it.
+    private func updateWings(on screen: ScreenInfo) {
+        let next = NotchGeometry.collapsed(on: screen, wings: hasWings)
+        guard next != layout.collapsed else { return }
+        // Open or closing: the closed shape is only a target, no window change.
+        guard state.phase == .collapsed, !layout.isOpen else {
+            layout.collapsed = next
+            return
+        }
+        let grows = next.width > layout.collapsed.width
+        if reduceMotion {
+            layout.collapsed = next
+            setFrame(next)
+            return
+        }
+        if grows { setFrame(next) }
+        afterWindowChange { [weak self] in
+            withAnimation(Self.openMotion) { self?.layout.collapsed = next } completion: {
+                guard let self, !grows, self.state.phase == .collapsed, !self.layout.isOpen else { return }
+                self.setFrame(self.layout.collapsed)
+            }
+        }
+    }
 
     private func openLayout(on screen: ScreenInfo) -> OpenLayout {
         NotchGeometry.open(on: screen, contentHeight: layout.contentHeight,
@@ -110,15 +147,19 @@ final class NotchController {
     private func apply() {
         guard let screen else { return }
         let open = state.phase == .expanded
-        let collapsed = NotchGeometry.collapsed(on: screen)
-        layout.collapsed = collapsed
+        layout.collapsed = NotchGeometry.collapsed(on: screen, wings: hasWings)
         if open {
             layout.open = openLayout(on: screen)
             setFrame(layout.open.window)
-            if reduceMotion { layout.isOpen = true } else {
+            if reduceMotion {
+                layout.isOpen = true
+                layout.showsContent = true
+            } else {
                 afterWindowChange { [weak self] in
                     guard let self, self.state.phase == .expanded else { return }
-                    withAnimation(.easeOut(duration: 0.25)) { self.layout.isOpen = true }
+                    // The shape first, then the content and the circles.
+                    withAnimation(Self.openMotion) { self.layout.isOpen = true }
+                    withAnimation(.easeOut(duration: 0.2).delay(0.12)) { self.layout.showsContent = true }
                 }
             }
             installMonitors()
@@ -127,16 +168,19 @@ final class NotchController {
             removeMonitors()
             let shrink = { [weak self] in
                 guard let self, self.state.phase == .collapsed else { return }
-                self.setFrame(collapsed)
+                self.setFrame(self.layout.collapsed)
                 // After the animation, so giving the keyboard back does not
                 // cut it short.
                 self.updateKey()
             }
             if reduceMotion || !layout.isOpen {
                 layout.isOpen = false
+                layout.showsContent = false
                 shrink()
             } else {
-                withAnimation(.easeIn(duration: 0.2)) { layout.isOpen = false } completion: { shrink() }
+                // The content leaves first, then the shape shrinks.
+                withAnimation(.easeOut(duration: 0.08)) { layout.showsContent = false }
+                withAnimation(Self.closeMotion.delay(0.06)) { layout.isOpen = false } completion: { shrink() }
             }
             return
         }
@@ -181,11 +225,11 @@ final class NotchController {
     }
 
     private func sample() {
-        guard let screen else { return }
+        guard screen != nil else { return }
         let p = NSEvent.mouseLocation
         // 1 point of slack at the edges, so the top edge of the screen counts.
         let inside = { (r: CGRect) in r.insetBy(dx: -1, dy: -1).contains(p) }
-        let changed = state.sample(inCollapsed: inside(NotchGeometry.collapsed(on: screen)),
+        let changed = state.sample(inCollapsed: inside(layout.collapsed),
                                    inExpanded: inside(layout.open.window),
                                    isKey: panel.isKeyWindow,
                                    now: ProcessInfo.processInfo.systemUptime)
@@ -240,6 +284,7 @@ final class NotchController {
         layout.open = openLayout(on: infos[i])
         state.close()
         layout.isOpen = false
+        layout.showsContent = false
         apply()
         updateFullScreen()
     }
@@ -256,6 +301,7 @@ final class NotchController {
         if !hidden.isEmpty {
             state.close()
             layout.isOpen = false
+            layout.showsContent = false
             removeMonitors()
             panel.orderOut(nil)
         } else if !was || !panel.isVisible {

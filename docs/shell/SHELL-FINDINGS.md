@@ -136,16 +136,18 @@ After a first try on the notch Mac, the owner asked for:
    lost its text field. It now keeps the keyboard while open and gives it
    back only after the close animation.
 4. **No menu bar item**: removed, with its menu.
-5. **Circles around the open panel**: two on the left, two on the right,
+5. **Circles around the open panel**: three on the left, three on the right,
    three below, drawn only when assigned to a running module. The top left
-   circle opens the settings window; the bottom left circle shows the list of
-   running modules in the panel. The four right and bottom circles are
+   circle opens the settings window; the middle left circle shows the list of
+   running modules in the panel. The seven other circles are
    assigned to modules in the settings window, stored in the app's user
    defaults (`circleSlots`), a shell preference, not core state. The settings
    window also holds the addon list with badges, Import and Quit.
 
 The circle layout comes from the owner's description of the result wanted,
-not from upstream code, which was not read.
+not from upstream code, which was not read. On 2026-11-30 the owner asked for
+three circles per side, starting at the top of the screen, after the visual
+notes in [../reference/vorssaint-visual-notes.md](../reference/vorssaint-visual-notes.md).
 
 Consequence to decide: without the menu bar item, there is no way to open
 the panel with the keyboard alone or with VoiceOver, which the Step 5
