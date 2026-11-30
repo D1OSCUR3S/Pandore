@@ -14,7 +14,7 @@ fn the_swift_addon_starts_renders_and_stops() {
     let package = std::env::var("PANDORE_MUSIC_PACKAGE").expect("PANDORE_MUSIC_PACKAGE");
     let h = Harness::start(Options::default());
     let id = "org.pandore.music";
-    let request = h.install(std::path::Path::new(&package), &["media.control"]);
+    let request = h.install(std::path::Path::new(&package));
     assert!(request.required.iter().all(|l| l.disclosed_only));
     // The empty-state title, from the addon's own strings; the first tree
     // comes before the running state.

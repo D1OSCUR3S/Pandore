@@ -1,4 +1,4 @@
-//! Calls kv (not declared) and the clipboard (declared optional, not granted)
+//! Calls kv (not declared) and the clipboard (granted, but outside a press)
 //! and shows the codes.
 use pandore_native_sdk::{call, render, run};
 use pandore_native_tests::{text, tree};

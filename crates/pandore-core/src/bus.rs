@@ -13,6 +13,7 @@ use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use serde::{Deserialize, Serialize};
 
 use crate::UserMessage;
+use crate::addon_settings::{SettingKind, SettingValues};
 use crate::capabilities::{Grants, Os};
 use crate::compatibility::Badge;
 use crate::lifecycle::AddonState;
@@ -46,6 +47,9 @@ pub enum AddonEvent {
     Stop,
     Widget(WidgetEvent),
     GrantsChanged(Arc<Grants>),
+    /// Every declared setting with its value: after `Start`, and again when
+    /// the user changes one.
+    Settings(Arc<SettingValues>),
     /// A timer of the base API fired (W2). Made on the instance thread.
     Timer(u32),
     /// Progress of one `net.http` request (W3).
@@ -210,10 +214,11 @@ pub enum ShellInput {
     Uninstall {
         id: String,
     },
-    SetOptional {
+    /// A new value for one declared setting of an installed addon.
+    SetSetting {
         id: String,
-        capability: String,
-        granted: bool,
+        setting: String,
+        value: serde_json::Value,
     },
     Widget {
         id: String,
@@ -231,7 +236,6 @@ pub enum Decision {
 pub struct ConfirmationAnswer {
     pub token: u64,
     pub decision: Decision,
-    pub optional_granted: Vec<String>,
     pub native_acknowledged: bool,
 }
 
@@ -275,7 +279,8 @@ pub struct ConfirmationRequest {
     pub source: String,
     pub badges: BTreeMap<Os, Badge>,
     pub required: Vec<PermissionLine>,
-    /// All off by default.
+    /// Granted with the required ones: confirming grants everything the
+    /// addon declares. The addon works without them where they are missing.
     pub optional: Vec<PermissionLine>,
     /// Native addons only: shown above the list, and confirming needs one extra
     /// explicit action (`native_acknowledged`).
@@ -308,17 +313,18 @@ pub struct AddonSummary {
     /// Full path of the addon's SVG icon, drawn in its circle.
     pub icon: String,
     pub badges: BTreeMap<Os, Badge>,
-    /// Installed addons: each optional capability and whether it is granted,
-    /// so the user can change it later (`ShellInput::SetOptional`).
-    pub optional: Vec<OptionalGrant>,
+    /// Installed addons: their declared settings with current values.
+    pub settings: Vec<SettingView>,
 }
 
+/// One setting as the shell draws it: titles resolved, `kind` flattened.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct OptionalGrant {
-    pub capability: String,
-    /// Host string key `permission.<capability>.title`.
-    pub title_key: String,
-    pub granted: bool,
+pub struct SettingView {
+    pub id: String,
+    pub title: String,
+    #[serde(flatten)]
+    pub kind: SettingKind,
+    pub value: serde_json::Value,
 }
 
 /// From the core to the shell. Delivered on the core thread, never the main

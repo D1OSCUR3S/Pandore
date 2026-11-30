@@ -28,7 +28,7 @@ fn addon(tree: &str, body: &str, imports: &str) -> String {
 }
 
 fn install(h: &Harness, id: &str, wat: &str) {
-    h.install(&wat_package(id, wat, "", ""), &[]);
+    h.install(&wat_package(id, wat, "", ""));
 }
 
 /// A healthy addon next to the failing one, to show it keeps running.

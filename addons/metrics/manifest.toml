@@ -18,3 +18,18 @@ module = "metrics.wasm"
 [localization]
 default_locale = "en"
 resources = "locales"
+
+[[settings]]
+id = "interval"
+title = "settings.interval"
+kind = "number"
+min = 1
+max = 10
+step = 1
+default = 1
+
+[[settings]]
+id = "beside-notch"
+title = "settings.beside-notch"
+kind = "toggle"
+default = true

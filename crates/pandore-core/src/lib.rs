@@ -6,6 +6,7 @@
 //! Every string meant for a user is a [`UserMessage`]: a localization key plus
 //! parameters, never a sentence.
 
+pub mod addon_settings;
 pub mod binary;
 pub mod bus;
 pub mod capabilities;

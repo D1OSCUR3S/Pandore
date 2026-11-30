@@ -2,7 +2,7 @@
 //!
 //! Layout: `state.json` (installed addons, states, grants, failure history),
 //! `markers/<id>` (crash markers), `addons/<id>/kv.json` (an addon's
-//! `storage.kv`). JSON for files the machine writes (Q5). Writes go to a
+//! `storage.kv`), `addons/<id>/settings.json` (its settings the user changed). JSON for files the machine writes (Q5). Writes go to a
 //! temporary file that is then renamed over the old one. A file that does not
 //! parse is renamed to `<name>.corrupt` and replaced by an empty value, and the
 //! caller is told so it can notify the user.
@@ -168,6 +168,28 @@ impl Store {
             value: KvStore { path, map: value },
             corrupt,
         })
+    }
+}
+
+impl Store {
+    /// The setting values the user chose for one addon, unchecked.
+    pub fn settings(
+        &self,
+        id: &str,
+    ) -> Result<Loaded<crate::addon_settings::SettingValues>, StorageError> {
+        checked_id(id)?;
+        read_json(&self.root.join("addons").join(id).join("settings.json"))
+    }
+
+    pub fn save_settings(
+        &self,
+        id: &str,
+        values: &crate::addon_settings::SettingValues,
+    ) -> Result<(), StorageError> {
+        checked_id(id)?;
+        let dir = self.root.join("addons").join(id);
+        std::fs::create_dir_all(&dir).map_err(io_err(&dir))?;
+        write_json(&dir.join("settings.json"), values)
     }
 }
 

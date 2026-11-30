@@ -5,17 +5,9 @@ use pandore_core::services::{CpuSample, MetricsSample, UsedTotal};
 use pandore_testshell::*;
 
 const PROBE: &str = "org.pandore.test.probe";
-const ALL: &[&str] = &[
-    "clipboard.write",
-    "storage.secret",
-    "system.metrics",
-    "net.http",
-    "power.battery",
-];
-
-fn probe(options: Options, grants: &[&str]) -> Harness {
+fn probe(options: Options) -> Harness {
     let h = Harness::start(options);
-    h.install(&addon_package("probe"), grants);
+    h.install(&addon_package("probe"));
     h.tree(PROBE);
     h
 }
@@ -46,7 +38,7 @@ fn line(h: &Harness, prefix: &str) -> String {
 
 #[test]
 fn granted_capabilities_work_and_keep_their_rules() {
-    let h = probe(Options::default(), ALL);
+    let h = probe(Options::default());
     *h.shell.metrics.sample.lock().unwrap() = MetricsSample {
         cpu: Some(CpuSample { load: 0.5 }),
         memory: Some(UsedTotal { used: 1, total: 2 }),
@@ -81,38 +73,21 @@ fn granted_capabilities_work_and_keep_their_rules() {
 
 #[test]
 fn clipboard_needs_a_press() {
-    let h = probe(Options::default(), ALL);
+    let h = probe(Options::default());
     h.change(PROBE, "clip-input", "a");
     assert_eq!(line(&h, "clip-change="), "-8");
     assert!(h.shell.clipboard.writes.lock().unwrap().is_empty());
 }
 
 #[test]
-fn optional_capabilities_not_granted_are_refused_and_can_be_granted_later() {
-    let h = probe(Options::default(), &[]);
-    for cmd in ["clip", "secret-set", "metrics-cpu", "http-ok"] {
-        assert_eq!(run(&h, cmd), "-2", "{cmd}");
-    }
-    assert!(h.shell.clipboard.writes.lock().unwrap().is_empty());
-    assert!(h.shell.http.requests.lock().unwrap().is_empty());
-    h.set_optional(PROBE, "clipboard.write", true);
-    // The grant change reaches the instance before the next press.
-    std::thread::sleep(std::time::Duration::from_millis(50));
-    assert_eq!(run(&h, "clip"), "ok");
-}
-
-#[test]
 fn granted_capabilities_without_a_service_are_not_provided() {
-    let h = probe(
-        Options {
-            clipboard: false,
-            secrets: false,
-            metrics: false,
-            http: false,
-            ..Options::default()
-        },
-        ALL,
-    );
+    let h = probe(Options {
+        clipboard: false,
+        secrets: false,
+        metrics: false,
+        http: false,
+        ..Options::default()
+    });
     for cmd in ["clip", "secret-set", "metrics-cpu", "http-ok"] {
         assert_eq!(run(&h, cmd), "-3", "{cmd}");
     }
@@ -120,7 +95,7 @@ fn granted_capabilities_without_a_service_are_not_provided() {
 
 #[test]
 fn open_requests_are_bounded() {
-    let h = probe(Options::default(), ALL);
+    let h = probe(Options::default());
     // No script: the requests stay open.
     assert_eq!(run(&h, "http-many"), "ok,ok,-9");
 }
@@ -129,7 +104,7 @@ fn open_requests_are_bounded() {
 fn host_calls_are_rate_limited() {
     let mut options = Options::default();
     options.settings.host.calls_per_second = 50;
-    let h = probe(options, ALL);
+    let h = probe(options);
     let got = run(&h, "flood");
     let (code, n) = got.split_once(" after ").unwrap();
     assert_eq!(code, "-6", "{got}");
@@ -139,34 +114,11 @@ fn host_calls_are_rate_limited() {
 
 #[test]
 fn timers_fire_and_are_bounded() {
-    let h = probe(Options::default(), ALL);
+    let h = probe(Options::default());
     assert_eq!(run(&h, "timer-fast"), "-7");
     assert_eq!(run(&h, "timer"), "ok");
     assert_eq!(line(&h, "timer "), "2");
 
-    let h = probe(Options::default(), ALL);
+    let h = probe(Options::default());
     assert_eq!(run(&h, "timers-many"), "ok,ok,ok,ok,-9");
-}
-
-/// The addon list carries each optional capability and its grant, and a
-/// change is published, so a shell can offer a toggle after installation.
-#[test]
-fn the_addon_list_shows_optional_grants_and_their_changes() {
-    use pandore_core::bus::ShellMessage;
-    let h = probe(Options::default(), &["clipboard.write"]);
-    let granted = |cap: &str, on: bool| {
-        h.shell.wait("optional grant in the list", |m| match m {
-            ShellMessage::Addons(l) => l
-                .iter()
-                .find(|a| a.id == PROBE)
-                .and_then(|a| a.optional.iter().find(|o| o.capability == cap))
-                .filter(|o| o.granted == on && o.title_key == format!("permission.{cap}.title"))
-                .map(|_| ()),
-            _ => None,
-        })
-    };
-    h.set_optional(PROBE, "storage.secret", true);
-    granted("storage.secret", true);
-    h.set_optional(PROBE, "clipboard.write", false);
-    granted("clipboard.write", false);
 }

@@ -91,10 +91,6 @@ impl FakeShell {
             _ => None,
         })
     }
-
-    fn has(&self, f: impl Fn(&ShellMessage) -> bool) -> bool {
-        self.messages.lock().unwrap().iter().any(f)
-    }
 }
 
 impl Platform for FakeShell {
@@ -130,6 +126,7 @@ struct Counters {
     loads: AtomicUsize,
     joins: AtomicUsize,
     grant_changes: AtomicUsize,
+    settings: std::sync::Mutex<Vec<serde_json::Value>>,
 }
 
 struct FakeRuntime(Arc<Counters>);
@@ -200,6 +197,9 @@ impl AddonRuntime for FakeRuntime {
                     AddonEvent::GrantsChanged(_) => {
                         counters.grant_changes.fetch_add(1, Ordering::SeqCst);
                     }
+                    AddonEvent::Settings(v) => {
+                        counters.settings.lock().unwrap().push(v["step"].clone());
+                    }
                     AddonEvent::Timer(_) | AddonEvent::Http(_) => {}
                     AddonEvent::Stop => return,
                 }
@@ -251,7 +251,8 @@ fn package(dir: &Path, id: &str, tier: Tier) -> PathBuf {
         "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"addon.name\"\nicon = \"icon.svg\"\napi = \"^0.1\"\n\
          [capabilities]\nrequired = [{{ name = \"storage.kv\" }}]\n\
          optional = [{{ name = \"clipboard.write\", reason = \"why\" }}, {{ name = \"power.battery\" }}]\n\
-         [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n{tier_fields}"
+         [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n\
+         [[settings]]\nid = \"step\"\ntitle = \"add\"\nkind = \"number\"\nmin = 1\nmax = 5\ndefault = 1\n{tier_fields}"
     );
     // Tier fields must come after the root keys: put the root keys first.
     let (root, rest) = manifest.split_once("[capabilities]").unwrap();
@@ -295,11 +296,10 @@ fn fresh() -> (Setup, PathBuf) {
     (s, root)
 }
 
-fn confirm(token: u64, optional: &[&str]) -> ShellInput {
+fn confirm(token: u64) -> ShellInput {
     ShellInput::Answer(ConfirmationAnswer {
         token,
         decision: Decision::Confirm,
-        optional_granted: optional.iter().map(|s| s.to_string()).collect(),
         native_acknowledged: false,
     })
 }
@@ -324,7 +324,7 @@ fn import_and_confirm(s: &Setup, root: &Path) {
         source: "file:///Downloads/counter".into(),
     });
     let r = s.shell.confirmation();
-    s.core.send(confirm(r.token, &[]));
+    s.core.send(confirm(r.token));
     s.shell.state_of(ID, AddonState::Running);
 }
 
@@ -364,7 +364,7 @@ fn import_shows_the_sheet_and_loads_nothing_before_confirmation() {
     assert!(r.native_warning.is_none());
     assert_eq!(r.unsigned_notice.key, "import.notice.unsigned");
 
-    s.core.send(confirm(r.token, &["clipboard.write"]));
+    s.core.send(confirm(r.token));
     let tree = s.shell.tree_text(ID);
     assert!(
         tree.contains("\"Ajouter\"") && tree.contains("\"0\""),
@@ -382,12 +382,10 @@ fn bad_answers_are_refused_and_the_request_stays_pending() {
         source: "x".into(),
     });
     let r = s.shell.confirmation();
-    s.core.send(confirm(r.token + 100, &[]));
+    s.core.send(confirm(r.token + 100));
     s.shell.notice("import.error.unknown-request");
-    s.core.send(confirm(r.token, &["storage.kv"]));
-    s.shell.notice("permission.error.not-optional");
     assert_eq!(s.counters.loads.load(Ordering::SeqCst), 0);
-    s.core.send(confirm(r.token, &[]));
+    s.core.send(confirm(r.token));
     s.shell.state_of(ID, AddonState::Running);
 }
 
@@ -403,7 +401,6 @@ fn cancel_drops_an_import_and_invalid_or_duplicate_imports_are_rejected() {
     s.core.send(ShellInput::Answer(ConfirmationAnswer {
         token: r.token,
         decision: Decision::Cancel,
-        optional_granted: vec![],
         native_acknowledged: false,
     }));
     s.shell.wait("empty list", |m| {
@@ -598,7 +595,7 @@ fn bundled_addons_are_confirmed_on_first_enable() {
         warning_acknowledged: false,
     });
     let r = s.shell.confirmation();
-    s.core.send(confirm(r.token, &[]));
+    s.core.send(confirm(r.token));
     s.shell.state_of(ID, AddonState::Running);
 }
 
@@ -615,12 +612,11 @@ fn native_addons_need_the_extra_acknowledgement_and_do_not_start_yet() {
         r.native_warning.as_ref().map(|m| m.key.as_str()),
         Some("import.warning.native")
     );
-    s.core.send(confirm(r.token, &[]));
+    s.core.send(confirm(r.token));
     s.shell.notice("import.error.native-not-acknowledged");
     s.core.send(ShellInput::Answer(ConfirmationAnswer {
         token: r.token,
         decision: Decision::Confirm,
-        optional_granted: vec![],
         native_acknowledged: true,
     }));
     s.shell.notice("addon.notice.native-not-supported");
@@ -629,20 +625,42 @@ fn native_addons_need_the_extra_acknowledgement_and_do_not_start_yet() {
 }
 
 #[test]
-fn optional_grants_change_while_running() {
+fn settings_reach_the_addon_and_are_kept() {
     let (s, root) = fresh();
     import_and_confirm(&s, &root);
-    s.core.send(ShellInput::SetOptional {
+    let set = |v: serde_json::Value| {
+        s.core.send(ShellInput::SetSetting {
+            id: ID.into(),
+            setting: "step".into(),
+            value: v,
+        })
+    };
+    // Out of range, wrong type, unknown setting: dropped.
+    set(serde_json::json!(9));
+    set(serde_json::json!("2"));
+    s.core.send(ShellInput::SetSetting {
         id: ID.into(),
-        capability: "clipboard.write".into(),
-        granted: true,
+        setting: "nope".into(),
+        value: serde_json::json!(1),
     });
-    s.core.send(ShellInput::SetOptional {
-        id: ID.into(),
-        capability: "storage.kv".into(),
-        granted: false,
+    set(serde_json::json!(3));
+    s.shell.wait("the new value in the list", |m| match m {
+        ShellMessage::Addons(l) => l
+            .iter()
+            .find(|a| a.id == ID && a.settings[0].value == serde_json::json!(3))
+            .map(|a| assert_eq!(a.settings[0].title, "Ajouter")),
+        _ => None,
     });
-    s.shell.notice("permission.error.required");
-    assert_eq!(s.counters.grant_changes.load(Ordering::SeqCst), 1);
-    assert!(!s.shell.has(|m| matches!(m, ShellMessage::Notice { message, .. } if message.key.starts_with("addon.failure"))));
+    // The instance thread may still be reading its queue.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while s.counters.settings.lock().unwrap().len() < 2 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(
+        *s.counters.settings.lock().unwrap(),
+        [serde_json::json!(1), serde_json::json!(3)]
+    );
+    let stored =
+        std::fs::read_to_string(root.join("data/addons").join(ID).join("settings.json")).unwrap();
+    assert!(stored.contains("\"step\": 3"), "{stored}");
 }

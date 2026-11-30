@@ -128,7 +128,7 @@ All fields apply to both tiers unless the "Tier" column says otherwise.
 | `tier` | yes | both | `wasm` or `native`. | One of the two values. |
 | `api` | yes | both | Range of host API versions the addon works with. | A semver range with an upper bound below the next major version. A range that allows every major is rejected. |
 | `capabilities.required` | no | both | Capabilities the addon cannot run without. | List of capability entries. Default empty. |
-| `capabilities.optional` | no | both | Capabilities the addon uses when granted and available, and works without. | List of capability entries. Default empty. A name may not appear in both lists. |
+| `capabilities.optional` | no | both | Capabilities the addon uses where the platform provides them, and works without. Granted with the required ones. | List of capability entries. Default empty. A name may not appear in both lists. |
 | `entry.module` | WASM only, then yes | wasm | Path of the WASM module inside the package. | Relative path inside the package. Forbidden for native addons. |
 | `binaries` | native only, then yes | native | The binaries shipped, one entry per OS and architecture. | At least one entry. Forbidden for WASM addons. |
 | `binaries[].os` | yes | native | `macos`, `linux` or `windows`. | One of the values. |
@@ -137,6 +137,7 @@ All fields apply to both tiers unless the "Tier" column says otherwise.
 | `binaries[].entry` | yes | native | The name of the native contract the binary speaks. | `pandore-process-1` is the only one; any other value reads "does not work". |
 | `localization.default_locale` | yes | both | Locale used when the user's locale is missing. | A BCP 47 language tag. |
 | `localization.resources` | yes | both | Path of the directory holding the addon strings per locale. | Relative path inside the package. Must contain the default locale, with every key the manifest references. |
+| `settings` | no | both | Values the user can change in the addon's settings page, each with a default. | Array of setting entries, at most 32. Default empty. |
 
 A capability entry has these fields:
 
@@ -145,6 +146,24 @@ A capability entry has these fields:
 | `name` | yes | Capability name from the catalog (section 3). | See "Unknown capabilities" below. |
 | `scope` | only when the capability defines one | Limits what the capability covers, for example a list of hosts. | Must match what the capability defines. |
 | `reason` | no | Localized string key: why the addon needs it, in the author's words. | If present, the key must exist in the default locale. Shown below the host's own description, never instead of it. |
+
+A setting entry (`[[settings]]`) has these fields:
+
+| Field | Required | Meaning | Validation |
+|---|---|---|---|
+| `id` | yes | Name the addon reads the value by. | Lowercase letters, digits and `-`, 1 to 64 characters, unique in the list. |
+| `title` | yes | Localized string key shown beside the control. | The key must exist in the default locale. |
+| `kind` | yes | `toggle` (boolean), `choice` (one of `options`), `number` (between `min` and `max`, on `step` when given) or `text` (at most 1024 characters). | One of the four values. Fields of another kind are unknown fields. |
+| `default` | yes | Value used until the user changes it, and when a stored value no longer fits. | Must fit the kind: a boolean, an option `value`, a number in range, or a string. |
+| `options` | `choice` only, then yes | `{ value, title }` entries. `title` is a string key. | At least one, values unique, every `title` key in the default locale. |
+| `min`, `max` | `number` only, then yes | Bounds, inclusive. | Numbers, `min` below `max`. |
+| `step` | `number` only, no | Spacing of allowed values from `min`. | A number above 0. |
+
+The core stores the values the user chose per addon (`addons/<id>/settings.json`)
+and checks every new value against the entry. The addon gets every value in a
+`settings` event, `{"type":"settings","values":{...}}`, right after `start` and
+again after each change. Settings need no capability: they hold only what the
+user typed or chose for this addon.
 
 ### Validation rules (proposed)
 
@@ -273,13 +292,16 @@ A native terminal addon:
 - Storage capabilities are always scoped to the addon's own `id`. An addon cannot
   read another addon's data. There is no scope field for this, it is implicit.
 
-### Required and optional (proposed)
+### Required and optional
 
+- Both lists are granted together when the user confirms the addon (decided by
+  the owner on 2026-11-30). There is no per-capability choice and nothing to
+  grant or withdraw later.
 - **Required**: if one is unavailable on the platform, the addon does not work
-  there. If the user denies one, the addon is not installed (or not enabled).
-- **Optional**: the addon must work without it. The host tells the addon, at
-  start and on change, which optional capabilities are granted and available. A
-  call to one that is not granted returns a "not granted" error, never a crash.
+  there.
+- **Optional**: the addon must work where the platform does not provide it. A
+  call to one that is not provided returns a "not provided" error, never a
+  crash. It changes the badge (partial), not the grants.
 - See section 6 for what the user sees.
 
 ### Base API, without capabilities (proposed)
@@ -315,8 +337,10 @@ specification").
   "silent" below, which are granted with the addon because they only touch the
   addon's own data.
 - Grants are given in the import confirmation (section 6) and stored by the core
-  per addon `id`. Optional grants can be changed later in the addon settings.
-  Required grants can only be withdrawn by disabling the addon.
+  per addon `id`: every declared capability, required and optional. They can
+  only be withdrawn by disabling or uninstalling the addon. When a package
+  declares a capability its stored grants lack (a changed package), the core
+  asks for the confirmation again before it starts.
 - Bundled addons go through the same grants, shown the first time they are
   enabled. No addon is granted anything because of who published it (decided: no
   back door).
@@ -428,9 +452,7 @@ Notes:
 - "no binary" comes first, so a missing binary is never shown as "does not work".
 - For the local OS, the local architecture is also checked: a native addon with a
   binary for the OS but not for this architecture shows "no binary" locally.
-- The badge describes the platform, not the user's grants. A user who denied an
-  optional capability still sees "works" on the badge, and sees the denial in the
-  addon settings.
+- The badge describes the platform, not the user's grants.
 - Where the badge appears: in the addon list, and in the import confirmation
   before anything is installed (proposed answer to "where the badge is shown
   before installation").
@@ -603,8 +625,7 @@ All of this section is **proposed**, except where marked decided.
 | Authors, homepage | manifest | Marked unverified. |
 | Source | observed by the host | The file location or the download address, as the host saw it. Never taken from the manifest. |
 | Badges | host | One per OS, with reasons on demand. |
-| Required permissions | host strings, plus the optional addon `reason` below each | All granted together. Refusing them cancels the import. |
-| Optional permissions | host strings, plus the optional addon `reason` | One toggle each, off by default. |
+| Permissions | host strings, plus the optional addon `reason` below each | One list, required and optional together, all granted by confirming. Cancelling cancels the import. |
 | Native warning | host string `import.warning.native` | Native addons only, see below. |
 
 ### Stronger warning for native addons
@@ -623,13 +644,11 @@ Decided: native addons get a stronger warning. Proposed form:
   quarantine, and a notice when macOS may block the binary (DECISIONS.md
   "Native tier from Step 6").
 
-### When an optional capability is denied
+### When an optional capability is not provided
 
 - The addon is installed and enabled.
-- At start, the host tells the addon which optional capabilities are not granted.
-  Calls to them return "not granted".
-- The addon settings show the denied capability with a toggle to grant it later.
-- The badge does not change (it describes the platform).
+- Calls to it return "not provided"; the addon adapts.
+- The badge says "partial" with the missing capability as reason.
 
 ---
 
@@ -712,9 +731,9 @@ Only the owner's validation moves an answer into DECISIONS.md.
 
 ### Optional capability degradation
 
-- Options: the host hides the parts of the UI that depend on a denied capability;
+- Options: the host hides the parts of the UI that depend on a missing capability;
   the addon is told and adapts; both.
-- Proposed: the addon is told and adapts, and calls return "not granted"
+- Proposed: the addon is told and adapts, and calls return "not provided"
   (section 3 and 6). Trade-off: simple for the host, but each addon must handle
   it, and a careless addon may show controls that do nothing.
 

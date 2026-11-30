@@ -202,6 +202,7 @@ fn run(
 /// The JSON an event reaches the addon as. `type` always comes first:
 /// `{"type":"start"}`, `{"type":"stop"}`, `{"type":"grants-changed"}`,
 /// `{"type":"widget","node":"inc","kind":"press"}` (plus `value` for text),
+/// `{"type":"settings","values":{"interval":2}}` (every declared setting),
 /// `{"type":"timer","timer":1}`, and for HTTP `http-head` (`request`,
 /// `status`, `headers` as an object), `http-chunk` (`request`, `data`),
 /// `http-end` (`request`), `http-error` (`request`, `reason`).
@@ -209,6 +210,9 @@ pub fn event_json(event: &AddonEvent) -> Vec<u8> {
     let s = |v: &str| serde_json::to_string(v).expect("text encodes");
     let host = match event {
         AddonEvent::Timer(id) => Some(format!(r#"{{"type":"timer","timer":{id}}}"#)),
+        AddonEvent::Settings(values) => {
+            Some(serde_json::json!({ "type": "settings", "values": &**values }).to_string())
+        }
         AddonEvent::Http(HttpEvent::Head {
             request,
             status,
@@ -260,7 +264,9 @@ pub fn event_json(event: &AddonEvent) -> Vec<u8> {
             kind: "widget",
             widget: Some(w),
         },
-        AddonEvent::Timer(_) | AddonEvent::Http(_) => unreachable!("encoded above"),
+        AddonEvent::Timer(_) | AddonEvent::Http(_) | AddonEvent::Settings(_) => {
+            unreachable!("encoded above")
+        }
     };
     serde_json::to_vec(&encoded).expect("event encodes")
 }

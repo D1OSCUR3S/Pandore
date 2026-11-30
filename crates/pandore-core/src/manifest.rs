@@ -12,6 +12,9 @@ use semver::{Version, VersionReq};
 use serde::{Deserialize, Serialize};
 
 use crate::UserMessage;
+use crate::addon_settings::{
+    MAX_SETTINGS, SettingDecl, SettingKind, SettingOption, is_valid_setting_id,
+};
 use crate::capabilities::{Arch, CapabilityEntry, Catalog, Os, check_scope, is_valid_name};
 use crate::l10n::AddonStrings;
 
@@ -66,6 +69,8 @@ pub struct Manifest {
     pub optional: Vec<CapabilityEntry>,
     pub entry_module: Option<String>,
     pub binaries: Vec<NativeBinary>,
+    /// Settings the user can change, each with its default.
+    pub settings: Vec<SettingDecl>,
     pub default_locale: String,
     pub resources: String,
 }
@@ -219,6 +224,7 @@ pub fn validate(
         et.finish(&mut c);
     }
     let binaries = t.binaries(&mut c);
+    let settings = t.settings(&mut c);
 
     let mut default_locale = None;
     let mut resources = None;
@@ -396,6 +402,14 @@ pub fn validate(
                     }
                 }
             }
+            for (i, d) in settings.iter().enumerate() {
+                keys.push((format!("settings[{i}].title"), &d.title));
+                if let SettingKind::Choice { options } = &d.kind {
+                    for (j, o) in options.iter().enumerate() {
+                        keys.push((format!("settings[{i}].options[{j}].title"), &o.title));
+                    }
+                }
+            }
             for (field, key) in keys {
                 if !strings.has_key(locale, key) {
                     c.push(issue(&field, "manifest.error.missing-string").with_param("key", key));
@@ -424,6 +438,7 @@ pub fn validate(
         optional,
         entry_module,
         binaries,
+        settings,
         default_locale: default_locale.unwrap(),
         resources: resources.unwrap(),
     };
@@ -613,6 +628,140 @@ impl<'a> Fields<'a> {
             }
         }
         out
+    }
+
+    /// The valid `[[settings]]` entries. Each needs an `id`, a `title` key, a
+    /// `kind` and a `default` the kind accepts.
+    fn settings(&mut self, c: &mut Checker) -> Vec<SettingDecl> {
+        let tables = self.tables(c, "settings").unwrap_or_default();
+        if tables.len() > MAX_SETTINGS {
+            c.push(issue("settings", "manifest.error.too-many-settings"));
+        }
+        let mut out: Vec<SettingDecl> = Vec::new();
+        for (path, t) in tables {
+            let mut f = Fields::new(t, &path);
+            let id = f.string(c, "id", true);
+            let title = f.string(c, "title", true);
+            let default = f.take("default").and_then(|v| match v {
+                toml::Value::Boolean(b) => Some(serde_json::Value::Bool(*b)),
+                toml::Value::Integer(i) => Some((*i).into()),
+                toml::Value::Float(x) => serde_json::Number::from_f64(*x).map(Into::into),
+                toml::Value::String(s) => Some(s.clone().into()),
+                _ => None,
+            });
+            let kind = match f.string(c, "kind", true).as_deref() {
+                Some("toggle") => Some(SettingKind::Toggle),
+                Some("text") => Some(SettingKind::Text),
+                Some("number") => f.number_kind(c),
+                Some("choice") => f.choice_kind(c),
+                Some(_) => c.none(issue(
+                    &format!("{path}.kind"),
+                    "manifest.error.invalid-setting-kind",
+                )),
+                None => None,
+            };
+            let had_default = t.contains_key("default");
+            f.finish(c);
+            if let Some(id) = &id {
+                if !is_valid_setting_id(id) {
+                    c.push(issue(
+                        &format!("{path}.id"),
+                        "manifest.error.invalid-setting-id",
+                    ));
+                } else if out.iter().any(|d| &d.id == id) {
+                    c.push(issue(
+                        &format!("{path}.id"),
+                        "manifest.error.duplicate-setting",
+                    ));
+                }
+            }
+            let (Some(id), Some(title), Some(kind)) = (id, title, kind) else {
+                continue;
+            };
+            let Some(default) = default else {
+                let key = if had_default {
+                    "manifest.error.invalid-setting-default"
+                } else {
+                    "manifest.error.missing-field"
+                };
+                c.push(issue(&format!("{path}.default"), key));
+                continue;
+            };
+            let decl = SettingDecl {
+                id,
+                title,
+                kind,
+                default,
+            };
+            if !decl.accepts(&decl.default) {
+                c.push(issue(
+                    &format!("{path}.default"),
+                    "manifest.error.invalid-setting-default",
+                ));
+                continue;
+            }
+            out.push(decl);
+        }
+        out
+    }
+
+    /// `min` and `max` (numbers, `min < max`) and an optional positive `step`.
+    fn number_kind(&mut self, c: &mut Checker) -> Option<SettingKind> {
+        let mut num =
+            |c: &mut Checker, key: &str, required: bool| -> Option<Option<serde_json::Number>> {
+                let path = self.path(key);
+                match self.take(key) {
+                    Some(toml::Value::Integer(i)) => Some(Some((*i).into())),
+                    Some(toml::Value::Float(x)) => serde_json::Number::from_f64(*x)
+                        .map(Some)
+                        .or_else(|| c.none(issue(&path, "manifest.error.wrong-type"))),
+                    Some(_) => c.none(issue(&path, "manifest.error.wrong-type")),
+                    None if required => c.none(issue(&path, "manifest.error.missing-field")),
+                    None => Some(None),
+                }
+            };
+        let (min, max, step) = (
+            num(c, "min", true),
+            num(c, "max", true),
+            num(c, "step", false),
+        );
+        let (Some(Some(min)), Some(Some(max)), Some(step)) = (min, max, step) else {
+            return None;
+        };
+        // JSON numbers are finite, so plain comparisons hold.
+        let f = |n: &serde_json::Number| n.as_f64().unwrap_or(0.0);
+        if f(&min) >= f(&max) || step.as_ref().is_some_and(|s| f(s) <= 0.0) {
+            return c.none(issue(
+                &self.path("min"),
+                "manifest.error.invalid-setting-range",
+            ));
+        }
+        Some(SettingKind::Number { min, max, step })
+    }
+
+    /// `options`: at least one `{ value, title }`, values unique.
+    fn choice_kind(&mut self, c: &mut Checker) -> Option<SettingKind> {
+        let path = self.path("options");
+        let mut options: Vec<SettingOption> = Vec::new();
+        for (opath, t) in self.tables(c, "options").unwrap_or_default() {
+            let mut f = Fields::new(t, &opath);
+            let value = f.string(c, "value", true);
+            let title = f.string(c, "title", true);
+            f.finish(c);
+            if let (Some(value), Some(title)) = (value, title) {
+                if options.iter().any(|o| o.value == value) {
+                    c.push(issue(
+                        &format!("{opath}.value"),
+                        "manifest.error.duplicate-setting",
+                    ));
+                }
+                options.push(SettingOption { value, title });
+            }
+        }
+        if options.is_empty() {
+            return c.none(issue(&path, "manifest.error.missing-field"));
+        }
+        Some(SettingKind::Choice { options })
     }
 
     /// The valid binaries, and how many entries were declared.

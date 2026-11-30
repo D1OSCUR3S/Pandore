@@ -31,7 +31,7 @@ fn package() -> PathBuf {
 #[test]
 fn runs_a_command_and_shows_its_output() {
     let h = Harness::start(Options::default());
-    let request = h.install(&package(), &["clipboard.write"]);
+    let request = h.install(&package());
     let pty = request
         .required
         .iter()

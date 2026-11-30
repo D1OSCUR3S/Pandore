@@ -185,7 +185,6 @@ fn install(s: &Setup, id: &str, wat: &str, required: &str) {
     s.core.send(ShellInput::Answer(ConfirmationAnswer {
         token,
         decision: Decision::Confirm,
-        optional_granted: vec![],
         native_acknowledged: false,
     }));
 }

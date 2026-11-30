@@ -2,12 +2,9 @@
 //! capability call. The catalog and the static platform table are data files.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-
-use crate::UserMessage;
 
 /// Capabilities the core itself implements in this build. Only these are added
 /// to the local provided set by the core; the shell reports the rest.
@@ -254,86 +251,16 @@ pub struct Grants {
     pub granted: BTreeMap<String, Option<Vec<String>>>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum GrantError {
-    NotDeclaredOptional(String),
-    RequiredCannotBeWithdrawn(String),
-}
-
-impl fmt::Display for GrantError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotDeclaredOptional(n) => {
-                write!(f, "{n} is not an optional capability of this addon")
-            }
-            Self::RequiredCannotBeWithdrawn(n) => {
-                write!(f, "{n} is required and can only be withdrawn by disabling")
-            }
-        }
-    }
-}
-
-impl GrantError {
-    pub fn user_message(&self) -> UserMessage {
-        match self {
-            Self::NotDeclaredOptional(n) => {
-                UserMessage::new("permission.error.not-optional").with("capability", n)
-            }
-            Self::RequiredCannotBeWithdrawn(n) => {
-                UserMessage::new("permission.error.required").with("capability", n)
-            }
-        }
-    }
-}
-
 impl Grants {
-    /// Grants from a confirmation: every required entry, every silent optional
-    /// entry, and the optional entries the user turned on.
-    pub fn from_confirmation(
-        required: &[CapabilityEntry],
-        optional: &[CapabilityEntry],
-        optional_on: &[String],
-        catalog: &Catalog,
-    ) -> Result<Grants, GrantError> {
-        for name in optional_on {
-            if !optional.iter().any(|e| &e.name == name) {
-                return Err(GrantError::NotDeclaredOptional(name.clone()));
-            }
-        }
-        let silent = |e: &CapabilityEntry| catalog.get(&e.name).is_some_and(|c| c.silent);
+    /// Grants from a confirmation: every capability the addon declares,
+    /// required and optional. The user accepts them together or cancels.
+    pub fn from_confirmation(required: &[CapabilityEntry], optional: &[CapabilityEntry]) -> Grants {
         let granted = required
             .iter()
-            .chain(
-                optional
-                    .iter()
-                    .filter(|e| silent(e) || optional_on.contains(&e.name)),
-            )
+            .chain(optional)
             .map(|e| (e.name.clone(), e.scope.clone()))
             .collect();
-        Ok(Grants { granted })
-    }
-
-    /// Turns one optional entry on or off after installation.
-    pub fn set_optional(
-        &mut self,
-        required: &[CapabilityEntry],
-        optional: &[CapabilityEntry],
-        name: &str,
-        on: bool,
-    ) -> Result<(), GrantError> {
-        if required.iter().any(|e| e.name == name) {
-            return Err(GrantError::RequiredCannotBeWithdrawn(name.to_string()));
-        }
-        let entry = optional
-            .iter()
-            .find(|e| e.name == name)
-            .ok_or_else(|| GrantError::NotDeclaredOptional(name.to_string()))?;
-        if on {
-            self.granted.insert(entry.name.clone(), entry.scope.clone());
-        } else {
-            self.granted.remove(name);
-        }
-        Ok(())
+        Grants { granted }
     }
 
     pub fn is_granted(&self, name: &str) -> bool {
@@ -461,49 +388,10 @@ mod tests {
     }
 
     #[test]
-    fn grants_from_confirmation() {
-        let c = Catalog::builtin();
-        let req = [entry("net.http")];
-        let opt = [
-            entry("clipboard.write"),
-            entry("ui.text-input"),
-            entry("power.battery"),
-        ];
-        let g = Grants::from_confirmation(&req, &opt, &["power.battery".into()], c).unwrap();
-        // required, silent optional, chosen optional; not the one left off.
-        assert!(
-            g.is_granted("net.http")
-                && g.is_granted("ui.text-input")
-                && g.is_granted("power.battery")
-        );
-        assert!(!g.is_granted("clipboard.write"));
-        assert_eq!(
-            Grants::from_confirmation(&req, &opt, &["net.http".into()], c),
-            Err(GrantError::NotDeclaredOptional("net.http".into()))
-        );
-    }
-
-    #[test]
-    fn optional_grants_change_required_do_not() {
-        let req = [entry("net.http")];
-        let opt = [entry("clipboard.write")];
-        let mut g = Grants::default();
-        g.set_optional(&req, &opt, "clipboard.write", true).unwrap();
-        assert!(g.is_granted("clipboard.write"));
-        g.set_optional(&req, &opt, "clipboard.write", false)
-            .unwrap();
-        assert!(!g.is_granted("clipboard.write"));
-        assert_eq!(
-            g.set_optional(&req, &opt, "net.http", false),
-            Err(GrantError::RequiredCannotBeWithdrawn("net.http".into()))
-        );
-        assert_eq!(
-            g.set_optional(&req, &opt, "media.control", true)
-                .unwrap_err()
-                .user_message()
-                .key,
-            "permission.error.not-optional"
-        );
+    fn a_confirmation_grants_everything_declared() {
+        let g = Grants::from_confirmation(&[entry("net.http")], &[entry("clipboard.write")]);
+        assert!(g.is_granted("net.http") && g.is_granted("clipboard.write"));
+        assert!(!g.is_granted("power.battery"));
     }
 
     #[test]

@@ -684,3 +684,104 @@ fn bcp47_well_formed() {
         assert!(!is_bcp47(bad), "{bad}");
     }
 }
+
+const SETTINGS: &str = r#"
+[[settings]]
+id = "interval"
+title = "addon.name"
+kind = "number"
+min = 1
+max = 10
+step = 1
+default = 2
+
+[[settings]]
+id = "mode"
+title = "addon.name"
+kind = "choice"
+default = "b"
+options = [{ value = "a", title = "addon.name" }, { value = "b", title = "addon.description" }]
+
+[[settings]]
+id = "on"
+title = "addon.name"
+kind = "toggle"
+default = true
+"#;
+
+#[test]
+fn settings_are_read_with_their_defaults() {
+    let m = check(&format!("{NOTES}{SETTINGS}")).unwrap().manifest;
+    let ids: Vec<&str> = m.settings.iter().map(|d| d.id.as_str()).collect();
+    assert_eq!(ids, ["interval", "mode", "on"]);
+    assert_eq!(m.settings[0].default, serde_json::json!(2));
+    assert_eq!(m.settings[2].default, serde_json::json!(true));
+}
+
+#[test]
+fn bad_settings_are_reported() {
+    for (from, to, field, key) in [
+        (
+            "default = 2",
+            "default = 20",
+            "settings[0].default",
+            "manifest.error.invalid-setting-default",
+        ),
+        (
+            "default = 2",
+            "",
+            "settings[0].default",
+            "manifest.error.missing-field",
+        ),
+        (
+            "default = 2",
+            "default = [2]",
+            "settings[0].default",
+            "manifest.error.invalid-setting-default",
+        ),
+        (
+            "min = 1",
+            "min = 11",
+            "settings[0].min",
+            "manifest.error.invalid-setting-range",
+        ),
+        (
+            "kind = \"toggle\"",
+            "kind = \"slider\"",
+            "settings[2].kind",
+            "manifest.error.invalid-setting-kind",
+        ),
+        (
+            "id = \"on\"",
+            "id = \"mode\"",
+            "settings[2].id",
+            "manifest.error.duplicate-setting",
+        ),
+        (
+            "id = \"on\"",
+            "id = \"On\"",
+            "settings[2].id",
+            "manifest.error.invalid-setting-id",
+        ),
+        (
+            "default = true",
+            "default = true\nstep = 1",
+            "settings[2].step",
+            "manifest.error.unknown-field",
+        ),
+        (
+            "title = \"addon.description\"",
+            "title = \"nope\"",
+            "settings[1].options[1].title",
+            "manifest.error.missing-string",
+        ),
+    ] {
+        let text = format!("{NOTES}{}", SETTINGS.replacen(from, to, 1));
+        let issues = check(&text).unwrap_err();
+        assert_eq!(
+            keys(&issues),
+            [(field.to_string(), key.to_string())],
+            "{from} -> {to}"
+        );
+    }
+}

@@ -1,21 +1,41 @@
 //! Metrics: processor and memory load from `system.metrics`, sampled by a
 //! base API timer. Beside the camera housing: one ring gauge each. Open: the
 //! icon and the percentage, above a line that shakes harder as the load rises.
-//! `power.battery` is declared optional but not shown.
+//! `power.battery` is declared optional but not shown. Settings: the refresh
+//! interval, and whether the rings show beside the notch.
 
 use pandore_addon::*;
 
 const TICK: u32 = 1;
-const TICK_MS: u32 = 1_000;
 
-#[derive(Default)]
 struct Metrics {
     cpu: f64,
     memory: f64,
     error: Option<&'static str>,
+    interval_s: u32,
+    beside_notch: bool,
+}
+
+impl Default for Metrics {
+    /// The manifest defaults, until the `settings` event arrives.
+    fn default() -> Self {
+        Metrics {
+            cpu: 0.0,
+            memory: 0.0,
+            error: None,
+            interval_s: 1,
+            beside_notch: true,
+        }
+    }
 }
 
 impl Metrics {
+    fn restart_timer(&self) {
+        if timer_set(TICK, self.interval_s * 1_000, true).is_err() {
+            log("timer refused");
+        }
+    }
+
     fn sample(&mut self) {
         match metrics_read(&["cpu", "memory"]) {
             Ok(v) => {
@@ -37,10 +57,16 @@ impl Addon for Metrics {
     fn event(&mut self, e: Event) {
         match e {
             Event::Start => {
-                if timer_set(TICK, TICK_MS, true).is_err() {
-                    log("timer refused");
-                }
+                self.restart_timer();
                 self.sample();
+            }
+            Event::Settings { values } => {
+                self.beside_notch = values["beside-notch"].as_bool().unwrap_or(true);
+                let interval = values["interval"].as_f64().unwrap_or(1.0) as u32;
+                if interval != self.interval_s {
+                    self.interval_s = interval;
+                    self.restart_timer();
+                }
             }
             Event::Timer { timer: TICK } => self.sample(),
             _ => {}
@@ -48,15 +74,16 @@ impl Addon for Metrics {
     }
 
     fn render(&self) -> Node {
-        let mut body = vec![
+        let mut body = Vec::new();
+        if self.beside_notch {
             // Beside the camera housing: processor on the left, memory on the right.
-            header(
+            body.push(header(
                 vec![ring(Gauge::Cpu, self.cpu, 20.0)],
                 vec![ring(Gauge::Memory, self.memory, 20.0)],
-            ),
-            gauge(Gauge::Cpu, "metrics.cpu", self.cpu),
-            gauge(Gauge::Memory, "metrics.memory", self.memory),
-        ];
+            ));
+        }
+        body.push(gauge(Gauge::Cpu, "metrics.cpu", self.cpu));
+        body.push(gauge(Gauge::Memory, "metrics.memory", self.memory));
         if let Some(k) = self.error {
             body.push(text(key(k)).color("error"));
         }

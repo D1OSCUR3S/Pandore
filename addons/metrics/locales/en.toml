@@ -4,3 +4,5 @@
 "metrics.memory" = "Memory"
 "metrics.error.unavailable" = "Metrics are not available here."
 "metrics.error.read" = "Could not read the metrics."
+"settings.interval" = "Refresh every (seconds)"
+"settings.beside-notch" = "Show the rings beside the notch"

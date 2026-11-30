@@ -11,7 +11,7 @@ const ID: &str = "org.pandore.notes";
 fn an_imported_addon_is_forgotten_and_its_data_deleted() {
     let h = Harness::start(Options::default());
     let package = addon_package("notes");
-    h.install(&package, &[]);
+    h.install(&package);
     h.state(ID, AddonState::Running);
     h.press(ID, "new");
     h.tree_where(ID, |t| t.contains("#editor"));
@@ -36,7 +36,7 @@ fn an_imported_addon_is_forgotten_and_its_data_deleted() {
     assert!(!state.contains(ID), "its grants and history are gone");
 
     // Importing it again asks again, and it starts empty.
-    let request = h.install(&package, &[]);
+    let request = h.install(&package);
     assert_eq!(request.id, ID);
     h.tree_where(ID, |t| !t.contains("Untitled"));
 }

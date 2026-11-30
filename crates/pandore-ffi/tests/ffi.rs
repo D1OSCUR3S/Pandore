@@ -136,7 +136,7 @@ fn a_full_install_runs_the_addon_and_sends_its_tree() {
     let token = request["token"].as_u64().unwrap();
     let answer = serde_json::json!({"Answer": {
         "token": token, "decision": "Confirm",
-        "optional_granted": ["clipboard.write"], "native_acknowledged": false,
+        "native_acknowledged": false,
     }});
     assert_eq!(send(h, answer), PANDORE_OK);
     let summary = r.wait("running", |v| {
@@ -273,7 +273,7 @@ fn write_shell_fixtures() {
     send(
         h,
         serde_json::json!({"Answer": {"token": token, "decision": "Confirm",
-        "optional_granted": ["clipboard.write"], "native_acknowledged": false}}),
+        "native_acknowledged": false}}),
     );
     let tree = r.wait("tree", |v| v.get("Tree").is_some());
     std::fs::write(out.join("notes-tree.json"), tree.to_string()).unwrap();
@@ -283,6 +283,7 @@ fn write_shell_fixtures() {
             .is_some_and(|l| l.iter().any(|a| a["state"] == "running"))
     });
     list["Addons"][0]["package"] = "/fixture/notes".into();
+    list["Addons"][0]["icon"] = "/fixture/notes/icon.svg".into();
     std::fs::write(out.join("addons.json"), list.to_string()).unwrap();
     // SAFETY: freed once.
     unsafe { pandore_free(h) };

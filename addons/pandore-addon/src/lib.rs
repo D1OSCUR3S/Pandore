@@ -63,6 +63,11 @@ pub enum Event {
     Start,
     Stop,
     GrantsChanged,
+    /// Every setting the manifest declares, with its current value: after
+    /// `Start`, and again when the user changes one.
+    Settings {
+        values: BTreeMap<String, Value>,
+    },
     Widget {
         node: String,
         kind: Kind,

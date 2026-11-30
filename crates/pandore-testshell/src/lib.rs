@@ -374,9 +374,9 @@ impl Harness {
         Harness { shell, core, root }
     }
 
-    /// Imports `package` and confirms it, granting the listed optional
-    /// capabilities. Returns the confirmation request.
-    pub fn install(&self, package: &Path, optional_granted: &[&str]) -> ConfirmationRequest {
+    /// Imports `package` and confirms it, which grants every capability it
+    /// declares. Returns the confirmation request.
+    pub fn install(&self, package: &Path) -> ConfirmationRequest {
         self.core.send(ShellInput::Import {
             package: package.to_path_buf(),
             source: "test".into(),
@@ -388,7 +388,6 @@ impl Harness {
         self.core.send(ShellInput::Answer(ConfirmationAnswer {
             token: request.token,
             decision: Decision::Confirm,
-            optional_granted: optional_granted.iter().map(|s| s.to_string()).collect(),
             native_acknowledged: request.tier == Tier::Native,
         }));
         request
@@ -450,11 +449,11 @@ impl Harness {
         self.widget(id, node, WidgetEventKind::Submit, Some(value));
     }
 
-    pub fn set_optional(&self, id: &str, capability: &str, granted: bool) {
-        self.core.send(ShellInput::SetOptional {
+    pub fn set_setting(&self, id: &str, setting: &str, value: serde_json::Value) {
+        self.core.send(ShellInput::SetSetting {
             id: id.into(),
-            capability: capability.into(),
-            granted,
+            setting: setting.into(),
+            value,
         });
     }
 }

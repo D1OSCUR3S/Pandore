@@ -23,7 +23,7 @@ fn badges(r: &ConfirmationRequest) -> [BadgeState; 3] {
 #[test]
 fn notes_edit_copy_and_survive_a_restart() {
     let h = Harness::start(Options::default());
-    let request = h.install(&addon_package("notes"), &["clipboard.write"]);
+    let request = h.install(&addon_package("notes"));
     assert_eq!(
         badges(&request),
         [BadgeState::Works, BadgeState::Unknown, BadgeState::Unknown]
@@ -67,7 +67,7 @@ fn notes_edit_copy_and_survive_a_restart() {
 #[test]
 fn notes_pin_shows_beside_the_housing_and_delete_asks_twice() {
     let h = Harness::start(Options::default());
-    h.install(&addon_package("notes"), &[]);
+    h.install(&addon_package("notes"));
     h.tree(NOTES);
     h.press(NOTES, "new");
     h.tree(NOTES);
@@ -119,32 +119,24 @@ fn notes_pin_shows_beside_the_housing_and_delete_asks_twice() {
 }
 
 #[test]
-fn notes_without_clipboard_and_in_french() {
+fn notes_in_french() {
     let h = Harness::start(Options {
         locales: vec!["fr-FR".into()],
         ..Options::default()
     });
-    h.install(&addon_package("notes"), &[]);
+    h.install(&addon_package("notes"));
     let t = h.tree(NOTES);
     assert!(t.contains("button #new \"Nouvelle note\""), "{t}");
     h.press(NOTES, "new");
     let t = h.tree(NOTES);
     assert!(t.contains("button #delete \"Supprimer\""), "{t}");
-    assert!(
-        !t.contains("#copy"),
-        "no copy button without the grant: {t}"
-    );
-
-    // Granting it later shows the button.
-    h.set_optional(NOTES, "clipboard.write", true);
-    let t = h.tree_where(NOTES, |t| t.contains("#copy"));
     assert!(t.contains("button #copy \"Copier\""), "{t}");
 }
 
 #[test]
 fn notes_cuts_a_paste_over_the_string_limit() {
     let h = Harness::start(Options::default());
-    h.install(&addon_package("notes"), &[]);
+    h.install(&addon_package("notes"));
     h.tree(NOTES);
     h.press(NOTES, "new");
     h.tree(NOTES);
@@ -173,7 +165,7 @@ fn sample(cpu: f64, used: u64, total: u64) -> MetricsSample {
 fn metrics_sample_on_a_timer() {
     let h = Harness::start(Options::default());
     *h.shell.metrics.sample.lock().unwrap() = sample(0.25, 4, 16);
-    let request = h.install(&addon_package("metrics"), &[]);
+    let request = h.install(&addon_package("metrics"));
     assert_eq!(
         badges(&request),
         [
@@ -197,12 +189,22 @@ fn metrics_sample_on_a_timer() {
 }
 
 #[test]
+fn metrics_settings_hide_the_rings() {
+    let h = Harness::start(Options::default());
+    *h.shell.metrics.sample.lock().unwrap() = sample(0.25, 4, 16);
+    h.install(&addon_package("metrics"));
+    assert!(h.tree(METRICS).contains("header"));
+    h.set_setting(METRICS, "beside-notch", serde_json::json!(false));
+    h.tree_where(METRICS, |t| !t.contains("header"));
+}
+
+#[test]
 fn metrics_does_not_start_without_a_metrics_source() {
     let h = Harness::start(Options {
         metrics: false,
         ..Options::default()
     });
-    let request = h.install(&addon_package("metrics"), &[]);
+    let request = h.install(&addon_package("metrics"));
     assert_eq!(request.badges[&Os::Macos].state, BadgeState::DoesNotWork);
     let m = h.notice(METRICS, "addon.notice.cannot-run-here");
     assert_eq!(m.param("badge"), Some("badge.state.does-not-work"));
@@ -212,7 +214,7 @@ fn metrics_does_not_start_without_a_metrics_source() {
 
 fn chat_with_key(options: Options) -> Harness {
     let h = Harness::start(options);
-    let request = h.install(&addon_package("ai-chat"), &["clipboard.write"]);
+    let request = h.install(&addon_package("ai-chat"));
     assert_eq!(
         badges(&request),
         [BadgeState::Works, BadgeState::Unknown, BadgeState::Unknown]
@@ -316,7 +318,7 @@ fn chat_does_not_start_without_a_secret_store() {
         secrets: false,
         ..Options::default()
     });
-    let request = h.install(&addon_package("ai-chat"), &[]);
+    let request = h.install(&addon_package("ai-chat"));
     assert_eq!(request.badges[&Os::Macos].state, BadgeState::DoesNotWork);
     h.notice(CHAT, "addon.notice.cannot-run-here");
 }
@@ -329,7 +331,7 @@ fn an_api_range_the_host_does_not_meet_does_not_work() {
     assert_ne!(manifest, newer);
     std::fs::write(pkg.join("manifest.toml"), newer).unwrap();
     let h = Harness::start(Options::default());
-    let request = h.install(&pkg, &[]);
+    let request = h.install(&pkg);
     // Row 3 on the local OS; the others have no table entry (row 2 first).
     assert_eq!(
         badges(&request),

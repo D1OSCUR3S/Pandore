@@ -57,7 +57,7 @@ fn install(
     optional: &str,
 ) -> std::path::PathBuf {
     let p = native_package(id, fixture(name), required, optional);
-    h.install(&p, &[]);
+    h.install(&p);
     p
 }
 
@@ -152,14 +152,14 @@ fn no_handshake_is_not_started_not_unresponsive() {
 fn a_downloaded_binary_gets_the_may_be_blocked_notice() {
     let h = harness();
     let p = native_package("org.example.dl", fixture("conform"), "", "");
-    let r = h.install(&p, &[]);
+    let r = h.install(&p);
     assert!(r.quarantine_notice.is_none());
     h.shell
         .inspector
         .download_quarantine
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let p = native_package("org.example.dl2", fixture("conform"), "", "");
-    let r = h.install(&p, &[]);
+    let r = h.install(&p);
     assert_eq!(
         r.quarantine_notice.map(|m| m.key),
         Some("import.notice.may-be-blocked".to_string())
@@ -222,11 +222,11 @@ fn a_wrong_protocol_or_api_fails_the_handshake() {
 }
 
 #[test]
-fn undeclared_and_ungranted_calls_are_refused_and_the_addon_keeps_running() {
+fn undeclared_calls_are_refused_and_the_addon_keeps_running() {
     let h = harness();
     let id = "org.example.undeclared";
     install(&h, id, "undeclared", "", r#"{ name = "clipboard.write" }"#);
-    h.tree_where(id, |t| t.contains("kv -2 clip -2 bogus -7"));
+    h.tree_where(id, |t| t.contains("kv -2 clip -8 bogus -7"));
     h.state(id, AddonState::Running);
 }
 
@@ -263,7 +263,7 @@ fn a_binary_for_another_architecture_never_runs() {
     std::fs::write(&bin, x86_64_header()).unwrap();
     // Declared arm64, but the file holds x86_64 code: does not work.
     let p = native_package("org.example.lie", &bin, "", "");
-    let r = h.install(&p, &[]);
+    let r = h.install(&p);
     assert_eq!(r.badges[&Os::Macos].state, BadgeState::DoesNotWork);
     assert_eq!(
         r.badges[&Os::Macos].reasons[0].key,
@@ -278,7 +278,7 @@ fn a_binary_for_another_architecture_never_runs() {
         m.replace("\"arm64\"", "\"x86_64\""),
     )
     .unwrap();
-    let r = h.install(&p, &[]);
+    let r = h.install(&p);
     assert_eq!(r.badges[&Os::Macos].state, BadgeState::NoBinary);
     h.notice("org.example.x86", "addon.notice.cannot-run-here");
 }
@@ -292,7 +292,7 @@ fn the_confirmation_shows_binaries_inspection_and_disclosed_capabilities() {
         r#"{ name = "process.pty" }, { name = "storage.kv" }"#,
         "",
     );
-    let r = h.install(&p, &[]);
+    let r = h.install(&p);
     assert!(r.native_warning.is_some());
     assert_eq!(
         r.unsandboxed_warning.as_ref().map(|m| m.key.as_str()),
@@ -341,7 +341,6 @@ fn a_changed_binary_asks_again_and_never_runs_until_confirmed() {
     h.core.send(ShellInput::Answer(ConfirmationAnswer {
         token: request.token,
         decision: Decision::Cancel,
-        optional_granted: vec![],
         native_acknowledged: false,
     }));
     h.state(id, AddonState::Disabled);
@@ -355,7 +354,6 @@ fn a_changed_binary_asks_again_and_never_runs_until_confirmed() {
     h.core.send(ShellInput::Answer(ConfirmationAnswer {
         token: request.token,
         decision: Decision::Confirm,
-        optional_granted: vec![],
         native_acknowledged: true,
     }));
     h.state(id, AddonState::Running);
@@ -370,7 +368,7 @@ fn a_changed_package_file_asks_again() {
     let p = native_package(id, fixture("conform"), "", "");
     std::fs::create_dir_all(p.join("lib")).unwrap();
     std::fs::write(p.join("lib/helper.dylib"), b"first").unwrap();
-    h.install(&p, &[]);
+    h.install(&p);
     h.state(id, AddonState::Running);
     h.core.send(ShellInput::Disable { id: id.into() });
     h.state(id, AddonState::Disabled);
@@ -440,7 +438,7 @@ fn sandbox_entitlement_on_a_child_process() {
     let h = harness();
     let id = "org.example.sandboxed";
     let p = native_package(id, &bin, "", "");
-    h.install(&p, &[]);
+    h.install(&p);
     let outcome = h.shell.wait("sandbox outcome", |m| match m {
         ShellMessage::Tree { id: i, tree } if i == id => Some(render(tree)),
         ShellMessage::Notice {

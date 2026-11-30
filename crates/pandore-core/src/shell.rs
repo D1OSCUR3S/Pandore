@@ -10,9 +10,11 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
 use crate::UserMessage;
+use crate::addon_settings::{SettingKind, SettingOption, SettingValues, effective};
 use crate::bus::{
     AddonEvent, AddonSender, AddonSummary, BinaryLine, ConfirmationAnswer, ConfirmationRequest,
-    Decision, PermissionLine, SendError, ShellInput, ShellMessage, WidgetEvent, addon_queue,
+    Decision, PermissionLine, SendError, SettingView, ShellInput, ShellMessage, WidgetEvent,
+    addon_queue,
 };
 use crate::capabilities::{Arch, CapabilityEntry, Catalog, Grants, Os, ProvidedSet, StaticTable};
 use crate::compatibility::{Badge, Local, badges};
@@ -165,6 +167,8 @@ struct Entry {
     live: Option<Live>,
     /// Native: the local binary as last inspected, for the pin at confirmation.
     inspection: Option<crate::services::BinaryInspection>,
+    /// The value of every declared setting.
+    settings: Arc<SettingValues>,
 }
 
 struct Engine {
@@ -407,6 +411,22 @@ impl Engine {
             };
         }
         let id = manifest.id.clone();
+        let stored = match self.store.settings(&id) {
+            Ok(loaded) => {
+                if loaded.corrupt {
+                    self.notice(
+                        Some(&id),
+                        UserMessage::new("storage.corrupt").with("id", &id),
+                    );
+                }
+                loaded.value
+            }
+            Err(err) => {
+                eprintln!("pandore-core: {id}: {err}");
+                SettingValues::new()
+            }
+        };
+        let settings = Arc::new(effective(&manifest.settings, &stored));
         self.addons.insert(
             id,
             Entry {
@@ -420,6 +440,7 @@ impl Engine {
                 token: None,
                 live: None,
                 inspection: None,
+                settings,
             },
         );
     }
@@ -436,11 +457,7 @@ impl Engine {
             } => self.enable(&id, warning_acknowledged),
             ShellInput::Disable { id } => self.disable(&id),
             ShellInput::Uninstall { id } => self.uninstall(&id),
-            ShellInput::SetOptional {
-                id,
-                capability,
-                granted,
-            } => self.set_optional(&id, &capability, granted),
+            ShellInput::SetSetting { id, setting, value } => self.set_setting(&id, &setting, value),
             ShellInput::Widget { id, event } => self.widget(&id, event),
         }
     }
@@ -618,19 +635,8 @@ impl Engine {
             );
             return;
         }
-        let grants = match Grants::from_confirmation(
-            &e.manifest.required,
-            &e.manifest.optional,
-            &a.optional_granted,
-            Catalog::builtin(),
-        ) {
-            Ok(g) => g,
-            Err(err) => {
-                self.notice(Some(&id), err.user_message());
-                return;
-            }
-        };
-        let can_start = self.can_start(&id, &grants);
+        let grants = Grants::from_confirmation(&e.manifest.required, &e.manifest.optional);
+        let can_start = self.can_start(&id);
         let installed = InstalledAddon {
             package: e.package.clone(),
             bundled,
@@ -669,9 +675,9 @@ impl Engine {
         self.publish();
     }
 
-    /// Whether an installed addon can run here: a runtime for its tier, a badge
-    /// that allows it, and its required capabilities granted.
-    fn can_start(&self, id: &str, grants: &Grants) -> Result<(), UserMessage> {
+    /// Whether an installed addon can run here: a runtime for its tier and a
+    /// badge that allows it. Missing grants ask for a new confirmation at start.
+    fn can_start(&self, id: &str) -> Result<(), UserMessage> {
         let e = &self.addons[id];
         if !self.runtimes.iter().any(|r| r.tier() == e.manifest.tier) {
             let key = match e.manifest.tier {
@@ -686,14 +692,6 @@ impl Engine {
                 UserMessage::new("addon.notice.cannot-run-here").with("badge", badge.state.key())
             );
         }
-        if !e
-            .manifest
-            .required
-            .iter()
-            .all(|c| grants.is_granted(&c.name))
-        {
-            return Err(UserMessage::new("addon.notice.package-changed"));
-        }
         Ok(())
     }
 
@@ -707,10 +705,10 @@ impl Engine {
             AddonState::Quarantined => Event::EnableAfterWarning,
             _ => Event::Enable,
         };
-        let Some(inst) = self.persisted.addons.get(id) else {
+        if !self.persisted.addons.contains_key(id) {
             return;
-        };
-        if let Err(message) = self.can_start(id, &inst.grants) {
+        }
+        if let Err(message) = self.can_start(id) {
             return self.notice(Some(id), message);
         }
         if !self.transition(id, event) {
@@ -771,25 +769,36 @@ impl Engine {
         self.publish();
     }
 
-    fn set_optional(&mut self, id: &str, capability: &str, on: bool) {
-        let (Some(e), Some(inst)) = (self.addons.get(id), self.persisted.addons.get_mut(id)) else {
+    fn set_setting(&mut self, id: &str, setting: &str, value: serde_json::Value) {
+        let Some(e) = self
+            .addons
+            .get(id)
+            .filter(|_| self.persisted.addons.contains_key(id))
+        else {
             return;
         };
-        if let Err(err) =
-            inst.grants
-                .set_optional(&e.manifest.required, &e.manifest.optional, capability, on)
+        if !e
+            .manifest
+            .settings
+            .iter()
+            .any(|d| d.id == setting && d.accepts(&value))
         {
-            let message = err.user_message();
-            return self.notice(Some(id), message);
+            eprintln!("pandore-core: {id}: invalid value for setting {setting}, dropped");
+            return;
         }
-        let grants = Arc::new(inst.grants.clone());
-        self.persist();
+        let mut values = (*e.settings).clone();
+        values.insert(setting.to_string(), value);
+        if let Err(err) = self.store.save_settings(id, &values) {
+            eprintln!("pandore-core: {id}: {err}");
+            return self.notice(Some(id), err.user_message());
+        }
+        let values = Arc::new(values);
+        let e = self.addons.get_mut(id).unwrap();
+        e.settings = values.clone();
+        if let Some(live) = &e.live {
+            let _ = live.sender.send_lifecycle(AddonEvent::Settings(values));
+        }
         self.publish();
-        if let Some(live) = &self.addons[id].live {
-            let _ = live
-                .sender
-                .send_lifecycle(AddonEvent::GrantsChanged(grants));
-        }
     }
 
     fn widget(&mut self, id: &str, event: WidgetEvent) {
@@ -824,6 +833,17 @@ impl Engine {
         let Some(inst) = self.persisted.addons.get(id) else {
             return;
         };
+        // Confirming grants everything declared: anything missing comes from
+        // a changed package (or an older Pandore), so the user is asked again.
+        if self.addons[id]
+            .manifest
+            .declared()
+            .any(|c| !inst.grants.is_granted(c))
+        {
+            self.notice(Some(id), UserMessage::new("addon.notice.package-changed"));
+            self.request_confirmation(id);
+            return;
+        }
         let grants = Arc::new(inst.grants.clone());
         let e = &self.addons[id];
         let Some(runtime) = self
@@ -880,6 +900,10 @@ impl Engine {
         match runtime.load(context, receiver, sink) {
             Ok(instance) => {
                 let _ = sender.send_lifecycle(AddonEvent::Start);
+                let settings = self.addons[id].settings.clone();
+                if !settings.is_empty() {
+                    let _ = sender.send_lifecycle(AddonEvent::Settings(settings));
+                }
                 self.addons.get_mut(id).unwrap().live = Some(Live {
                     generation,
                     sender,
@@ -1041,6 +1065,30 @@ impl Engine {
             .to_string()
     }
 
+    fn setting_views(&self, e: &Entry) -> Vec<SettingView> {
+        e.manifest
+            .settings
+            .iter()
+            .map(|d| SettingView {
+                id: d.id.clone(),
+                title: self.text(e, &d.title),
+                kind: match &d.kind {
+                    SettingKind::Choice { options } => SettingKind::Choice {
+                        options: options
+                            .iter()
+                            .map(|o| SettingOption {
+                                value: o.value.clone(),
+                                title: self.text(e, &o.title),
+                            })
+                            .collect(),
+                    },
+                    other => other.clone(),
+                },
+                value: e.settings[&d.id].clone(),
+            })
+            .collect()
+    }
+
     fn notice(&self, id: Option<&str>, message: UserMessage) {
         self.platform.deliver(ShellMessage::Notice {
             id: id.map(str::to_string),
@@ -1062,22 +1110,11 @@ impl Engine {
                 package: e.package.display().to_string(),
                 icon: e.package.join(&e.manifest.icon).display().to_string(),
                 badges: e.badges.clone(),
-                optional: self
-                    .persisted
-                    .addons
-                    .get(id)
-                    .map(|inst| {
-                        e.manifest
-                            .optional
-                            .iter()
-                            .map(|c| crate::bus::OptionalGrant {
-                                capability: c.name.clone(),
-                                title_key: format!("permission.{}.title", c.name),
-                                granted: inst.grants.is_granted(&c.name),
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                settings: if self.persisted.addons.contains_key(id) {
+                    self.setting_views(e)
+                } else {
+                    Vec::new()
+                },
             })
             .collect();
         self.platform.deliver(ShellMessage::Addons(list));
