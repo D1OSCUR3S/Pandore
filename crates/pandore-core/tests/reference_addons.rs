@@ -26,7 +26,7 @@ fn package(id: &str, tier_and_caps: &str) -> PathBuf {
     .unwrap();
     std::fs::write(dir.join("bin/terminal-macos-arm64"), b"").unwrap();
     let text = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"addon.name\"\nicon = \"icon.svg\"\napi = \">=0.1.0, <0.2.0\"\n{tier_and_caps}\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"addon.name\"\ndescription = \"addon.name\"\nicon = \"icon.svg\"\napi = \">=0.1.0, <0.2.0\"\n{tier_and_caps}\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"
     );
     std::fs::write(dir.join(MANIFEST_FILE), text).unwrap();

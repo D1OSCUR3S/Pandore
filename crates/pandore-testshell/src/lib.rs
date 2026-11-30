@@ -595,7 +595,7 @@ pub fn wat_package(id: &str, wat: &str, required: &str, optional: &str) -> PathB
     .unwrap();
     std::fs::write(p.join("addon.wasm"), wat::parse_str(wat).unwrap()).unwrap();
     let manifest = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\nicon = \"icon.svg\"\ntier = \"wasm\"\napi = \">=0.1.0, <0.2.0\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\ndescription = \"name\"\nicon = \"icon.svg\"\ntier = \"wasm\"\napi = \">=0.1.0, <0.2.0\"\n\
          [capabilities]\nrequired = [{required}]\noptional = [{optional}]\n[entry]\nmodule = \"addon.wasm\"\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"
     );
@@ -619,7 +619,7 @@ pub fn native_package(id: &str, binary: &Path, required: &str, optional: &str) -
     std::fs::copy(binary, p.join("bin/addon"))
         .unwrap_or_else(|e| panic!("{}: {e}", binary.display()));
     let manifest = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\nicon = \"icon.svg\"\ntier = \"native\"\napi = \">=0.1.0, <0.2.0\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\ndescription = \"name\"\nicon = \"icon.svg\"\ntier = \"native\"\napi = \">=0.1.0, <0.2.0\"\n\
          [capabilities]\nrequired = [{required}]\noptional = [{optional}]\n\
          [[binaries]]\nos = \"macos\"\narch = \"arm64\"\npath = \"bin/addon\"\nentry = \"pandore-process-1\"\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"

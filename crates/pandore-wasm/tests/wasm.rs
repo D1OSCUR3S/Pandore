@@ -165,7 +165,7 @@ fn package(root: &Path, id: &str, wat: &str, required: &str) -> PathBuf {
     .unwrap();
     std::fs::write(p.join("addon.wasm"), wat::parse_str(wat).unwrap()).unwrap();
     let manifest = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\nicon = \"icon.svg\"\ntier = \"wasm\"\napi = \"^0.1\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\ndescription = \"name\"\nicon = \"icon.svg\"\ntier = \"wasm\"\napi = \"^0.1\"\n\
          [capabilities]\nrequired = [{required}]\n[entry]\nmodule = \"addon.wasm\"\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"
     );

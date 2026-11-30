@@ -120,7 +120,7 @@ All fields apply to both tiers unless the "Tier" column says otherwise.
 | `id` | yes | both | Stable identity of the addon, across versions. | Reverse-domain form, lowercase, at least two segments, each segment of letters, digits and `-`. At most 128 characters. Unique per installation. No prefix grants anything (no back door). |
 | `version` | yes | both | Version of the addon. | Semantic Versioning 2.0.0. |
 | `name` | yes | both | Display name, as a localized string key. | The key must exist in the default locale. |
-| `description` | no | both | Short description, as a localized string key. | If present, the key must exist in the default locale. |
+| `description` | yes | both | Short description, as a localized string key. Shown on the addon's page and in the confirmation window. | The key must exist in the default locale. |
 | `authors` | no | both | Author names as declared. | List of plain text. Shown as declared, marked unverified. |
 | `license` | no | both | License of the addon. | An SPDX license expression. |
 | `homepage` | no | both | Link given by the author. | An `https` URL. Shown, never trusted. |

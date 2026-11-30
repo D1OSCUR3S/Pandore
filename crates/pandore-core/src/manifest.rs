@@ -56,8 +56,8 @@ pub struct Manifest {
     pub version: Version,
     /// Addon string key.
     pub name: String,
-    /// Addon string key.
-    pub description: Option<String>,
+    /// Addon string key, shown on the addon page.
+    pub description: String,
     pub authors: Vec<String>,
     pub license: Option<String>,
     pub homepage: Option<String>,
@@ -179,7 +179,7 @@ pub fn validate(
             Err(_) => c.none(issue("version", "manifest.error.invalid-version")),
         });
     let name = t.string(&mut c, "name", true);
-    let description = t.string(&mut c, "description", false);
+    let description = t.string(&mut c, "description", true);
     let authors = t.string_list(&mut c, "authors").unwrap_or_default();
     let license = t.string(&mut c, "license", false);
     if let Some(l) = &license
@@ -427,7 +427,7 @@ pub fn validate(
         id: id.unwrap(),
         version: version.unwrap(),
         name: name.unwrap(),
-        description,
+        description: description.unwrap(),
         authors,
         license,
         homepage,

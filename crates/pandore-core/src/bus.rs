@@ -272,7 +272,7 @@ pub struct ConfirmationRequest {
     pub tier: Tier,
     /// Resolved addon text, declared by the author.
     pub name: String,
-    pub description: Option<String>,
+    pub description: String,
     /// Shown as declared, unverified.
     pub authors: Vec<String>,
     pub homepage: Option<String>,
@@ -306,6 +306,8 @@ pub struct AddonSummary {
     pub version: String,
     pub tier: Tier,
     pub name: String,
+    /// Resolved addon text, declared by the author.
+    pub description: String,
     pub state: AddonState,
     pub bundled: bool,
     /// The package directory, so a shell can find files a tree names (`image`).

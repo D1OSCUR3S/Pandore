@@ -222,7 +222,7 @@ mod tests {
             id: "org.example.test".into(),
             version: Version::new(0, 1, 0),
             name: "addon.name".into(),
-            description: None,
+            description: "addon.description".into(),
             authors: vec![],
             license: None,
             homepage: None,

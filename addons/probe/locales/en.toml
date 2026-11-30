@@ -1,2 +1,3 @@
 "addon.name" = "Probe"
+"addon.description" = "Calls one host function per button, for tests."
 "probe.go" = "Go"

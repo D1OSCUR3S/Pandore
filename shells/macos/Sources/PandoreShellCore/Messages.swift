@@ -66,6 +66,8 @@ public struct AddonSummary: Decodable, Equatable, Sendable, Identifiable {
     public let version: String
     public let tier: Tier
     public let name: String
+    /// Declared by the author, shown on the addon page.
+    public let description: String
     public let state: AddonState
     public let bundled: Bool
     public let package: String
@@ -195,7 +197,7 @@ public struct ConfirmationRequest: Decodable, Equatable, Sendable {
     public let version: String
     public let tier: Tier
     public let name: String
-    public let description: String?
+    public let description: String
     public let authors: [String]
     public let homepage: String?
     public let source: String

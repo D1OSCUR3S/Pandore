@@ -248,7 +248,7 @@ fn package(dir: &Path, id: &str, tier: Tier) -> PathBuf {
         }
     };
     let manifest = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"addon.name\"\nicon = \"icon.svg\"\napi = \"^0.1\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"addon.name\"\ndescription = \"addon.name\"\nicon = \"icon.svg\"\napi = \"^0.1\"\n\
          [capabilities]\nrequired = [{{ name = \"storage.kv\" }}]\n\
          optional = [{{ name = \"clipboard.write\", reason = \"why\" }}, {{ name = \"power.battery\" }}]\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n\

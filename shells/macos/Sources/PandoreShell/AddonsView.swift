@@ -87,6 +87,9 @@ struct AddonDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
+                section("shell.addon.description") {
+                    Text(verbatim: addon.description).textSelection(.enabled)
+                }
                 if let notice {
                     Label { Text(verbatim: L.text(notice)) } icon: {
                         Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)

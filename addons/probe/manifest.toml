@@ -4,6 +4,7 @@ manifest_version = 1
 id = "org.pandore.test.probe"
 version = "0.1.0"
 name = "addon.name"
+description = "addon.description"
 icon = "icon.svg"
 tier = "wasm"
 api = ">=0.1.0, <0.2.0"

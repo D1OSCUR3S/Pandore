@@ -2058,6 +2058,23 @@
         }
       }
     },
+    "shell.addon.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Description"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Description"
+          }
+        }
+      }
+    },
     "shell.addon.package": {
       "extractionState": "manual",
       "localizations": {

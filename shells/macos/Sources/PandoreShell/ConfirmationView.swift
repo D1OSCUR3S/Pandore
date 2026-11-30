@@ -24,10 +24,8 @@ struct ConfirmationView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let d = request.description {
-                        Text(verbatim: d)
-                        Text(verbatim: L.text("shell.confirm.declared")).font(.caption).foregroundStyle(.secondary)
-                    }
+                    Text(verbatim: request.description)
+                    Text(verbatim: L.text("shell.confirm.declared")).font(.caption).foregroundStyle(.secondary)
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
                         row("shell.confirm.id", request.id)
                         row("shell.confirm.version", request.version)

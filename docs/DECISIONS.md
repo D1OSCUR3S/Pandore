@@ -104,6 +104,9 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   addon in a `settings` event after `start` and after each change. The shell
   draws them on the addon's page in the settings window. Decided by the owner
   on 2026-11-30.
+- Every manifest declares a `description` (a localized string key). The shell
+  shows it under a "Description" title on the addon's page, and marked as
+  declared by the author in the confirmation window. Decided by the owner on 2026-11-30.
 - Reference addons to test the specification against: notes, metrics and AI
   chat (WASM), terminal and music (native). All five exist.
 

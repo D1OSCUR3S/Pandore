@@ -29,6 +29,7 @@ id = "org.example.terminal"
 version = "0.1.0"
 name = "addon.name"
 icon = "icon.svg"
+description = "addon.description"
 tier = "native"
 api = ">=0.1.0, <0.2.0"
 
@@ -195,6 +196,14 @@ fn each_rule_rejects_its_invalid_case() {
             "name = \"addon.title\"",
             "name",
             "manifest.error.missing-string",
+        ),
+        (
+            "missing description",
+            NOTES,
+            "description = \"addon.description\"\n",
+            "",
+            "description",
+            "manifest.error.missing-field",
         ),
         (
             "description key absent",
