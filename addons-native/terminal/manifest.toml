@@ -10,7 +10,6 @@ api = ">=0.1.0, <0.2.0"
 
 [capabilities]
 required = [{ name = "process.pty", reason = "reason.pty" }, { name = "ui.text-input" }]
-optional = [{ name = "clipboard.write", reason = "reason.copy" }]
 
 [[binaries]]
 os = "macos"
@@ -21,3 +20,12 @@ entry = "pandore-process-1"
 [localization]
 default_locale = "en"
 resources = "locales"
+
+[[settings]]
+id = "idle-close"
+title = "settings.idle-close"
+kind = "number"
+min = 0
+max = 10
+step = 1
+default = 1

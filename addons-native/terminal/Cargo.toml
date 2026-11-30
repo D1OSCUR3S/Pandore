@@ -1,6 +1,6 @@
 [package]
 name = "pandore-terminal"
-description = "Reference native addon for Pandore: a line terminal on a pseudo-terminal."
+description = "Reference native addon for Pandore: the user's shell in terminal tabs, on pseudo-terminals."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
