@@ -165,17 +165,33 @@ struct NotchRootView: View {
     }
 
     private func moduleCircle(_ addon: AddonSummary) -> some View {
-        CircleButton(letter: String(addon.name.prefix(1)), label: addon.name,
+        CircleButton(addon: addon, label: addon.name,
                      selected: !model.showingList && model.selected == addon.id) {
             model.show(addon.id)
         }
     }
 }
 
-/// One black circle with a symbol or a letter.
+/// An addon's icon from its package, drawn as a template in the current
+/// foreground style. Falls back to the name's initial if the file cannot be read.
+struct AddonIcon: View {
+    let addon: AddonSummary
+    let size: CGFloat
+
+    var body: some View {
+        if let image = NSImage(contentsOfFile: addon.icon) {
+            Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Text(verbatim: String(addon.name.prefix(1))).font(.system(size: size, weight: .semibold))
+        }
+    }
+}
+
+/// One black circle with a symbol or an addon icon.
 private struct CircleButton: View {
     var symbol: String?
-    var letter: String?
+    var addon: AddonSummary?
     let label: String
     let selected: Bool
     let action: () -> Void
@@ -187,8 +203,8 @@ private struct CircleButton: View {
         self.action = action
     }
 
-    init(letter: String, label: String, selected: Bool, action: @escaping () -> Void) {
-        self.letter = letter
+    init(addon: AddonSummary, label: String, selected: Bool, action: @escaping () -> Void) {
+        self.addon = addon
         self.label = label
         self.selected = selected
         self.action = action
@@ -202,8 +218,8 @@ private struct CircleButton: View {
                 if selected { Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5) }
                 if let symbol {
                     Image(systemName: symbol).font(.system(size: 18, weight: .medium))
-                } else if let letter {
-                    Text(verbatim: letter).font(.system(size: 18, weight: .semibold))
+                } else if let addon {
+                    AddonIcon(addon: addon, size: 20)
                 }
             }
             .foregroundStyle(.white)

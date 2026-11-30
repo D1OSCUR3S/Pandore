@@ -242,6 +242,7 @@ mod tests {
                 .collect(),
             default_locale: "en".into(),
             resources: "locales".into(),
+            icon: "icon.svg".into(),
         }
     }
 

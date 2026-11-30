@@ -1060,6 +1060,7 @@ impl Engine {
                 state: e.state,
                 bundled: e.bundled,
                 package: e.package.display().to_string(),
+                icon: e.package.join(&e.manifest.icon).display().to_string(),
                 badges: e.badges.clone(),
                 optional: self
                     .persisted

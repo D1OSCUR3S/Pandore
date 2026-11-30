@@ -22,6 +22,9 @@ pub const MANIFEST_FILE: &str = "manifest.toml";
 /// Highest `manifest_version` this host knows.
 pub const MANIFEST_VERSION: i64 = 1;
 
+/// Largest icon file accepted, in bytes. The shell parses it as SVG.
+pub const MAX_ICON_BYTES: u64 = 64 * 1024;
+
 /// Host API version for addons (docs/core/OPEN-QUESTIONS-STEP3.md, Q2).
 pub fn host_api() -> Version {
     Version::new(0, 1, 0)
@@ -55,6 +58,8 @@ pub struct Manifest {
     pub authors: Vec<String>,
     pub license: Option<String>,
     pub homepage: Option<String>,
+    /// Path of the monochrome SVG icon inside the package.
+    pub icon: String,
     pub tier: Tier,
     pub api: VersionReq,
     pub required: Vec<CapabilityEntry>,
@@ -183,6 +188,7 @@ pub fn validate(
     {
         c.push(issue("homepage", "manifest.error.invalid-homepage"));
     }
+    let icon = t.string(&mut c, "icon", true);
     let tier = t
         .string(&mut c, "tier", true)
         .and_then(|s| match s.as_str() {
@@ -316,6 +322,20 @@ pub fn validate(
             PathKind::File,
         );
     }
+    if let Some(i) = &icon
+        && c.check_path(
+            package,
+            canonical_root.as_deref(),
+            "icon",
+            i,
+            PathKind::File,
+        )
+    {
+        let small = std::fs::metadata(package.join(i)).is_ok_and(|m| m.len() <= MAX_ICON_BYTES);
+        if !i.ends_with(".svg") || !small {
+            c.push(issue("icon", "manifest.error.invalid-icon"));
+        }
+    }
     for (i, b) in binaries.iter().enumerate() {
         c.check_path(
             package,
@@ -397,6 +417,7 @@ pub fn validate(
         authors,
         license,
         homepage,
+        icon: icon.unwrap(),
         tier: tier.unwrap(),
         api: api.unwrap(),
         required,

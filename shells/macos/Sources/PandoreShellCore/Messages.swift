@@ -69,6 +69,8 @@ public struct AddonSummary: Decodable, Equatable, Sendable, Identifiable {
     public let state: AddonState
     public let bundled: Bool
     public let package: String
+    /// Full path of the addon's monochrome SVG icon.
+    public let icon: String
     public let badges: [String: Badge]
     /// Optional capabilities of an installed addon, each with its grant.
     public let optional: [OptionalGrant]

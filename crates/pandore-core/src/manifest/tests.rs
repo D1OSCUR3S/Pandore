@@ -5,6 +5,7 @@ manifest_version = 1
 id = "org.example.notes"
 version = "0.1.0"
 name = "addon.name"
+icon = "icon.svg"
 description = "addon.description"
 license = "MIT"
 tier = "wasm"
@@ -27,6 +28,7 @@ manifest_version = 1
 id = "org.example.terminal"
 version = "0.1.0"
 name = "addon.name"
+icon = "icon.svg"
 tier = "native"
 api = ">=0.1.0, <0.2.0"
 
@@ -54,6 +56,11 @@ fn package(manifest: &str) -> PathBuf {
     std::fs::create_dir_all(dir.join("bin")).unwrap();
     std::fs::write(dir.join("locales/en.toml"), STRINGS).unwrap();
     std::fs::write(dir.join("notes.wasm"), b"\0asm").unwrap();
+    std::fs::write(
+        dir.join("icon.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    )
+    .unwrap();
     std::fs::write(dir.join("bin/terminal-macos-arm64"), b"").unwrap();
     std::fs::write(dir.join(MANIFEST_FILE), manifest).unwrap();
     dir
@@ -101,6 +108,30 @@ fn each_rule_rejects_its_invalid_case() {
         &'static str,
     );
     let rows: &[Row] = &[
+        (
+            "missing icon",
+            NOTES,
+            "icon = \"icon.svg\"\n",
+            "",
+            "icon",
+            "manifest.error.missing-field",
+        ),
+        (
+            "icon not svg",
+            NOTES,
+            "\"icon.svg\"",
+            "\"notes.wasm\"",
+            "icon",
+            "manifest.error.invalid-icon",
+        ),
+        (
+            "icon not found",
+            NOTES,
+            "\"icon.svg\"",
+            "\"missing.svg\"",
+            "icon",
+            "manifest.error.path-not-found",
+        ),
         (
             "missing id",
             NOTES,

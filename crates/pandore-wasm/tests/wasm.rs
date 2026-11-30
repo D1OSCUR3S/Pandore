@@ -154,13 +154,18 @@ fn package(root: &Path, id: &str, wat: &str, required: &str) -> PathBuf {
     let p = root.join(id);
     std::fs::create_dir_all(p.join("locales")).unwrap();
     std::fs::write(
+        p.join("icon.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    )
+    .unwrap();
+    std::fs::write(
         p.join("locales/en.toml"),
         "name = \"Test\"\ntitle = \"Counter\"\nadd = \"Add one\"\n",
     )
     .unwrap();
     std::fs::write(p.join("addon.wasm"), wat::parse_str(wat).unwrap()).unwrap();
     let manifest = format!(
-        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\ntier = \"wasm\"\napi = \"^0.1\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nversion = \"0.1.0\"\nname = \"name\"\nicon = \"icon.svg\"\ntier = \"wasm\"\napi = \"^0.1\"\n\
          [capabilities]\nrequired = [{required}]\n[entry]\nmodule = \"addon.wasm\"\n\
          [localization]\ndefault_locale = \"en\"\nresources = \"locales\"\n"
     );

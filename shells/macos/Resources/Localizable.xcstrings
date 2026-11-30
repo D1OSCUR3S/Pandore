@@ -1293,6 +1293,23 @@
         }
       }
     },
+    "manifest.error.invalid-icon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: must be an SVG file of at most 64 KiB."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : doit être un fichier SVG de 64 Kio au plus."
+          }
+        }
+      }
+    },
     "manifest.error.no-binaries": {
       "extractionState": "manual",
       "localizations": {
