@@ -38,7 +38,8 @@ package_addon() {
     module=$(sed -n 's/^module = "\(.*\)"/\1/p' "$src/manifest.toml")
     dest="$APP/Contents/Resources/addons/$name"
     mkdir -p "$dest"
-    cp "$src/manifest.toml" "$src/icon.svg" "$dest/"
+    # Every SVG of the addon folder: the icon and the images its tree names.
+    cp "$src/manifest.toml" "$src"/*.svg "$dest/"
     cp -R "$src/locales" "$dest/"
     cp "$ROOT/addons/target/wasm32-unknown-unknown/release/$module" "$dest/$module"
 }

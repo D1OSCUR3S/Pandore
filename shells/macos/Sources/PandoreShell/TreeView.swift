@@ -18,10 +18,10 @@ struct NodeView: View {
     var body: some View {
         switch node {
         case let .column(children):
-            VStack(alignment: .leading, spacing: 8) { kids(children) }
+            VStack(alignment: .leading, spacing: 8) { kids(children).environment(\.inColumn, true) }
                 .accessibilityElement(children: .contain)
         case let .row(children):
-            HStack(spacing: 8) { kids(children) }
+            HStack(spacing: 8) { kids(children).environment(\.inColumn, false) }
                 .accessibilityElement(children: .contain)
         case let .scroll(child):
             ScrollView(.vertical) { NodeView(node: child, cx: cx).frame(maxWidth: .infinity, alignment: .leading) }
@@ -39,7 +39,7 @@ struct NodeView: View {
                     cx.send(WidgetEvent(node: id, kind: .press))
                 }
             } else {
-                Button { cx.send(WidgetEvent(node: id, kind: .press)) } label: { Text(verbatim: label) }
+                TextButton(label: label) { cx.send(WidgetEvent(node: id, kind: .press)) }
             }
         case let .textInput(input):
             TextInputView(input: input, cx: cx).id(input.id)
@@ -58,6 +58,7 @@ struct NodeView: View {
         case let .header(leading, trailing):
             // Shown in the top band by the panel; the core refuses it elsewhere.
             HStack(spacing: 8) { kids(leading); Spacer(minLength: 0); kids(trailing) }
+                .environment(\.inColumn, false)
         }
     }
 
@@ -114,19 +115,25 @@ private struct TextInputView: View {
     @ViewBuilder private var field: some View {
         if input.secure {
             SecureField(text: $text, prompt: Text(verbatim: label)) { Text(verbatim: label) }
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .modifier(FieldBackground(focused: focused))
                 .onSubmit(submit)
         } else if input.multiline {
             TextEditor(text: $text)
                 .font(.body)
-                .frame(minHeight: 80)
                 .scrollContentBackground(.hidden)
-                .background(Color(nsColor: .textBackgroundColor).opacity(0.3))
                 .overlay(alignment: .topLeading) {
                     if text.isEmpty {
-                        Text(verbatim: label).foregroundStyle(.secondary).padding(4).allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                        // Lined up with the editor's own text inset.
+                        Text(verbatim: label).foregroundStyle(.white.opacity(0.35)).padding(.leading, 5)
+                            .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
+                .padding(8)
+                .frame(minHeight: 120)
+                .modifier(FieldBackground(focused: focused))
                 .onKeyPress(.return, phases: .down) { press in
                     guard press.modifiers.contains(.command) else { return .ignored }
                     submit()
@@ -134,12 +141,29 @@ private struct TextInputView: View {
                 }
         } else {
             TextField(text: $text, prompt: Text(verbatim: label)) { Text(verbatim: label) }
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .modifier(FieldBackground(focused: focused))
                 .onSubmit(submit)
         }
     }
 
     private func submit() {
         cx.send(WidgetEvent(node: input.id, kind: .submit, value: text))
+    }
+}
+
+/// A soft rounded fill under text fields, brighter edge while focused.
+private struct FieldBackground: ViewModifier {
+    let focused: Bool
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        content
+            .background(shape.fill(.white.opacity(0.08)))
+            .overlay(shape.strokeBorder(.white.opacity(focused ? 0.3 : 0.08), lineWidth: 1))
+            .animation(.easeOut(duration: 0.15), value: focused)
     }
 }
 
@@ -225,6 +249,9 @@ extension EnvironmentValues {
     /// Set in the open band when the cover left it: the panel draws the
     /// header's visualizer across both sides, so the node hides.
     @Entry var visualizerSpread = false
+    /// Whether the node's parent is a `column`: a text button there is a
+    /// full-width row (a list), elsewhere a pill.
+    @Entry var inColumn = false
 }
 
 /// A `text` with `marquee`: one line; when too long it waits, scrolls left
@@ -286,7 +313,9 @@ private struct MarqueeText: View {
 /// pause, lighter on hover and pressed. The label is its accessible name.
 private struct IconButton: View {
     static let symbols = ["play": "play.fill", "pause": "pause.fill",
-                          "previous": "backward.fill", "next": "forward.fill"]
+                          "previous": "backward.fill", "next": "forward.fill",
+                          "add": "plus", "back": "chevron.left", "copy": "doc.on.doc",
+                          "delete": "trash", "pin": "pin", "unpin": "pin.fill"]
     let symbol: String
     let label: String
     let prominent: Bool
@@ -311,10 +340,41 @@ private struct IconButton: View {
     }
 }
 
+/// A `button` without an icon: its label on a soft rounded fill, lighter on
+/// hover. In a column it spans the width with the label at the start, so a
+/// column of buttons reads as a list.
+private struct TextButton: View {
+    let label: String
+    let action: () -> Void
+    @Environment(\.inColumn) private var inColumn
+    @State private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        Button(action: action) {
+            Text(verbatim: label)
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .frame(maxWidth: inColumn ? .infinity : nil, alignment: .leading)
+                .background(shape.fill(.white.opacity(hovering ? 0.16 : 0.08)))
+                .contentShape(shape)
+        }
+        .buttonStyle(PressScale(scale: inColumn ? 0.98 : 0.94))
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .help(Text(verbatim: label))
+    }
+}
+
 private struct PressScale: ButtonStyle {
+    var scale: CGFloat = 0.88
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.88 : 1)
+            .scaleEffect(configuration.isPressed ? scale : 1)
             .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }

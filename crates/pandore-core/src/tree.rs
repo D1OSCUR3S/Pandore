@@ -55,6 +55,13 @@ pub enum ButtonIcon {
     Pause,
     Previous,
     Next,
+    Add,
+    Back,
+    Copy,
+    Delete,
+    /// Pin something; `unpin` is the pinned state, pressed to undo it.
+    Pin,
+    Unpin,
 }
 
 /// Limits on one tree, host settings (W10). Exceeding one is a bad tree. The

@@ -28,7 +28,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     case row([Node])
     case scroll(Node)
     case text(String, TextStyle)
-    /// `icon`, if set, is one of play, pause, previous, next; drawn instead of the label.
+    /// `icon`, if set, is a named symbol (`ButtonIcon` in the core); drawn instead of the label.
     case button(id: String, label: String, icon: String?)
     case textInput(TextInput)
     /// A package file (`path`) or base64 bytes (`data`); a square of `size` points if set.

@@ -215,7 +215,12 @@ impl Node {
     pub fn color(self, c: &str) -> Node {
         self.set("color", c.into())
     }
-    /// A button's named icon: `play`, `pause`, `previous` or `next`.
+    /// One line that scrolls sideways when it does not fit.
+    pub fn marquee(self) -> Node {
+        self.set("marquee", true.into())
+    }
+    /// A button's named icon: `play`, `pause`, `previous`, `next`, `add`,
+    /// `back`, `copy`, `delete`, `pin` or `unpin`.
     pub fn icon(self, name: &str) -> Node {
         self.set("icon", name.into())
     }
