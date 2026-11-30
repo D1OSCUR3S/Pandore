@@ -115,17 +115,22 @@ struct NotchRootView: View {
     }
 
     private var moduleList: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: L.text("shell.addons.title")).font(.headline)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(verbatim: L.text("shell.addons.title"))
+                .font(.system(size: 11, weight: .semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(.white.opacity(0.5))
             if model.running.isEmpty {
-                Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(.secondary)
-            }
-            ForEach(model.running) { addon in
-                Button { model.show(addon.id) } label: {
-                    Text(verbatim: addon.name).fontWeight(model.selected == addon.id ? .bold : .regular)
+                Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(.white.opacity(0.6))
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 8)], spacing: 8) {
+                    ForEach(model.running) { addon in
+                        ModuleTile(addon: addon, selected: model.selected == addon.id,
+                                   failed: model.addonNotices[addon.id] != nil) {
+                            withAnimation(.easeOut(duration: 0.2)) { model.show(addon.id) }
+                        }
+                    }
                 }
-                .buttonStyle(.borderless)
-                .accessibilityAddTraits(model.selected == addon.id ? .isSelected : [])
             }
         }
     }
@@ -185,6 +190,58 @@ struct AddonIcon: View {
         } else {
             Text(verbatim: String(addon.name.prefix(1))).font(.system(size: size, weight: .semibold))
         }
+    }
+}
+
+/// One module in the notch list: its icon over its name, a fill on hover and
+/// on the shown module, and a red dot when the addon has a notice.
+private struct ModuleTile: View {
+    let addon: AddonSummary
+    let selected: Bool
+    let failed: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack(alignment: .topTrailing) {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(.white.opacity(selected ? 0.22 : 0.1))
+                        .frame(width: 40, height: 40)
+                        .overlay(AddonIcon(addon: addon, size: 20))
+                    if failed {
+                        Circle().fill(Color(nsColor: .systemRed)).frame(width: 9, height: 9)
+                            .overlay(Circle().stroke(.black, lineWidth: 1.5))
+                            .offset(x: 3, y: -3)
+                    }
+                }
+                Text(verbatim: addon.name)
+                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(.white.opacity(selected ? 1 : 0.8))
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.white.opacity(selected ? 0.12 : hovering ? 0.07 : 0))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(.white.opacity(selected ? 0.25 : 0), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .scaleEffect(hovering ? 1.03 : 1)
+            .animation(.easeOut(duration: 0.15), value: hovering)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(Text(verbatim: addon.name))
+        .accessibilityLabel(Text(verbatim: addon.name))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
