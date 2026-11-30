@@ -16,8 +16,7 @@ Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
   addons, the macOS shell, and the native tier with two reference addons
   (terminal in Rust, music in Swift). The owner reviewed Steps 3 and 4 and the
   findings of Step 5 on 2026-11-29. Step 6 awaits review.
-- The shell and the native tier also await manual checks on a real Mac
-  ([docs/checks/](docs/checks/)).
+- The shell and the native tier also await manual checks on a real Mac.
 - Step 7 (Linux and Windows) is not started. What it has to build is in
   [docs/PORTING.md](docs/PORTING.md), and the look every shell keeps is in
   [docs/design/IDENTITY.md](docs/design/IDENTITY.md).

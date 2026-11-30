@@ -10,8 +10,6 @@
 | [design/IDENTITY.md](design/IDENTITY.md) | The visual identity every shell follows. |
 | [PORTING.md](PORTING.md) | What a Linux or Windows shell must build. |
 | [DEPENDENCIES.md](DEPENDENCIES.md) | Every dependency and its license. |
-| [checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md) | Manual checks of the macOS shell, filled by the owner. |
-| [checks/NATIVE-MANUAL-CHECKS.md](checks/NATIVE-MANUAL-CHECKS.md) | Manual checks of the native tier, filled by the owner. |
 | [reference/vorssaint-notch.md](reference/vorssaint-notch.md) | How another project handles the notch, in prose. |
 | [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md) | How that project looks, in prose. Decides nothing for Pandore. |
 
@@ -37,7 +35,7 @@ how to read them.
 - **Decided**: written in DECISIONS.md.
 - **Implemented**: the code exists.
 - **Run by the agent**: an agent ran the command, on a machine it names.
-- **Checked by the owner**: a result the owner filled in a manual checklist.
+- **Checked by the owner**: a result the owner reported from a manual check.
 - **Not started**: no work on the step.
 
 ## Terms

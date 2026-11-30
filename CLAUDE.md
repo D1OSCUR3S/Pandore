@@ -40,7 +40,6 @@ Other documents (index: `docs/README.md`):
   change to a value is made there and in the macOS shell together.
 - `docs/PORTING.md`: what a Linux or Windows shell must build (Step 7).
 - `docs/DEPENDENCIES.md`: every dependency with its license.
-- `docs/checks/`: manual checklists filled by the owner.
 - `docs/reference/vorssaint-notch.md`: reference notes in prose.
 - `docs/reference/vorssaint-visual-notes.md`: visual notes in prose, observed
   from the running app under the 2026-11-29 exception in `docs/DECISIONS.md`.

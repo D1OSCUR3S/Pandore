@@ -335,8 +335,7 @@ Validated by the owner on 2026-11-26 (S1 to S16 of
 Step 5, C0 to C3), with
 the owner's feedback of the same day, written here on 2026-11-29. Evidence per
 rule in git (SHELL-FINDINGS.md of Step 5). On-screen behaviour
-is unverified until [checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md)
-has results.
+is unverified until the owner checks it on a real Mac.
 
 - Swift package: SwiftTerm 1.99.3 (MIT), pinned exactly, draws the
   `terminal` node. Validated by the owner on 2026-11-30. Its own package
@@ -472,8 +471,8 @@ are decided under "WASM tier from Step 4". Still open:
   log), and the update rate the round trip supports.
 - How keyboard focus moves into the panel for `text-input`, given the focus rules
   of a non-activating panel on macOS. The macOS shell lets the panel
-  become key only while it is open with a text field; it is unverified until shell
-  manual checks 14 to 16 have results.
+  become key only while it is open with a text field; it is unverified until the owner
+  checks typing in the panel.
 - Animation and image size limits.
 - Later additions: drag and drop, rich text, charts, alt text for `image`.
   A full-screen terminal is the shell-drawn `terminal` node (above), not a

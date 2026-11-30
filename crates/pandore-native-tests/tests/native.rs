@@ -129,7 +129,7 @@ fn a_crash_ends_only_the_addon_and_three_lead_to_quarantine() {
 }
 
 /// What a Gatekeeper block looks like from the core: no handshake at all.
-/// The notice must not blame the addon for hanging (manual check 4).
+/// The notice must not blame the addon for hanging (seen by the owner on 2026-11-28).
 #[test]
 fn no_handshake_is_not_started_not_unresponsive() {
     let h = Harness::start(Options {

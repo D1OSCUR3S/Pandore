@@ -74,8 +74,7 @@ events, settings and confirmation windows, badges.
 - Run by the agent on macOS 27.0.1, arm64, Apple M5, notch display only:
   clean build, Rust and Swift tests, localization check. The agent saw
   placement, the addon list, install and a press through accessibility.
-- Not verified: hover, typing, displays, Spaces, full screen, sleep and lock
-  ([checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md)).
+- Not verified: hover, typing, displays, Spaces, full screen, sleep and lock.
 - Risk: the many cases where the notch has to hide or stay.
 
 ## Step 6: Native tier
@@ -90,9 +89,10 @@ confirmation. Reference addons: terminal (Rust) and music (Swift).
   and changed binary handled; memory not limited on macOS; no OS sandbox.
 - Added since: uninstall of imported addons (both tiers), a pin over every
   package file, the Now Playing exception of DECISIONS.md.
-- Owner's manual results (2026-11-28 and 2026-11-29): checks 2, 5 and 17 have
-  a result, check 4 is partial and is to run again, the other checks have
-  none ([checks/NATIVE-MANUAL-CHECKS.md](checks/NATIVE-MANUAL-CHECKS.md)).
+- Owner's manual results (2026-11-28 and 2026-11-29): the download quarantine
+  stays on an extracted binary, the terminal runs commands, and media control
+  works with Spotify, Music and Deezer. Gatekeeper blocked the downloaded
+  terminal; the notice it gave is fixed and not checked again.
 - Not verified: Gatekeeper, download quarantine, on-screen behaviour, Linux
   and Windows.
 - Risk: third-party native code is the weakest point for safety. The

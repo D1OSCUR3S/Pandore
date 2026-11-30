@@ -272,4 +272,4 @@ On each new shell, compare side by side with the macOS shell:
 6. Named icons of section 5 all present.
 7. App icon built from `pandore-logo.png`.
 
-Record the result in the shell's manual checklist.
+The owner reports the result of these checks.

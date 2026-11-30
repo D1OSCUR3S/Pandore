@@ -3,7 +3,7 @@
 //! `PANDORE_MUSIC_PACKAGE` set to the assembled package.
 //!
 //! The Apple Events it sends are not checked here: they need the user's
-//! Automation consent (manual checklist).
+//! Automation consent, so a person checks them.
 
 use pandore_core::lifecycle::AddonState;
 use pandore_testshell::*;

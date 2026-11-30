@@ -104,8 +104,7 @@ Built in Step 4. Unstable 0.x ABI.
 
 ### macOS shell
 
-Built in Step 5. Unverified by a person until
-[checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md) has results.
+Built in Step 5. Its on-screen behaviour is not verified by a person.
 Its look is the reference for [design/IDENTITY.md](design/IDENTITY.md).
 
 - `shells/macos`: a SwiftPM package (SwiftUI and AppKit), built into

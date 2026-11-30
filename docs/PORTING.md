@@ -40,8 +40,7 @@ core, not in the shell.
    build script like `shells/macos/build.sh`.
 5. **Badge table**: fill `crates/pandore-core/data/platforms.toml` for the OS,
    once its provided set is verified.
-6. **Manual checks**: a checklist per shell, on the model of
-   [checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md), plus the
+6. **Manual checks**: on-screen behaviour checked by the owner, plus the
    identity checks of [design/IDENTITY.md](design/IDENTITY.md) section 8.
 
 ## 3. The shell contract
@@ -228,6 +227,6 @@ The app icon is built from `docs/assets/brand/pandore-logo.png`
   --check` and `cargo clippy --workspace --all-targets -- -D warnings` run on
   that OS, with the output and the machine recorded.
 - The shell's tests and localization check pass.
-- The manual checklist and the identity checks have results from the owner.
+- The manual checks and the identity checks have results from the owner.
 - `platforms.toml` has the verified entry.
 - The roadmap and DECISIONS.md are updated.
