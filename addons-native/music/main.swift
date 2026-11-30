@@ -12,6 +12,7 @@
 // to show, it reads the system Now Playing (any player) and sends it play,
 // pause, next and previous through nowplaying.dylib loaded into /usr/bin/perl.
 
+import AppKit
 import CPandoreNative
 import Foundation
 import ImageIO
@@ -133,12 +134,30 @@ func updateArtwork() {
     case "Spotify":
         if case let .success(link) = osascript("tell application \"Spotify\" to artwork url of current track"),
            let url = URL(string: link), url.scheme == "https" {
-            bytes = try? Data(contentsOf: url)
+            bytes = download(url)
         }
     default:
         bytes = FileManager.default.contents(atPath: artworkFile)
     }
     artwork = (track, bytes.flatMap(thumbnail))
+}
+
+/// Downloads a cover, giving up after a few seconds: it runs on the work
+/// queue, so a slow network would otherwise hold every refresh.
+func download(_ url: URL) -> Data? {
+    nonisolated(unsafe) var result: Data?
+    let done = DispatchSemaphore(value: 0)
+    let task = URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 3)) { data, response, _ in
+        if (response as? HTTPURLResponse)?.statusCode == 200 { result = data }
+        done.signal()
+    }
+    task.resume()
+    // The request timeout resets on each packet: cap the whole download too.
+    guard done.wait(timeout: .now() + 5) == .success else {
+        task.cancel()
+        return nil
+    }
+    return result
 }
 
 /// Runs one AppleScript with osascript. Returns its output, or the AppleScript
@@ -176,7 +195,12 @@ func readScript(_ app: String) -> String {
     """
 }
 
-func read(_ app: String) -> Now {
+func read(_ app: String, bundle: String) -> Now {
+    // Most ticks find no player open: answer without starting osascript.
+    // The script still checks, in case the app quits in between.
+    if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty {
+        return Now(status: "music.not-running")
+    }
     switch osascript(readScript(app)) {
     case .success("not-running"): return Now(status: "music.not-running")
     case .success("stopped"): return Now(status: "music.stopped")
@@ -192,7 +216,7 @@ func read(_ app: String) -> Now {
 func refresh() {
     work.async {
         // A playing app wins, then a paused one, then the system Now Playing.
-        let apps = ["Music", "Spotify"].map(read)
+        let apps = [("Music", "com.apple.Music"), ("Spotify", "com.spotify.client")].map { read($0, bundle: $1) }
         let found = apps.first { $0.status == "music.playing" } ?? apps.first { $0.title != nil }
         // Without a track, keep the Music app's status (not open, not allowed).
         now = found ?? systemNowPlaying() ?? apps[0]
