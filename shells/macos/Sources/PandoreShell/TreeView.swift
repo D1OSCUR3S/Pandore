@@ -264,8 +264,9 @@ private struct PressScale: ButtonStyle {
     }
 }
 
-/// `wave`: a sine line whose height and speed grow with the level, with a
-/// second faster sine on top so a high load looks jittery. Green under 0.5,
+/// `wave`: a sine line whose height and speed grow with the level. Above
+/// 0.35 it gets chaotic: a beating second sine and jagged noise spikes that
+/// flicker, both growing with the square of the level. Green under 0.5,
 /// orange under 0.8, red above. Decoration: the addon shows the value as text.
 private struct WaveView: View {
     let level: Double
@@ -285,6 +286,12 @@ private struct WaveView: View {
         }
     }
 
+    /// A fixed pseudo-random value in -1...1 for a grid point.
+    private static func hash(_ a: Double, _ b: Double) -> Double {
+        let s = sin(a * 12.9898 + b * 78.233) * 43758.5453
+        return (s - floor(s)) * 2 - 1
+    }
+
     private var color: Color {
         Color(nsColor: level < 0.5 ? .systemGreen : level < 0.8 ? .systemOrange : .systemRed)
     }
@@ -297,12 +304,24 @@ private struct WaveView: View {
                 let amp = (1 + 0.42 * size.height * pow(level, 1.5)) * (reduceMotion ? 0 : 1)
                 let speed = 2 + 16 * level
                 let ph = reduceMotion ? 0 : phase.advance(to: t, speed: speed)
-                let jitter = level * level
+                let chaos = pow(max(0, (level - 0.35) / 0.65), 2)
+                // Noise: a random height every 5 points, joined by straight
+                // lines (spikes), each height drifting to a new one over time.
+                let tf = ph * 2.5, ti = floor(tf), tw = tf - ti
+                func noise(_ k: Double) -> Double {
+                    Self.hash(k, ti) * (1 - tw) + Self.hash(k, ti + 1) * tw
+                }
                 var path = Path()
                 for x in stride(from: 0.0, through: size.width, by: 1) {
                     let u = x / size.width * 2 * .pi
-                    let y = sin(u * 3 - ph) + jitter * 0.5 * sin(u * 11 + ph * 1.7)
-                    let p = CGPoint(x: x, y: mid + amp * y / 1.5)
+                    let k = floor(x / 5), kw = x / 5 - k
+                    let spikes = noise(k) * (1 - kw) + noise(k + 1) * kw
+                    let y = sin(u * 3 - ph)
+                        + chaos * 0.6 * sin(u * 11 + ph * 1.7) * sin(u * 2.3 - ph * 0.6)
+                        + chaos * 1.8 * spikes
+                    // Kept inside the frame so spikes do not cross the next row.
+                    let dy = min(max(amp * y / (1.5 + 0.6 * chaos), -mid + 1), mid - 1)
+                    let p = CGPoint(x: x, y: mid + dy)
                     if x == 0 { path.move(to: p) } else { path.addLine(to: p) }
                 }
                 cx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
