@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   rust:
-    runs-on: macos-latest
+    # Linux: hosted macOS runners queue for long. The macOS shell is built by
+    # the release workflow, and macOS-only tests are checked locally.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
