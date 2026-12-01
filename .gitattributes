@@ -1,0 +1,2 @@
+# LF everywhere: tests read docs with include_str!, and build.sh must run on any checkout.
+* text=auto eol=lf
