@@ -1650,6 +1650,40 @@
         }
       }
     },
+    "permission.audio.volume.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads and sets the output volume and mute."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit et règle le volume de sortie et le muet."
+          }
+        }
+      }
+    },
+    "permission.audio.volume.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the volume"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer le volume"
+          }
+        }
+      }
+    },
     "permission.clipboard.write.description": {
       "extractionState": "manual",
       "localizations": {
@@ -1697,6 +1731,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pris directement au système : Pandore ne peut pas le limiter."
+          }
+        }
+      }
+    },
+    "permission.display.brightness.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads and sets the built-in display brightness, through a private macOS framework."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit et règle la luminosité de l'écran intégré, via un framework privé de macOS."
+          }
+        }
+      }
+    },
+    "permission.display.brightness.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the brightness"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer la luminosité"
+          }
+        }
+      }
+    },
+    "permission.input.media-keys.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receives the volume, mute and brightness keys before macOS does. Needs the Accessibility permission."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reçoit les touches volume, muet et luminosité avant macOS. Demande la permission Accessibilité."
+          }
+        }
+      }
+    },
+    "permission.input.media-keys.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catch the volume and brightness keys"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intercepter les touches volume et luminosité"
           }
         }
       }
@@ -2003,6 +2105,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recevoir le clavier"
+          }
+        }
+      }
+    },
+    "permission.ui.transient.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows a few seconds of content beside the notch while it is closed, without a click."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche quelques secondes de contenu à côté de la notch fermée, sans clic."
+          }
+        }
+      }
+    },
+    "permission.ui.transient.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show briefly in the notch"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher brièvement dans la notch"
           }
         }
       }

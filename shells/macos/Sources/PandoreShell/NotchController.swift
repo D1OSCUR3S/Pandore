@@ -87,7 +87,9 @@ final class NotchController {
     private static let closeMotion = Animation.easeIn(duration: 0.2)
 
     /// The width of each wing beside the notch, where the shown module's header is drawn.
-    private var wing: CGFloat { NotchGeometry.wing(for: model.shownTree?.wingHeader) }
+    private var wing: CGFloat {
+        NotchGeometry.wing(for: model.wingHeader, transient: model.transient != nil)
+    }
 
     /// The header appeared or went away: the closed shape grows or loses its
     /// wings. The window grows before the shape and shrinks after it.

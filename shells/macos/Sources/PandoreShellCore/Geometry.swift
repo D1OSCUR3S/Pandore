@@ -47,9 +47,12 @@ public enum NotchGeometry {
     /// A narrower wing for a header of images and visualizers only (artwork
     /// and bars), so they sit next to the camera housing.
     public static let compactWing: CGFloat = 36
+    /// A transient (`ui.transient`) shows a symbol and a percentage on one
+    /// side: it needs more room than a module header.
+    public static let transientWing: CGFloat = 88
 
     /// The wing for a header: none without one, compact without text.
-    public static func wing(for header: (leading: [Node], trailing: [Node])?) -> CGFloat {
+    public static func wing(for header: (leading: [Node], trailing: [Node])?, transient: Bool = false) -> CGFloat {
         guard let header else { return 0 }
         let compact = (header.leading + header.trailing).allSatisfy {
             switch $0 {
@@ -57,7 +60,7 @@ public enum NotchGeometry {
             default: false
             }
         }
-        return compact ? compactWing : wing
+        return compact ? compactWing : transient ? transientWing : wing
     }
 
     /// Bottom corner radius of the closed and of the open shape.

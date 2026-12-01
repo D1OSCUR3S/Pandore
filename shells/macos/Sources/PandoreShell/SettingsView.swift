@@ -143,7 +143,7 @@ private struct OpenTabCard: View {
     private var startOptions: [DropdownOption<OpenTab.Start>] {
         [DropdownOption(value: .last, title: L.text("shell.settings.open.last"), icon: Image(systemName: "clock.arrow.circlepath")),
          DropdownOption(value: .list, title: L.text("shell.settings.open.list"), icon: Image(systemName: "square.grid.2x2"))]
-            + model.addons.enumerated().map { i, addon in
+            + model.placeable.enumerated().map { i, addon in
                 DropdownOption(value: .module(addon.id), title: addon.name, icon: addonMenuImage(addon), startsGroup: i == 0)
             }
     }
@@ -311,7 +311,7 @@ private struct SlotCircle: View {
                 ChoiceRow(name: L.text("shell.settings.none"), addon: nil, note: nil,
                           selected: model.slots[slot.rawValue] == nil) { pick(nil) }
                 Divider().padding(.vertical, 3)
-                ForEach(model.addons) { addon in
+                ForEach(model.placeable) { addon in
                     // A disabled module cannot be placed: its circle would not be drawn.
                     let on = addon.state == .running || addon.state == .starting
                     ChoiceRow(name: addon.name, addon: addon, note: on ? nil : L.text(addon.state.key),

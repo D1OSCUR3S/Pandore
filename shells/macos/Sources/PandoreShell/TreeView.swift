@@ -56,6 +56,10 @@ struct NodeView: View {
             ProgressView(value: min(max(value, 0), 1))
                 .accessibilityLabel(Text(verbatim: cx.addonName))
                 .accessibilityValue(Text(verbatim: L.text("shell.meter.value", [("percent", "\(Int((value * 100).rounded()))")])))
+        case let .icon(name):
+            Image(systemName: IconButton.symbols[name] ?? "questionmark")
+                .font(.system(size: 13, weight: .semibold))
+                .accessibilityHidden(true)
         case .spacer:
             Spacer(minLength: 0).accessibilityHidden(true)
         case let .header(leading, trailing, _):
@@ -319,7 +323,9 @@ private struct IconButton: View {
                           "previous": "backward.fill", "next": "forward.fill",
                           "add": "plus", "back": "chevron.left", "copy": "doc.on.doc",
                           "delete": "trash", "pin": "pin", "unpin": "pin.fill",
-                          "restart": "arrow.clockwise", "forward": "chevron.right"]
+                          "restart": "arrow.clockwise", "forward": "chevron.right",
+                          "volume": "speaker.wave.2.fill", "volume-mute": "speaker.slash.fill",
+                          "brightness": "sun.max.fill"]
     let symbol: String
     let label: String
     let prominent: Bool

@@ -66,6 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.apply(message)
         notch?.modelChanged()
+        if case let .transient(_, _, _, ms) = message, let seq = model.transient?.seq {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in
+                self?.model.endTransient(seq)
+                self?.notch?.modelChanged()
+            }
+        }
         switch message {
         case let .confirmationRequest(r): showConfirmation(r)
         case let .importRejected(errors): showImportErrors(errors)

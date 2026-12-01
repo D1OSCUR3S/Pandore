@@ -229,6 +229,8 @@ final class GeometryTests: XCTestCase {
                        NotchGeometry.compactWing)
         XCTAssertEqual(NotchGeometry.wing(for: ([.meter(0.5)], [])),
                        NotchGeometry.wing)
+        XCTAssertEqual(NotchGeometry.wing(for: ([.icon("volume")], [.meter(0.5)]), transient: true),
+                       NotchGeometry.transientWing)
     }
 
     func testFallbackShapeOnAScreenWithoutNotch() {
@@ -347,6 +349,22 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(m.running.map(\.id), ["a"], "a failed addon with a notice still shows it")
         m.apply(.notice(id: nil, message: .init(key: "storage.error.write")))
         XCTAssertEqual(m.notices.map(\.key), ["storage.error.write"])
+    }
+
+    func testAnEmptyTreeIsNoPageButKeepsItsTransients() throws {
+        let m = AppModel()
+        m.apply(.addons([try summary("hud", .running), try summary("a", .running)]))
+        m.apply(.tree(id: "hud", tree: .noPage))
+        XCTAssertEqual(m.pages.map(\.id), ["a"])
+        XCTAssertEqual(m.selected, "a", "a page-less addon is never selected")
+        m.slots[CircleSlot.rightTop.rawValue] = "hud"
+        XCTAssertTrue(m.circles(CircleSlot.right).isEmpty)
+        XCTAssertEqual(m.placeable.map(\.id), ["a"], "settings do not offer it")
+        m.apply(.transient(id: "hud", leading: [.icon("volume")], trailing: [.meter(0.5)], durationMs: 1500))
+        m.apply(.addons([try summary("hud", .running), try summary("a", .running)]))
+        XCTAssertNotNil(m.transient, "an addon list update keeps a running addon's transient")
+        m.endTransient(m.transient!.seq)
+        XCTAssertNil(m.transient)
     }
 
     func testCirclesShowOnlyAssignedRunningModules() throws {

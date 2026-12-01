@@ -36,6 +36,8 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     /// A package file (`path`) or base64 bytes (`data`); a square of `size` points if set.
     case image(path: String?, data: String?, size: Double?)
     case meter(Double)
+    /// A named symbol (`ButtonIcon` in the core), decoration only.
+    case icon(String)
     /// Animated bars while active, still otherwise.
     case visualizer(active: Bool)
     /// A line that shakes harder and faster as `level` (0 to 1) rises.
@@ -47,7 +49,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee, level, openOnly = "open_only"
+        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee, level, name, openOnly = "open_only"
     }
 
     public init(from decoder: Decoder) throws {
@@ -81,6 +83,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
                           size: try c.decodeIfPresent(Double.self, forKey: .size))
         case "visualizer": self = .visualizer(active: try c.decode(Bool.self, forKey: .active))
         case "meter": self = .meter(try c.decode(Double.self, forKey: .value))
+        case "icon": self = .icon(try c.decode(String.self, forKey: .name))
         case "wave": self = .wave(level: try c.decode(Double.self, forKey: .level))
         case "spacer": self = .spacer
         case "header":
@@ -92,6 +95,9 @@ public indirect enum Node: Decodable, Equatable, Sendable {
                                                    debugDescription: "unknown node \(other)")
         }
     }
+
+    /// The tree of an addon without a page (MANIFEST.md section 5).
+    public static let noPage = Node.column([])
 
     /// Whether the root column's header shows only in the open panel.
     public var headerOpenOnly: Bool {

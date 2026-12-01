@@ -231,11 +231,14 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
     case terminal(id: String, node: String, data: String)
     /// The addon closed that terminal: its screen goes.
     case terminalClosed(id: String, node: String)
+    /// Nodes of addon `id` for the closed notch wings, for `durationMs`.
+    case transient(id: String, leading: [Node], trailing: [Node], durationMs: Int)
 
     enum Tag: String, CodingKey {
         case addons = "Addons", confirmationRequest = "ConfirmationRequest"
         case importRejected = "ImportRejected", tree = "Tree", notice = "Notice"
         case uninstalled = "Uninstalled", terminal = "Terminal", terminalClosed = "TerminalClosed"
+        case transient = "Transient"
     }
 
     private struct Rejected: Decodable { let errors: [HostMessage] }
@@ -244,6 +247,9 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
     private struct UninstalledBody: Decodable { let id: String }
     private struct TerminalBody: Decodable { let id: String; let node: String; let data: String }
     private struct TerminalClosedBody: Decodable { let id: String; let node: String }
+    private struct TransientBody: Decodable {
+        let id: String; let leading: [Node]; let trailing: [Node]; let duration_ms: Int
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Tag.self)
@@ -270,6 +276,9 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
         case .terminalClosed:
             let b = try c.decode(TerminalClosedBody.self, forKey: tag)
             self = .terminalClosed(id: b.id, node: b.node)
+        case .transient:
+            let b = try c.decode(TransientBody.self, forKey: tag)
+            self = .transient(id: b.id, leading: b.leading, trailing: b.trailing, durationMs: b.duration_ms)
         }
     }
 

@@ -106,8 +106,13 @@ struct NotchRootView: View {
         model.shownTree?.splitHeader
     }
 
-    private var context: TreeContext? {
-        guard let id = model.selected, let addon = model.addons.first(where: { $0.id == id }) else { return nil }
+    private var context: TreeContext? { model.selected.flatMap(context(for:)) }
+
+    /// A transient replaces the header in the closed wings only.
+    private var transient: AppModel.Transient? { layout.isOpen ? nil : model.transient }
+
+    private func context(for id: String) -> TreeContext? {
+        guard let addon = model.addons.first(where: { $0.id == id }) else { return nil }
         return TreeContext(addonID: id, addonName: addon.name, package: addon.package) { event in
             send(.widget(id: id, event: event))
         }
@@ -117,10 +122,14 @@ struct NotchRootView: View {
     /// its trailing nodes right of it, one line each, cut when too long.
     /// Closed, the band is the wings; open, it spans the shape.
     @ViewBuilder private var band: some View {
-        let openOnly = model.shownTree?.headerOpenOnly ?? false
-        if let header = split?.header, let cx = context, layout.isOpen || !openOnly {
-            let wing = NotchGeometry.wing(for: openOnly ? nil : header)
+        let openOnly = transient == nil && (model.shownTree?.headerOpenOnly ?? false)
+        if let header = transient.map({ ($0.leading, $0.trailing) }) ?? split?.header,
+           let cx = transient.map({ context(for: $0.id) }) ?? context, layout.isOpen || !openOnly {
+            let wing = NotchGeometry.wing(for: openOnly ? nil : header, transient: transient != nil)
             let compact = wing == NotchGeometry.compactWing
+            // Compact headers and transients hug the camera housing: a
+            // transient's value keeps its end there as it grows.
+            let hug = (compact || transient != nil) && !layout.isOpen
             let pad: CGFloat = layout.isOpen ? 16 : compact ? 6 : 10
             let housing = layout.collapsed.width - 2 * wing
             let side = max(0, (shape.width - housing) / 2 - pad - (compact ? 4 : 8))
@@ -132,8 +141,7 @@ struct NotchRootView: View {
             let bars = max(4, Int((side + 6) / 9))
             HStack(spacing: 0) {
                 HStack(spacing: 6) { ForEach(header.leading.indices, id: \.self) { NodeView(node: header.leading[$0], cx: cx) } }
-                    // Compact headers hug the camera housing.
-                    .frame(width: side, alignment: compact && !layout.isOpen ? .trailing : .leading)
+                    .frame(width: side, alignment: hug ? .trailing : .leading)
                     .overlay(alignment: .leading) {
                         if let active = spread {
                             VisualizerBars(active: active, count: bars, spacing: 6, first: bars).transition(.opacity)
@@ -141,7 +149,7 @@ struct NotchRootView: View {
                     }
                 Spacer(minLength: 0)
                 HStack(spacing: 6) { ForEach(header.trailing.indices, id: \.self) { NodeView(node: header.trailing[$0], cx: cx) } }
-                    .frame(width: side, alignment: compact && !layout.isOpen ? .leading : .trailing)
+                    .frame(width: side, alignment: hug ? .leading : .trailing)
                     .overlay(alignment: .trailing) {
                         if let active = spread {
                             VisualizerBars(active: active, count: bars, spacing: 6).transition(.opacity)
@@ -183,11 +191,11 @@ struct NotchRootView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .textCase(.uppercase)
                 .foregroundStyle(.white.opacity(0.5))
-            if model.running.isEmpty {
+            if model.pages.isEmpty {
                 Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(.white.opacity(0.6))
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 8)], spacing: 8) {
-                    ForEach(model.running) { addon in
+                    ForEach(model.pages) { addon in
                         ModuleTile(addon: addon, selected: model.selected == addon.id,
                                    failed: model.addonNotices[addon.id] != nil) {
                             withAnimation(.easeOut(duration: 0.2)) { model.show(addon.id) }
