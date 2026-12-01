@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/brand/pandore-logo-wordmark.svg" width="420" alt="Pandore logo">
+  <img src="docs/assets/brand/pandore-logo-wordmark.png" width="420" alt="Pandore logo">
 </p>
 
 # Pandore
