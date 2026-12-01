@@ -20,8 +20,9 @@ use pandore_core::capabilities::{Arch, Os};
 use pandore_core::lifecycle::AddonState;
 use pandore_core::manifest::Tier;
 use pandore_core::services::{
-    BinaryInspection, BinaryInspector, Clipboard, HttpRequest, HttpSink, HttpTransport, MetricKind,
-    MetricsSample, MetricsSource, SecretStore, ServiceError, Services, Signature,
+    BinaryInspection, BinaryInspector, Clipboard, FetchSink, Fetcher, HttpRequest, HttpSink,
+    HttpTransport, MetricKind, MetricsSample, MetricsSource, SecretStore, ServiceError, Services,
+    Signature,
 };
 use pandore_core::tree::ShellNode;
 use pandore_core::{Core, Platform, Settings, UserMessage};
@@ -135,6 +136,54 @@ impl HttpTransport for ScriptedHttp {
     }
 }
 
+/// Serves store downloads from a map of URL to (status, body). A URL not in
+/// the map fails as a network error, like a machine offline. Records every
+/// URL asked for.
+#[derive(Default)]
+pub struct ScriptedFetch {
+    pub responses: Mutex<BTreeMap<String, (u16, Vec<u8>)>>,
+    pub asked: Mutex<Vec<String>>,
+}
+
+impl ScriptedFetch {
+    pub fn serve(&self, url: &str, status: u16, body: Vec<u8>) {
+        self.responses
+            .lock()
+            .unwrap()
+            .insert(url.to_string(), (status, body));
+    }
+
+    pub fn offline(&self) {
+        self.responses.lock().unwrap().clear();
+    }
+}
+
+impl Fetcher for ScriptedFetch {
+    fn fetch(&self, url: &str, sink: FetchSink) {
+        self.asked.lock().unwrap().push(url.to_string());
+        let response = self.responses.lock().unwrap().get(url).cloned();
+        std::thread::spawn(move || match response {
+            Some((status, body)) => {
+                for part in body.chunks(4096) {
+                    if !sink.chunk(part) {
+                        return;
+                    }
+                }
+                sink.end(status);
+            }
+            None => sink.fail(),
+        });
+    }
+}
+
+/// A `.tar.gz` holding every file under `package`, at the archive root.
+pub fn tar_gz(package: &Path) -> Vec<u8> {
+    let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut tar = tar::Builder::new(gz);
+    tar.append_dir_all(".", package).unwrap();
+    tar.into_inner().unwrap().finish().unwrap()
+}
+
 /// Inspects native binaries for tests. The "hash" is FNV-1a 64 in hex, not
 /// SHA-256: enough to see a changed file. The signature and sandbox flag are
 /// whatever the test sets.
@@ -212,6 +261,7 @@ pub struct Options {
     pub metrics: bool,
     pub http: bool,
     pub inspector: bool,
+    pub fetcher: bool,
     pub settings: Settings,
     pub wasm: WasmSettings,
     /// The native runtime, or none.
@@ -230,6 +280,7 @@ impl Default for Options {
             metrics: true,
             http: true,
             inspector: true,
+            fetcher: true,
             settings: Settings::default(),
             wasm: WasmSettings::DEFAULT,
             native: Some(NativeSettings::DEFAULT),
@@ -248,6 +299,7 @@ pub struct TestShell {
     pub metrics: Arc<ScriptedMetrics>,
     pub http: Arc<ScriptedHttp>,
     pub inspector: Arc<TestInspector>,
+    pub fetch: Arc<ScriptedFetch>,
     messages: Mutex<Vec<ShellMessage>>,
     arrived: Condvar,
 }
@@ -291,6 +343,7 @@ impl Platform for TestShell {
             inspector: o
                 .inspector
                 .then(|| self.inspector.clone() as Arc<dyn BinaryInspector>),
+            fetcher: o.fetcher.then(|| self.fetch.clone() as Arc<dyn Fetcher>),
         }
     }
 }
@@ -361,6 +414,7 @@ impl Harness {
             metrics: Arc::default(),
             http: Arc::default(),
             inspector: Arc::default(),
+            fetch: Arc::default(),
             messages: Mutex::new(vec![]),
             arrived: Condvar::new(),
             options: options.clone(),

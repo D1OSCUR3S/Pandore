@@ -28,6 +28,8 @@ use crate::services::Services;
 use crate::storage::{CoreState, InstalledAddon, PinnedBinary, StorageError, Store};
 use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve, resolve_transient};
 
+mod store;
+
 /// What the core needs from the platform. Implemented by each shell, and by a
 /// fake in tests.
 pub trait Platform: Send + Sync + 'static {
@@ -83,6 +85,11 @@ pub(crate) enum CoreMsg {
         id: Arc<str>,
         generation: u64,
         report: Report,
+    },
+    /// A store download finished (index or package).
+    Fetched {
+        job: store::Job,
+        result: Result<Vec<u8>, crate::services::FetchFailure>,
     },
     Shutdown,
 }
@@ -169,6 +176,8 @@ struct Entry {
     inspection: Option<crate::services::BinaryInspection>,
     /// The value of every declared setting.
     settings: Arc<SettingValues>,
+    /// From an addon source. Before confirmation its package is in `staging/`.
+    origin: Option<crate::sources::Origin>,
 }
 
 struct Engine {
@@ -186,6 +195,7 @@ struct Engine {
     tx: Sender<CoreMsg>,
     next_token: u64,
     next_generation: u64,
+    store_state: store::StoreState,
 }
 
 impl Engine {
@@ -219,6 +229,7 @@ impl Engine {
             tx,
             next_token: 1,
             next_generation: 1,
+            store_state: store::StoreState::default(),
         }
     }
 
@@ -232,6 +243,7 @@ impl Engine {
                     generation,
                     report,
                 } => self.on_report(&id, generation, report),
+                CoreMsg::Fetched { job, result } => self.on_fetched(job, result),
                 CoreMsg::Shutdown => break,
             }
         }
@@ -275,6 +287,10 @@ impl Engine {
             }
         };
 
+        self.load_sources();
+        // Downloads never confirmed (the app quit or crashed meanwhile).
+        let _ = std::fs::remove_dir_all(self.store.staging_dir());
+
         let installed: Vec<(String, InstalledAddon)> = self
             .persisted
             .addons
@@ -303,8 +319,12 @@ impl Engine {
             } else {
                 AddonState::Disabled
             };
-            let source = inst.package.display().to_string();
+            let source = inst.origin.as_ref().map_or_else(
+                || inst.package.display().to_string(),
+                |o| o.artifact_url.clone(),
+            );
             self.insert(validated, inst.package.clone(), source, inst.bundled, state);
+            self.addons.get_mut(&id).unwrap().origin = inst.origin.clone();
             if failed_at_launch.contains(&id) {
                 self.notice(
                     Some(&id),
@@ -441,6 +461,7 @@ impl Engine {
                 live: None,
                 inspection: None,
                 settings,
+                origin: None,
             },
         );
     }
@@ -459,22 +480,37 @@ impl Engine {
             ShellInput::Uninstall { id } => self.uninstall(&id),
             ShellInput::SetSetting { id, setting, value } => self.set_setting(&id, &setting, value),
             ShellInput::Widget { id, event } => self.widget(&id, event),
+            other => self.store_input(other),
         }
     }
 
     fn import(&mut self, package: PathBuf, source: String) {
-        let validated = match manifest::load(&package, Catalog::builtin()) {
-            Ok(v) => v,
+        match manifest::load(&package, Catalog::builtin()) {
+            Ok(v) => self.import_validated(v, package, source, None),
             Err(issues) => {
                 let errors = issues.into_iter().map(|i| i.message).collect();
                 self.platform
                     .deliver(ShellMessage::ImportRejected { errors });
-                return;
             }
-        };
+        }
+    }
+
+    /// The one import path, for a picked folder and for a store download
+    /// (`origin`, package in `staging/`).
+    fn import_validated(
+        &mut self,
+        validated: Validated,
+        package: PathBuf,
+        source: String,
+        origin: Option<crate::sources::Origin>,
+    ) {
         let id = validated.manifest.id.clone();
         if self.addons.contains_key(&id) {
             // Updating an installed addon is open (addon removal and update).
+            // A source never replaces an addon, whatever installed it.
+            if origin.is_some() {
+                let _ = std::fs::remove_dir_all(&package);
+            }
             let errors = vec![UserMessage::new("import.error.already-installed").with("id", &id)];
             self.platform
                 .deliver(ShellMessage::ImportRejected { errors });
@@ -482,6 +518,7 @@ impl Engine {
         }
         self.log_warnings(&validated);
         self.insert(validated, package, source, false, AddonState::Validated);
+        self.addons.get_mut(&id).unwrap().origin = origin;
         self.request_confirmation(&id);
     }
 
@@ -522,7 +559,7 @@ impl Engine {
             } else if self.addons[id].bundled {
                 self.notice(Some(id), message);
             } else {
-                self.addons.remove(id);
+                self.discard(id);
                 self.platform.deliver(ShellMessage::ImportRejected {
                     errors: vec![message],
                 });
@@ -602,6 +639,12 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|i| i.download_quarantine)
                 .then(|| UserMessage::new("import.notice.may-be-blocked")),
+            origin: e.origin.as_ref().map(|o| crate::bus::OriginView {
+                source_id: o.source_id.clone(),
+                source_name: crate::sources::source_name(&o.source_url),
+                source_url: o.source_url.clone(),
+                official: o.source_id == crate::sources::OFFICIAL_SOURCE_ID,
+            }),
         }
     }
 
@@ -631,11 +674,10 @@ impl Engine {
             self.addons.get_mut(&id).unwrap().token = None;
             match next(AddonState::AwaitingConfirmation, Event::Cancel { bundled }) {
                 Ok(Some(state)) => self.addons.get_mut(&id).unwrap().state = state,
-                _ => {
-                    self.addons.remove(&id);
-                }
+                _ => self.discard(&id),
             }
             self.publish();
+            self.publish_store();
             return;
         }
         if e.manifest.tier == Tier::Native && !a.native_acknowledged {
@@ -645,6 +687,24 @@ impl Engine {
             );
             return;
         }
+        // A store package leaves `staging/` for good only now.
+        if e.origin.is_some() && e.package.starts_with(self.store.staging_dir()) {
+            let target = self.store.packages_dir().join(&id);
+            let moved = std::fs::create_dir_all(self.store.packages_dir()).and_then(|()| {
+                let _ = std::fs::remove_dir_all(&target);
+                std::fs::rename(&e.package, &target)
+            });
+            if let Err(err) = moved {
+                eprintln!("pandore-core: {id}: cannot keep the package: {err}");
+                self.discard(&id);
+                self.notice(None, UserMessage::new("store.error.cannot-write"));
+                self.publish();
+                return;
+            }
+            let entry = self.addons.get_mut(&id).unwrap();
+            entry.package = target;
+        }
+        let e = &self.addons[&id];
         let grants = Grants::from_confirmation(&e.manifest.required, &e.manifest.optional);
         let can_start = self.can_start(&id);
         let installed = InstalledAddon {
@@ -665,6 +725,7 @@ impl Engine {
                 package_sha256: Some(i.package_sha256.clone()),
                 signature: i.signature,
             }),
+            origin: e.origin.clone(),
         };
         self.persisted.addons.insert(id.clone(), installed);
         if !self.persist() {
@@ -683,6 +744,7 @@ impl Engine {
             Err(message) => self.notice(Some(&id), message),
         }
         self.publish();
+        self.publish_store();
     }
 
     /// Whether an installed addon can run here: a runtime for its tier and a
@@ -771,12 +833,25 @@ impl Engine {
             eprintln!("pandore-core: {id}: {err}");
             return self.notice(Some(id), err.user_message());
         }
+        // A store package is ours to delete; a picked folder never is.
+        let store_package = self
+            .persisted
+            .addons
+            .get(id)
+            .filter(|i| i.origin.is_some() && i.package.starts_with(self.store.packages_dir()))
+            .map(|i| i.package.clone());
+        if let Some(dir) = store_package
+            && let Err(err) = std::fs::remove_dir_all(&dir)
+        {
+            eprintln!("pandore-core: {id}: cannot delete {}: {err}", dir.display());
+        }
         self.persisted.addons.remove(id);
         self.persist();
         self.addons.remove(id);
         self.platform
             .deliver(ShellMessage::Uninstalled { id: id.to_string() });
         self.publish();
+        self.publish_store();
     }
 
     fn set_setting(&mut self, id: &str, setting: &str, value: serde_json::Value) {
@@ -1090,6 +1165,16 @@ impl Engine {
                 eprintln!("pandore-core: {id}: {refused}");
                 false
             }
+        }
+    }
+
+    /// Forgets an addon that was never installed, and its staged download.
+    fn discard(&mut self, id: &str) {
+        if let Some(e) = self.addons.remove(id)
+            && e.origin.is_some()
+            && e.package.starts_with(self.store.staging_dir())
+        {
+            let _ = std::fs::remove_dir_all(&e.package);
         }
     }
 

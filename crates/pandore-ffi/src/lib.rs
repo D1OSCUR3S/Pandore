@@ -17,8 +17,8 @@ use pandore_core::bus::{HttpFailure, ShellInput, ShellMessage};
 use pandore_core::capabilities::{Arch, Os};
 use pandore_core::services::{BinaryInspection, BinaryInspector};
 use pandore_core::services::{
-    Clipboard, CpuSample, HttpRequest, HttpSink, HttpTransport, MetricKind, MetricsSample,
-    MetricsSource, NetworkSample, SecretStore, ServiceError, Services, UsedTotal,
+    Clipboard, CpuSample, FetchSink, Fetcher, HttpRequest, HttpSink, HttpTransport, MetricKind,
+    MetricsSample, MetricsSource, NetworkSample, SecretStore, ServiceError, Services, UsedTotal,
 };
 use pandore_core::{Core, Platform, Settings};
 use pandore_native::{NativeRuntime, NativeSettings};
@@ -57,6 +57,9 @@ pub struct PandoreBuf(Option<Vec<u8>>);
 /// One HTTP response, owned by the shell until `pandore_http_sink_free`.
 pub struct PandoreHttpSink(HttpSink);
 
+/// One store download, owned by the shell until `pandore_fetch_sink_free`.
+pub struct PandoreFetchSink(FetchSink);
+
 type Deliver = extern "C" fn(*mut c_void, *const u8, usize);
 type ClipboardWrite = extern "C" fn(*mut c_void, *const u8, usize) -> bool;
 type SecretGet =
@@ -67,6 +70,7 @@ type SecretDelete = extern "C" fn(*mut c_void, *const u8, usize, *const u8, usiz
 type MetricsSampleFn = extern "C" fn(*mut c_void, u32, *mut PandoreMetrics) -> bool;
 type HttpStart = extern "C" fn(*mut c_void, *const u8, usize, *mut PandoreHttpSink);
 type InspectBinary = extern "C" fn(*mut c_void, *const u8, usize, *mut PandoreBuf) -> bool;
+type FetchStart = extern "C" fn(*mut c_void, *const u8, usize, *mut PandoreFetchSink);
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -81,6 +85,8 @@ pub struct PandoreCallbacks {
     pub http_start: Option<HttpStart>,
     /// Native tier: reads a binary's signature, attributes and SHA-256.
     pub inspect_binary: Option<InspectBinary>,
+    /// Addon sources: GET as bytes, following redirects to https only.
+    pub fetch_start: Option<FetchStart>,
 }
 
 /// The callbacks with a context the shell promises is usable from any thread
@@ -155,6 +161,9 @@ impl Platform for FfiPlatform {
             inspector: cb
                 .inspect_binary
                 .map(|f| Arc::new(FfiInspector(s, f)) as Arc<dyn BinaryInspector>),
+            fetcher: cb
+                .fetch_start
+                .map(|f| Arc::new(FfiFetch(s, f)) as Arc<dyn Fetcher>),
         }
     }
 }
@@ -297,6 +306,14 @@ impl HttpTransport for FfiHttp {
         .to_string();
         let sink = Box::into_raw(Box::new(PandoreHttpSink(sink)));
         (self.1)(self.0.0.ctx, json.as_ptr(), json.len(), sink);
+    }
+}
+
+struct FfiFetch(Shell, FetchStart);
+impl Fetcher for FfiFetch {
+    fn fetch(&self, url: &str, sink: FetchSink) {
+        let sink = Box::into_raw(Box::new(PandoreFetchSink(sink)));
+        (self.1)(self.0.0.ctx, url.as_ptr(), url.len(), sink);
     }
 }
 
@@ -494,6 +511,66 @@ pub unsafe extern "C" fn pandore_http_is_closed(s: *const PandoreHttpSink) -> bo
 /// `s` was given to `http_start`; freed once, not used after.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pandore_http_sink_free(s: *mut PandoreHttpSink) {
+    guard((), || {
+        if !s.is_null() {
+            // SAFETY: per the function contract.
+            drop(unsafe { Box::from_raw(s) });
+        }
+    })
+}
+
+/// # Safety
+/// `sink` was given to `fetch_start` and not freed.
+unsafe fn fetch_sink<'a>(sink: *const PandoreFetchSink) -> Option<&'a FetchSink> {
+    // SAFETY: per the caller's contract.
+    unsafe { sink.as_ref() }.map(|s| &s.0)
+}
+
+/// # Safety
+/// See `fetch_sink`; `data` is valid for `len` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pandore_fetch_chunk(
+    s: *mut PandoreFetchSink,
+    data: *const u8,
+    len: usize,
+) -> bool {
+    guard(false, || {
+        // SAFETY: per the function contract.
+        match (unsafe { fetch_sink(s) }, unsafe { bytes(data, len) }) {
+            (Some(s), Some(d)) => s.chunk(d),
+            _ => false,
+        }
+    })
+}
+
+/// # Safety
+/// See `fetch_sink`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pandore_fetch_end(s: *mut PandoreFetchSink, status: u16) {
+    // SAFETY: per the function contract.
+    guard((), || {
+        unsafe { fetch_sink(s) }
+            .into_iter()
+            .for_each(|s| s.end(status))
+    })
+}
+
+/// # Safety
+/// See `fetch_sink`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pandore_fetch_error(s: *mut PandoreFetchSink) {
+    // SAFETY: per the function contract.
+    guard((), || {
+        unsafe { fetch_sink(s) }
+            .into_iter()
+            .for_each(FetchSink::fail)
+    })
+}
+
+/// # Safety
+/// `s` was given to `fetch_start`; freed once, not used after.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pandore_fetch_sink_free(s: *mut PandoreFetchSink) {
     guard((), || {
         if !s.is_null() {
             // SAFETY: per the function contract.

@@ -19,6 +19,7 @@ pub mod manifest;
 pub mod runtime;
 pub mod services;
 pub mod shell;
+pub mod sources;
 pub mod storage;
 pub mod tree;
 

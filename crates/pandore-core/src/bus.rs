@@ -229,6 +229,36 @@ pub enum ShellInput {
         id: String,
         event: WidgetEvent,
     },
+    /// The user opened the store: the core sends `Store` from the cache, then
+    /// fetches every enabled source. Nothing is fetched before this or
+    /// `StoreRefresh`.
+    StoreOpen,
+    StoreRefresh,
+    /// Asks to add a source: `owner/repo`, a GitHub repository URL, or the
+    /// `https` URL of an index. Answered by `SourceConfirmation`, then
+    /// `SourceAnswer`.
+    SourceAdd {
+        url: String,
+    },
+    SourceAnswer {
+        token: u64,
+        decision: Decision,
+    },
+    SourceRemove {
+        source: String,
+    },
+    SourceSetEnabled {
+        source: String,
+        enabled: bool,
+    },
+    /// Puts the built-in official source back, if it was removed.
+    SourceRestoreOfficial,
+    /// Downloads, checks and unpacks that addon of that source, then shows
+    /// the usual import confirmation.
+    StoreInstall {
+        source: String,
+        id: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -303,6 +333,67 @@ pub struct ConfirmationRequest {
     /// Native addons whose binary carries the download quarantine: macOS may
     /// block it when it starts (`import.notice.may-be-blocked`).
     pub quarantine_notice: Option<UserMessage>,
+    /// Installed from an addon source: which one. `None` for a folder import.
+    pub origin: Option<OriginView>,
+}
+
+/// The source an addon comes from, for the confirmation and the addon page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OriginView {
+    pub source_id: String,
+    /// `owner/repo`, or the URL for an index outside GitHub.
+    pub source_name: String,
+    pub source_url: String,
+    /// A label only: an official source gets the same checks as any other.
+    pub official: bool,
+}
+
+/// The store: the user's sources and what they list.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StoreView {
+    /// Whether the official source is in the list (to offer restoring it).
+    pub official_present: bool,
+    pub sources: Vec<SourceView>,
+    /// One line per addon and source. The same id from two sources is two
+    /// lines: the user chooses.
+    pub entries: Vec<StoreEntry>,
+    /// Downloads in progress: `(source, id)`.
+    pub installing: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct SourceView {
+    pub id: String,
+    /// What the user sees: `owner/repo`, or the URL outside GitHub.
+    pub name: String,
+    pub url: String,
+    pub official: bool,
+    pub enabled: bool,
+    pub fetching: bool,
+    /// When the shown index was fetched, seconds since the Unix epoch.
+    pub fetched_at: Option<u64>,
+    /// The last fetch or parse failed; the cached index, if any, is shown.
+    pub error: Option<UserMessage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StoreEntry {
+    pub source: String,
+    pub source_name: String,
+    pub official: bool,
+    pub id: String,
+    pub version: String,
+    pub tier: Tier,
+    /// The author's homepage or repository as the index states it.
+    pub origin: String,
+    pub badges: BTreeMap<Os, Badge>,
+    /// A package exists for this OS and architecture.
+    pub installable_here: bool,
+    /// The id is installed: `installed_from` is the source it came from, or
+    /// `None` when bundled or imported from a folder. Either way this entry
+    /// cannot install over it.
+    pub installed: bool,
+    pub installed_from: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -377,6 +468,20 @@ pub enum ShellMessage {
     /// it stored for it (keychain items).
     Uninstalled {
         id: String,
+    },
+    Store(Box<StoreView>),
+    /// Adding this source needs the user's yes: its addons are not reviewed
+    /// by the Pandore team (`warning`).
+    SourceConfirmation {
+        token: u64,
+        /// `owner/repo`, or the URL outside GitHub; `url` is what is fetched.
+        name: String,
+        url: String,
+        warning: UserMessage,
+    },
+    /// A store action failed (bad URL, download, hash, archive, mismatch).
+    StoreError {
+        message: UserMessage,
     },
 }
 
