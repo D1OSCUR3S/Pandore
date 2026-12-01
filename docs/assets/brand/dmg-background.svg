@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+<!-- Install window of the macOS .dmg: the Pandore notch, open. Finder icons at (200,140) and (440,140), size 96, see shells/macos/build.sh dmg. -->
+<defs>
+<radialGradient id="glow" cx="50%" cy="100%" r="75%"><stop offset="0" stop-color="#1E4A5F" stop-opacity="0.55"/><stop offset="0.55" stop-color="#1E4A5F" stop-opacity="0.12"/><stop offset="1" stop-color="#1E4A5F" stop-opacity="0"/></radialGradient>
+<pattern id="mesh" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0 H12 M0 0 V12" fill="none" stroke="#EFE6D6" stroke-width="0.5"/></pattern>
+<linearGradient id="meshfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
+<mask id="mm"><rect width="640" height="400" fill="url(#meshfade)"/></mask>
+<linearGradient id="flow" x1="0" x2="1"><stop offset="0" stop-color="#EFE6D6" stop-opacity="0.18"/><stop offset="1" stop-color="#EFE6D6" stop-opacity="1"/></linearGradient>
+</defs>
+<rect width="640" height="400" fill="#0B0807"/>
+<rect width="640" height="400" fill="url(#glow)"/>
+<rect width="640" height="400" fill="url(#mesh)" opacity="0.06" mask="url(#mm)"/>
+<path d="M76 0 H564 V260.15999999999997 C564 285.9648 553.9648 296 528.16 296 H111.84 C86.0352 296 76 285.9648 76 260.15999999999997 Z" fill="#000"/>
+<circle cx="320.0" cy="16" r="4" fill="#0E1418"/><circle cx="320.0" cy="16" r="1.6" fill="#1E4A5F" opacity="0.7"/><circle cx="318.8" cy="14.8" r="0.6" fill="#EFE6D6" opacity="0.35"/>
+<g font-family="SF Pro, -apple-system, Helvetica Neue, sans-serif" font-size="11">
+<text x="94" y="21" fill="#EFE6D6" font-weight="600" letter-spacing="0.4">Pandore</text>
+<circle cx="506" cy="17" r="3" fill="#4F7F6E"/><text x="514" y="21" fill="#A8957F">Ready</text>
+</g>
+<rect x="260.5" y="138.0" width="3" height="4.0" rx="1.5" fill="#EFE6D6" opacity="0.16"/>
+<rect x="267.0" y="137.7" width="3" height="4.7" rx="1.5" fill="#EFE6D6" opacity="0.18"/>
+<rect x="273.5" y="137.3" width="3" height="5.4" rx="1.5" fill="#EFE6D6" opacity="0.21"/>
+<rect x="280.0" y="136.7" width="3" height="6.5" rx="1.5" fill="#EFE6D6" opacity="0.24"/>
+<rect x="286.5" y="136.0" width="3" height="8.1" rx="1.5" fill="#EFE6D6" opacity="0.28"/>
+<rect x="293.0" y="136.1" width="3" height="7.7" rx="1.5" fill="#EFE6D6" opacity="0.32"/>
+<rect x="299.5" y="134.4" width="3" height="11.3" rx="1.5" fill="#EFE6D6" opacity="0.37"/>
+<rect x="306.0" y="134.9" width="3" height="10.2" rx="1.5" fill="#EFE6D6" opacity="0.42"/>
+<rect x="312.5" y="133.1" width="3" height="13.7" rx="1.5" fill="#EFE6D6" opacity="0.48"/>
+<rect x="319.0" y="132.5" width="3" height="15.0" rx="1.5" fill="#EFE6D6" opacity="0.54"/>
+<rect x="325.5" y="132.8" width="3" height="14.4" rx="1.5" fill="#EFE6D6" opacity="0.60"/>
+<rect x="332.0" y="130.1" width="3" height="19.9" rx="1.5" fill="#EFE6D6" opacity="0.66"/>
+<rect x="338.5" y="132.6" width="3" height="14.7" rx="1.5" fill="#EFE6D6" opacity="0.72"/>
+<rect x="345.0" y="128.4" width="3" height="23.2" rx="1.5" fill="#EFE6D6" opacity="0.79"/>
+<rect x="351.5" y="129.0" width="3" height="22.0" rx="1.5" fill="#EFE6D6" opacity="0.86"/>
+<rect x="358.0" y="128.2" width="3" height="23.7" rx="1.5" fill="#EFE6D6" opacity="0.93"/>
+<rect x="364.5" y="125.4" width="3" height="29.2" rx="1.5" fill="#EFE6D6" opacity="1.00"/>
+<path d="M371 132 L378 140 L371 148" fill="none" stroke="#EFE6D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#EFE6D6"><rect x="165" y="196" width="70" height="20" rx="10"/><rect x="392" y="196" width="96" height="20" rx="10"/></g>
+<g font-family="SF Pro, -apple-system, Helvetica Neue, sans-serif" text-anchor="middle"><text x="320.0" y="266" font-size="12" fill="#A8957F">Drag Pandore into Applications</text></g>
+<circle cx="42" cy="34" r="22" fill="#000"/>
+<g fill="none" stroke="#EFE6D6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="42" cy="34" r="3"/><path d="M48.0 34.0 L50.0 34.0"/><path d="M46.2 38.2 L47.7 39.7"/><path d="M42.0 40.0 L42.0 42.0"/><path d="M37.8 38.2 L36.3 39.7"/><path d="M36.0 34.0 L34.0 34.0"/><path d="M37.8 29.8 L36.3 28.3"/><path d="M42.0 28.0 L42.0 26.0"/><path d="M46.2 29.8 L47.7 28.3"/><circle cx="42" cy="34" r="6"/></g>
+<circle cx="42" cy="90" r="22" fill="#000"/>
+<g fill="none" stroke="#EFE6D6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="35" y="83" width="5.5" height="5.5" rx="1.5"/><rect x="35" y="91.5" width="5.5" height="5.5" rx="1.5"/><rect x="43.5" y="83" width="5.5" height="5.5" rx="1.5"/><rect x="43.5" y="91.5" width="5.5" height="5.5" rx="1.5"/></g>
+<circle cx="42" cy="146" r="22" fill="#000"/>
+<g fill="none" stroke="#EFE6D6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="36" y="138" width="12" height="16" rx="2.5"/><path d="M39 143 H45 M39 147 H45 M39 151 H43"/></g>
+<circle cx="598" cy="34" r="22" fill="#000"/>
+<circle cx="598" cy="34" r="21.25" fill="none" stroke="#EFE6D6" stroke-opacity="0.9" stroke-width="1.5"/>
+<g fill="none" stroke="#EFE6D6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M595 40 V28 L604 26 V38"/></g><g fill="#EFE6D6"><circle cx="592.5" cy="40" r="2.6"/><circle cx="601.5" cy="38" r="2.6"/></g>
+<circle cx="598" cy="90" r="22" fill="#000"/>
+<g fill="none" stroke="#EFE6D6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M591 86 L596 90 L591 94 M598 95 H605"/></g>
+<circle cx="598" cy="146" r="22" fill="#000"/>
+<g fill="none" stroke="#EFE6D6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="598" cy="146" r="3.5"/><path d="M604.5 146.0 L606.5 146.0"/><path d="M602.6 150.6 L604.0 152.0"/><path d="M598.0 152.5 L598.0 154.5"/><path d="M593.4 150.6 L592.0 152.0"/><path d="M591.5 146.0 L589.5 146.0"/><path d="M593.4 141.4 L592.0 140.0"/><path d="M598.0 139.5 L598.0 137.5"/><path d="M602.6 141.4 L604.0 140.0"/></g>
+<g font-family="SF Pro, -apple-system, Helvetica Neue, sans-serif" text-anchor="middle"><text x="320.0" y="340" font-size="10.5" fill="#EFE6D6" opacity="0.55" letter-spacing="0.3">Apple silicon  ·  macOS 14 or later</text>
+<text x="320.0" y="376" font-size="9" fill="#EFE6D6" opacity="0.3" letter-spacing="3">D1OSCUR3S</text></g>
+</svg>

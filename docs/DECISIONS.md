@@ -323,8 +323,10 @@ no longer exists.
   and push to `main`, without `pandore-native-tests` and the terminal addon's
   stream test, which need a macOS host and run locally only. A `vX.Y.Z` tag
   runs `.github/workflows/release.yml` on `macos-latest`: it builds
-  `Pandore.app` with `shells/macos/build.sh build`, packs it in a `.dmg` with
-  its SHA-256 and publishes a GitHub Release. The app keeps its ad hoc
+  `Pandore.app` with `shells/macos/build.sh build`, packs it in a styled
+  drag-to-install `.dmg` with `shells/macos/build.sh dmg` (Finder lays out the
+  window, so the job needs a macOS host), with its SHA-256, and publishes a
+  GitHub Release. The app keeps its ad hoc
   signature. Decided by the owner on 2026-12-01.
 - Linux and Windows shells plug into the same CI and release through one
   script each, `shells/linux/build.sh` and `shells/windows/build.ps1`, with the

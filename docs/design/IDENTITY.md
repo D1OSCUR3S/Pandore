@@ -43,6 +43,7 @@ folder: `shells/macos/build.sh` reads it.
 | `pandore-logo-transparent.*` | The mark without the tile, on a dark background |
 | `pandore-logo-wordmark.*` | Mark and name, on the dark tile color (README, about window) |
 | `pandore-logo-wordmark-transparent.*` | Mark and name on a dark background |
+| `dmg-background.svg` | Install window of the macOS `.dmg`, 640 x 400: the notch open, with its circles, in system font (SF Pro). Rendered to `shells/macos/Resources/dmg-background.tiff` (1x and 2x); re-render after a change. The icon positions in `shells/macos/build.sh dmg` match it. |
 | `social-preview.png` | GitHub social preview, 1280 x 640 at 2x, set in the repository settings |
 
 Pandore follows the D1OSCUR3S group identity
