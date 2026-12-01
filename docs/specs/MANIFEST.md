@@ -60,11 +60,12 @@ addon declares, what the host offers, and how the two are matched, for both tier
   the component model stays open (DECISIONS.md).
 - The native addon contract: decided in DECISIONS.md, "Native tier from Step 6".
 - The Rust to Swift bridge: decided in DECISIONS.md.
-- Addon update (open, DECISIONS.md "Addon update"). Removal is decided
+- Addon update: decided for addons installed from a source (DECISIONS.md
+  "Addon update", [SOURCES.md](SOURCES.md) section 6). Removal is decided
   (DECISIONS.md "Addon removal").
 - Trust and signing of imported addons (open, see section 8).
 - Distribution: addon sources and the store are specified in
-  [SOURCES.md](SOURCES.md). Update feeds are open.
+  [SOURCES.md](SOURCES.md), updates included.
 
 ### Decided constraints this spec follows
 
@@ -203,7 +204,8 @@ warning for native addons (section 6).
 - `manifest_version` versions the format of the manifest. It changes only when
   fields are added or their meaning changes.
 - `version` versions the addon. The host does not interpret it beyond ordering
-  and display. What happens on update is open.
+  and display. An update needs a strictly higher version ([SOURCES.md](SOURCES.md)
+  section 6).
 - `api` ties the addon to the host API. The host API follows semver and only
   grows within a major version (decided), so an addon written for `1.2` keeps
   working on any `1.x` host at or above `1.2`.
@@ -348,7 +350,9 @@ specification").
 - Some capabilities also need an OS-level permission (for example a system
   privacy prompt on macOS). The host grant comes first, then the shell asks the
   OS. Which capabilities need it on which OS is to validate by spike, macOS only.
-- Grants after an update that adds capabilities: open, tied to "Addon update".
+- Grants after an update: kept when the update asks for nothing new (same tier,
+  capabilities and scopes); otherwise the update goes through the confirmation,
+  which grants what the new version declares (DECISIONS.md, "Addon update").
 
 ### Initial catalog
 
@@ -715,7 +719,8 @@ awaiting confirmation, starting, running, failed); see
 - The user sees a localized notice naming the addon, and can enable it again from
   the addon list, after a warning.
 - Bundled addons are quarantined the same way (decided: no back door).
-- Whether an update clears quarantine is open, with "Addon update".
+- An update clears the quarantine and the failure history: the new version
+  starts fresh (DECISIONS.md, "Addon update").
 
 ---
 
@@ -787,8 +792,8 @@ process with IPC, and a Swift module loaded by the macOS shell.
   table), section 4 (states, computation, where shown) and section 3 (version
   comparison through the API version).
 - "Widget vocabulary for WASM addons": proposed answers in section 5.
-- "Addon update": still open. Removal is decided. Update decides grants after
-  an update and whether an update clears quarantine.
+- "Addon update": decided for addons installed from a source (grants, quarantine,
+  replacing a running addon). Removal is decided.
 
 ---
 

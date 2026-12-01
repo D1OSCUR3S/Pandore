@@ -58,7 +58,8 @@ The core owns logic that does not depend on the OS:
 - **Crash guard.** Keeps an addon that failed from taking the app down again.
 - **Addon sources.** The user's sources, index fetching and caching, and the
   store install pipeline (hash, unpack, check, then the import confirmation),
-  in `sources.rs` and `shell/store.rs`. The download itself is a shell
+  and updates of addons installed from a source (periodic checks, automatic
+  or confirmed install), in `sources.rs` and `shell/store.rs`. The download itself is a shell
   callback. See [specs/SOURCES.md](specs/SOURCES.md).
 
 The core does not draw anything and does not call OS windowing APIs.
@@ -212,7 +213,7 @@ specification ([specs/MANIFEST.md](specs/MANIFEST.md), sections 2 to 7 decided):
 
 See the open questions in [DECISIONS.md](DECISIONS.md). They cover the widget
 vocabulary details for WASM addons, the Linux and Windows shells, what is left
-of the build entry point for the shells, license enforcement, addon update, the
+of the build entry point for the shells, license enforcement, the
 long-term WASM runtime, keyboard access to the
 panel, HTTP headers and blocking services, package format and trust, and a few
 limits.

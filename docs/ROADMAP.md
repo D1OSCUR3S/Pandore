@@ -54,7 +54,8 @@ Manifest, storage, permissions, event bus, lifecycle, crash guard, addon host.
 - Run by the agent on macOS 27.0.1, arm64: clean build, `cargo test` and
   `cargo test --release` pass, formatting and lints clean. Linux and Windows
   not verified.
-- Open: addon update (DECISIONS.md, "Addon update").
+- Addon update from a source: decided and implemented on 2026-12-01
+  (DECISIONS.md, "Addon update").
 
 ## Step 4: WASM tier
 

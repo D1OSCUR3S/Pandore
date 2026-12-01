@@ -1,8 +1,9 @@
 # Addon sources
 
-How Pandore lists and installs addons that are not bundled: sources, the
-index format, the install pipeline and what a shell provides. Decided by the
-owner on 2026-12-01 ([../DECISIONS.md](../DECISIONS.md), "Addon sources").
+How Pandore lists, installs and updates addons that are not bundled:
+sources, the index format, the install pipeline, updates and what a shell
+provides. Decided by the owner on 2026-12-01 ([../DECISIONS.md](../DECISIONS.md),
+"Addon sources" and "Addon update").
 Implemented in `crates/pandore-core/src/sources.rs` (format, checks,
 unpacking) and `crates/pandore-core/src/shell/store.rs` (the engine side).
 
@@ -30,10 +31,13 @@ unpacking) and `crates/pandore-core/src/shell/store.rs` (the engine side).
 
 ## 2. Network access
 
-- Nothing is fetched at startup. The core fetches indexes only when the user
-  opens the store (`StoreOpen`), refreshes it (`StoreRefresh`), adds or
-  enables a source, or restores the official one, and fetches a package only
-  on `StoreInstall`.
+- The core fetches indexes when the user opens the store (`StoreOpen`),
+  refreshes it (`StoreRefresh`), adds or enables a source, or restores the
+  official one, and fetches a package on `StoreInstall` or `StoreUpdate`.
+- Update checks (section 6), while the user keeps them on (the default):
+  at launch and every 6 hours (`Settings::update_check`), the core fetches
+  the enabled sources that installed addons came from. With no addon
+  installed from a source, nothing is fetched at startup.
 - There is no separate switch for network access: using the store means
   going online (owner, 2026-12-01). Disabling or removing every source stops
   all store traffic.
@@ -116,8 +120,9 @@ The hash above is an example value, not the hash of a real file.
 ## 5. Install pipeline
 
 1. `StoreInstall { source, id }`. Refused if the id is installed, from any
-   source, a folder or the bundle: a source never replaces or updates an
-   addon. Refused if no artifact fits this OS and architecture.
+   source, a folder or the bundle: an install never replaces an addon (an
+   update does, section 6). Refused if no artifact fits this OS and
+   architecture.
 2. The package is downloaded into memory.
 3. Its SHA-256 is compared with the index. On a mismatch the install stops
    and nothing has been written.
@@ -136,20 +141,53 @@ The hash above is an example value, not the hash of a real file.
 8. Uninstalling an addon installed from a source deletes `packages/<id>`
    too, in addition to what "Addon removal" deletes.
 
-## 6. Same id in two sources
+## 6. Updates
+
+- Only an addon installed from a source is updated, and only from that same
+  source while it is enabled. A bundled addon, a folder import or another
+  source never updates it. Only a strictly higher version is an update.
+- The store entry of that source shows the installed version and an
+  "Update" action (`StoreEntry.update`). `update_asks` marks an update that
+  asks for more.
+- An update "asks for nothing new" when the new version keeps the tier and
+  every capability with its scope, required and optional apart
+  (`sources::permissions`).
+- Two choices, in `sources.json`, sent with `StoreSetUpdates`:
+  `check_updates` (on by default) for the checks of section 2, and
+  `auto_update` (off by default). With `auto_update`, an update that asks for
+  nothing new downloads and installs without asking. Any other update, and
+  every update when `auto_update` is off, is announced once per version and
+  run (`addon.notice.update-available`) and waits for `StoreUpdate`.
+- `StoreUpdate { id }` downloads the package and checks it as an install
+  does (steps 2 to 5 of section 5), then compares the downloaded manifest
+  with the installed one:
+  - nothing new asked: applied at once;
+  - something new asked: the usual confirmation, with `update_from` set to
+    the installed version. Confirming grants what the new version declares;
+    cancelling deletes the download and keeps the installed version.
+- Applying: the staged folder takes the place of `packages/<id>` (on a
+  failure the installed version stays), the running instance stops,
+  `state.json` records the new `artifact_url` and binary pin, grants stay
+  (or become those just confirmed), the crash-guard quarantine and failure
+  history are cleared, and the addon starts again if it was enabled.
+  `storage.kv` data, settings and keychain items stay. The user is told
+  (`addon.notice.updated`).
+- Never a downgrade, and never across sources.
+
+## 7. Same id in two sources
 
 The store shows one line per source and id, each with its source. The user
 chooses which to install. Once an id is installed, every line for it shows
 where it came from and none can install over it.
 
-## 7. Compatibility
+## 8. Compatibility
 
 Each line gets a badge per OS from the same computation as installed
 addons, with the index's tier, `api`, capabilities and artifact platforms as
 input. A line with no artifact for this machine is marked and cannot be
 installed.
 
-## 8. What a shell provides
+## 9. What a shell provides
 
 - `fetch_start` in `PandoreCallbacks` (`pandore.h`): GET a URL as bytes,
   follow `https` redirects only, report with `pandore_fetch_chunk`, then
@@ -159,17 +197,16 @@ installed.
   opens, and asks the user on `SourceConfirmation`. Sources are shown by
   `name` (`owner/repo`), never by `url`; the add field takes what the user
   types and the core reads it.
-- The confirmation shows `origin.source_name` when `origin` is set.
+- On the store page, the "Update" action of an entry with `update`, and the
+  two switches of `StoreView.check_updates` and `auto_update`.
+- The confirmation shows `origin.source_name` when `origin` is set, and the
+  installed version when `update_from` is set.
 
-## 9. Open
+## 10. Open
 
 - Signature verification, key management and where the official source's
   public key is pinned.
-- Update of an installed addon, from its own source or another.
 - macOS: Pandore writes downloaded files itself, so they carry no download
   quarantine attribute. What Gatekeeper, signing and notarization do with a
   native binary installed this way is unverified.
-- The official source repository, `D1OSCUR3S/Pandore-Marketplace`, is private
-  and empty on 2026-12-01: the built-in URL (`index.json` on its default
-  branch) answers
-  only once it is public and holds an index.
+- A shell signal (badge, menu) for updates while the store page is closed.

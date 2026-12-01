@@ -188,11 +188,13 @@ the spike (IDENTITY.md keeps 180 wide, radius 10).
   warning needs the extra acknowledgement. What the author declared is marked
   as declared.
 - Uninstall deletes the secret store items of that addon on `Uninstalled`.
-- Store page ([specs/SOURCES.md](specs/SOURCES.md) section 8): sends
+- Store page ([specs/SOURCES.md](specs/SOURCES.md) section 9): sends
   `StoreOpen` when shown, draws `Store` (listed addons, one line per source
   and addon with its source name and badges, then the sources), asks the user on `SourceConfirmation` with the source
   name and the warning, and shows `StoreError`. Sources are shown by `name`
-  (`owner/repo`), never by URL. The confirmation shows `origin` when set. The logic is in the core: a
+  (`owner/repo`), never by URL. Entries with `update` offer "Update"
+  (`StoreUpdate`), and two switches send `StoreSetUpdates`. The confirmation
+  shows `origin` and `update_from` when set. The logic is in the core: a
   shell adds no check of its own and skips none.
 
 ## 4. Core changes Linux and Windows need

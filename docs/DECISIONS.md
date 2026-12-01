@@ -513,11 +513,14 @@ Decided by the owner on 2026-12-01. Details in
 - "Official" is a label only: every source goes through the same hash check,
   archive checks, manifest validation, import confirmation and native
   warning.
-- No network access at startup. Indexes are fetched when the user opens or
-  refreshes the store; a package when the user installs it. There is no
-  separate switch for network access: using the store means going online
-  (owner, 2026-12-01); disabling every source stops it. The last good index
-  of each source is cached and shown offline.
+- Indexes are fetched when the user opens or refreshes the store; a package
+  when the user installs or updates an addon. At launch and every 6 hours,
+  the sources that installed addons came from are fetched to find updates,
+  while the user keeps that on ("Addon update"); with no addon from a source,
+  nothing is fetched at startup. There is no separate switch for network
+  access: using the store means going online (owner, 2026-12-01); disabling
+  every source stops it. The last good index of each source is cached and
+  shown offline.
 - Package archive: `.tar.gz`, `manifest.toml` at its root. Folder import
   stays as it is. Only regular files and directories are unpacked; a link,
   an absolute path, a `..` segment or a duplicate file rejects it.
@@ -530,8 +533,9 @@ Decided by the owner on 2026-12-01. Details in
 - Provenance: an addon installed from a source records `source_id`,
   `source_url` and `artifact_url` in `state.json`.
 - The same id from two sources is shown twice, each with its source; the
-  user chooses. A source never installs over an addon that is installed,
-  from any source, a folder or the bundle.
+  user chooses. An install never replaces an addon that is installed, from
+  any source, a folder or the bundle; only an update from the source it came
+  from does ("Addon update").
 - The index has a reserved `signature` field. Nothing verifies it yet.
 - Dependencies: `sha2` 0.11.3, `tar` 0.4.46 (defaults off) and `flate2`
   1.1.11 (Rust backend), all `MIT OR Apache-2.0`, in the core.
@@ -548,6 +552,31 @@ Decided by the owner on 2026-11-28, for both tiers
   `packages/<id>` deleted (owner, 2026-12-01).
 - A bundled addon cannot be uninstalled, only disabled.
 - Importing an addon whose `id` is installed is refused.
+
+### Addon update
+
+Decided by the owner on 2026-12-01. Details in
+[specs/SOURCES.md](specs/SOURCES.md) section 6.
+
+- Only an addon installed from a source is updated, from that same enabled
+  source, to a strictly higher version. A bundled addon or a folder import
+  is not updated; no downgrade; no move to another source.
+- Checks: at launch and every 6 hours, behind "Check for updates
+  automatically", on by default. Opening or refreshing the store checks too.
+- "Install updates automatically", off by default, one global switch: an
+  update that asks for nothing new (same tier, same capabilities and scopes)
+  installs without asking, native addons included. Any other update waits
+  for the user and goes through the usual confirmation, which grants what
+  the new version declares. The user is told about an available update once
+  per version and run, and after an update.
+- An update goes through the same checks as an install (hash, archive,
+  manifest, match with the index entry), then replaces the package while the
+  app runs: the addon stops, the package is swapped, the addon starts again
+  if it was enabled. If the swap fails, the installed version stays.
+- Kept: `storage.kv` data, settings, keychain items, and the grants of an
+  update that asks for nothing new. Cleared: the crash-guard quarantine and
+  failure history, so the new version starts fresh. The native binary pin
+  becomes the new binary's.
 
 ---
 
@@ -599,12 +628,6 @@ that enforces it in continuous integration, how Swift dependencies are
 checked, and whether crates that are in a lock file but never built need the
 owner's validation by name. The packages are listed in
 [DEPENDENCIES.md](DEPENDENCIES.md).
-
-### Addon update
-
-Removal is decided above. Still open: how an installed addon is updated, whether
-a WASM addon can be replaced while the app runs, grants after an update that adds
-capabilities, and whether an update clears the crash-guard quarantine.
 
 ### WASM runtime and module format, long term
 
@@ -670,17 +693,15 @@ Reported in the findings of those steps, not decided, not re-checked since.
 
 - Signature verification of index entries or packages, how keys are
   managed, and where the official source's public key is pinned.
-- Update of an installed addon from a source (tied to "Addon update").
+- A signal for available updates outside the store page (badge, menu).
 - macOS: Pandore writes downloaded packages itself, so they carry no download
   quarantine attribute. What Gatekeeper, code signing and notarization do
   with a native binary installed this way is unverified. Options: leave it;
   set the quarantine attribute on unpacked binaries; require a signed binary
   for native addons from sources.
 - The official source is the repository `D1OSCUR3S/Pandore-Marketplace`
-  (owner, 2026-12-01), index `index.json` on its default branch. On
-  2026-12-01 it is
-  private and empty: until it is public and holds an index, fetching the
-  official source fails and the store lists nothing from it.
+  (owner, 2026-12-01), index `index.json` on its default branch. It is public
+  since 2026-12-01; a GitHub Action builds its index and Releases.
 - Caps (index 1 MiB, package 64 MiB, 256 MiB unpacked) are constants, not
   host settings yet.
 
