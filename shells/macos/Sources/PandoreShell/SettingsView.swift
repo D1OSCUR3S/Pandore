@@ -2,7 +2,8 @@ import PandoreShellCore
 import SwiftUI
 
 /// The settings window, opened from the top left circle: a sidebar with the
-/// notch page, the addons page and one page per addon, bundled addons first.
+/// notch page, the wings page, the addons page and one page per addon,
+/// bundled addons first.
 /// The notch page assigns modules to the circles on a small picture of the
 /// open panel; the addons page lists the addons with import and quit.
 /// Colours follow the system accent, states use a fixed colour code.
@@ -17,7 +18,7 @@ struct SettingsView: View {
     @State private var page: Page? = .notch
 
     enum Page: Hashable {
-        case notch, addons, store
+        case notch, wings, addons, store
         case addon(String)
     }
 
@@ -27,6 +28,8 @@ struct SettingsView: View {
                 Section {
                     Label { Text(verbatim: L.text("shell.settings.page.notch")) } icon: { Image(systemName: "rectangle.topthird.inset.filled") }
                         .tag(Page.notch)
+                    Label { Text(verbatim: L.text("shell.settings.page.wings")) } icon: { Image(systemName: "rectangle.split.3x1") }
+                        .tag(Page.wings)
                     Label { Text(verbatim: L.text("shell.addons.title")) } icon: { Image(systemName: "square.grid.2x2") }
                         .tag(Page.addons)
                     Label { Text(verbatim: L.text("shell.store.title")) } icon: { Image(systemName: "shippingbox") }
@@ -39,6 +42,7 @@ struct SettingsView: View {
         } detail: {
             switch page ?? .notch {
             case .notch: notchPage
+            case .wings: WingsPage(model: model, send: send)
             case .addons: addonsPage
             case .store: StorePage(model: model, send: send)
             case let .addon(id):

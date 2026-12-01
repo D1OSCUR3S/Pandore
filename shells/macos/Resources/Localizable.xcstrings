@@ -4013,23 +4013,6 @@
         }
       }
     },
-    "tree.error.header-misplaced": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "a header is allowed once, at the top of the main column"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "un en-tête n'est permis qu'une fois, en haut de la colonne principale"
-          }
-        }
-      }
-    },
     "tree.error.invalid-image": {
       "extractionState": "manual",
       "localizations": {
@@ -4927,6 +4910,414 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projet"
+          }
+        }
+      }
+    },
+    "manifest.error.duplicate-wing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: this wing id is already used."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : cet identifiant d'aile est déjà utilisé."
+          }
+        }
+      }
+    },
+    "manifest.error.invalid-wing-id": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: a wing id uses lowercase letters, digits and -, 1 to 64 characters."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : un identifiant d'aile utilise des minuscules, des chiffres et -, de 1 à 64 caractères."
+          }
+        }
+      }
+    },
+    "manifest.error.invalid-wing-place": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: a place is left-1 to left-3 or right-1 to right-3, and the wing must fit there."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : une place va de left-1 à left-3 ou de right-1 à right-3, et l'aile doit y tenir."
+          }
+        }
+      }
+    },
+    "manifest.error.invalid-wing-size": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: a wing takes 1, 2 or 3 slots."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : une aile prend 1, 2 ou 3 emplacements."
+          }
+        }
+      }
+    },
+    "manifest.error.too-many-wings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field}: at most 8 wings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{field} : 8 ailes au plus."
+          }
+        }
+      }
+    },
+    "tree.error.duplicate-wing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the wing {id} is in the tree more than once"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "l'aile {id} est plusieurs fois dans l'arbre"
+          }
+        }
+      }
+    },
+    "tree.error.events-in-wing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a wing cannot hold a button, a text field or a terminal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "une aile ne peut pas contenir de bouton, de champ de texte ni de terminal"
+          }
+        }
+      }
+    },
+    "tree.error.unknown-wing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the wing {id} is not declared in the manifest"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "l'aile {id} n'est pas déclarée dans le manifeste"
+          }
+        }
+      }
+    },
+    "tree.error.wing-misplaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a wing is allowed only at the top of the main column"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "une aile n'est permise qu'en haut de la colonne principale"
+          }
+        }
+      }
+    },
+    "shell.settings.page.wings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wings"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ailes"
+          }
+        }
+      }
+    },
+    "shell.wings.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click a slot, then choose below what goes there. The shown wings sit next to each other from the notch outward. A conditional wing, dimmed, shows only while its addon has something to show, in place of the wings it covers."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur un emplacement, puis choisissez en dessous ce qui y va. Les ailes affichées se suivent à partir de l'encoche. Une aile conditionnelle, atténuée, n'apparaît que quand son addon a quelque chose à montrer, à la place des ailes qu'elle couvre."
+          }
+        }
+      }
+    },
+    "shell.wings.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No installed addon has a wing."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun addon installé n'a d'aile."
+          }
+        }
+      }
+    },
+    "shell.wings.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left {slots}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche {slots}"
+          }
+        }
+      }
+    },
+    "shell.wings.right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right {slots}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droite {slots}"
+          }
+        }
+      }
+    },
+    "shell.wings.slots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slots: {count}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emplacements : {count}"
+          }
+        }
+      }
+    },
+    "shell.wings.conditional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditional"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditionnelle"
+          }
+        }
+      }
+    },
+    "shell.wings.here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{slot}: already there"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{slot} : déjà là"
+          }
+        }
+      }
+    },
+    "shell.wings.drag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag a wing onto another to change the order: the first one shows when they compete."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glissez une aile sur une autre pour changer l'ordre : la première passe devant."
+          }
+        }
+      }
+    },
+    "shell.wings.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available here"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponibles ici"
+          }
+        }
+      }
+    },
+    "shell.wings.nothing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No other wing fits here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune autre aile ne tient ici."
+          }
+        }
+      }
+    },
+    "shell.wings.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer"
+          }
+        }
+      }
+    },
+    "shell.wings.nothing-here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing here yet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien ici pour l'instant."
+          }
+        }
+      }
+    },
+    "shell.wings.put": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put here"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre ici"
+          }
+        }
+      }
+    },
+    "shell.wings.move": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move here"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer ici"
           }
         }
       }

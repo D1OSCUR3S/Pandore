@@ -23,8 +23,10 @@ public final class AppModel {
     public var slots: [String?] = Array(repeating: nil, count: CircleSlot.allCases.count)
     /// What the panel shows when it opens. Stored by the shell.
     public var openTab = OpenTab()
-    /// What an addon shows in the closed wings for a while (`ui.transient`),
-    /// in place of the shown module's header. `seq` tells one from the next.
+    /// The wings beside the notch, placed by the core.
+    public private(set) var wings = ShownWings()
+    /// What an addon shows beside the closed notch for a while
+    /// (`ui.transient`), in place of every wing. `seq` tells one from the next.
     public struct Transient: Equatable, Sendable {
         public let id: String
         public let leading: [Node]
@@ -73,6 +75,7 @@ public final class AppModel {
             slots = slots.map { $0 == id ? nil : $0 }
         case let .transient(id, leading, trailing, _):
             transient = Transient(id: id, leading: leading, trailing: trailing, seq: (transient?.seq ?? 0) + 1)
+        case let .wings(w): wings = w
         case let .store(state): store = state
         case .terminal, .terminalClosed, .sourceConfirmation, .storeError:
             // Shown by the shell at once (terminal view, alerts), not kept here.
@@ -83,11 +86,6 @@ public final class AppModel {
     /// The transient `seq` is over, unless a newer one replaced it.
     public func endTransient(_ seq: Int) {
         if transient?.seq == seq { transient = nil }
-    }
-
-    /// The header the closed wings show: a transient, else the shown module's.
-    public var wingHeader: (leading: [Node], trailing: [Node])? {
-        transient.map { ($0.leading, $0.trailing) } ?? shownTree?.wingHeader
     }
 
     /// Addons that can show something in the panel: running, or with a notice.

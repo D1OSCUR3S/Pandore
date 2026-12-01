@@ -43,13 +43,10 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     /// A line that shakes harder and faster as `level` (0 to 1) rises.
     case wave(level: Double)
     case spacer
-    /// Either side of the camera housing, in the top band of the panel.
-    /// `openOnly`: shown only in the open panel, so the closed notch has no wings.
-    case header(leading: [Node], trailing: [Node], openOnly: Bool = false)
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee, level, name, openOnly = "open_only"
+        case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name
     }
 
     public init(from decoder: Decoder) throws {
@@ -86,49 +83,21 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         case "icon": self = .icon(try c.decode(String.self, forKey: .name))
         case "wave": self = .wave(level: try c.decode(Double.self, forKey: .level))
         case "spacer": self = .spacer
-        case "header":
-            self = .header(leading: try c.decode([Node].self, forKey: .leading),
-                           trailing: try c.decode([Node].self, forKey: .trailing),
-                           openOnly: try c.decodeIfPresent(Bool.self, forKey: .openOnly) ?? false)
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c,
                                                    debugDescription: "unknown node \(other)")
         }
     }
 
-    /// The tree of an addon without a page (MANIFEST.md section 5).
+    /// The tree of an addon without a page (MANIFEST.md section 5). The
+    /// core sends pages without their wings.
     public static let noPage = Node.column([])
-
-    /// Whether the root column's header shows only in the open panel.
-    public var headerOpenOnly: Bool {
-        guard case let .column(children) = self else { return false }
-        return children.contains { if case .header(_, _, true) = $0 { true } else { false } }
-    }
-
-    /// The header drawn beside the notch while it is closed: none for an
-    /// open-only header.
-    public var wingHeader: (leading: [Node], trailing: [Node])? {
-        headerOpenOnly ? nil : splitHeader.header
-    }
-
-    /// The root column's header, if any, and the tree without it. The core
-    /// allows a header only there.
-    public var splitHeader: (header: (leading: [Node], trailing: [Node])?, body: Node) {
-        guard case let .column(children) = self,
-              let i = children.firstIndex(where: { if case .header = $0 { true } else { false } }),
-              case let .header(leading, trailing, _) = children[i]
-        else { return (nil, self) }
-        var rest = children
-        rest.remove(at: i)
-        return ((leading, trailing), .column(rest))
-    }
 
     /// Whether the tree has a text field, so the panel may take the keyboard.
     public var hasTextInput: Bool {
         switch self {
         case .textInput, .terminal: return true
         case let .column(c), let .row(c): return c.contains { $0.hasTextInput }
-        case let .header(l, t, _): return (l + t).contains { $0.hasTextInput }
         case let .scroll(child): return child.hasTextInput
         default: return false
         }

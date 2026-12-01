@@ -40,27 +40,15 @@ public enum NotchGeometry {
         screens.firstIndex(where: \.hasNotch) ?? (screens.isEmpty ? nil : 0)
     }
 
-    /// Width added on each side of the closed shape when it shows a header.
-    /// shortcut: fixed width, long header items are cut; measure the header
-    /// if addons need wider wings.
-    public static let wing: CGFloat = 72
-    /// A narrower wing for a header of images and visualizers only (artwork
-    /// and bars), so they sit next to the camera housing.
-    public static let compactWing: CGFloat = 36
-    /// A transient (`ui.transient`) shows a symbol and a percentage on one
-    /// side: it needs more room than a module header.
+    /// Width of one wing slot; a wing of `size` n takes n of them, side by side.
+    public static let slot: CGFloat = 36
+    /// A transient (`ui.transient`) shows a symbol and a percentage on each
+    /// side, in place of every wing.
     public static let transientWing: CGFloat = 88
 
-    /// The wing for a header: none without one, compact without text.
-    public static func wing(for header: (leading: [Node], trailing: [Node])?, transient: Bool = false) -> CGFloat {
-        guard let header else { return 0 }
-        let compact = (header.leading + header.trailing).allSatisfy {
-            switch $0 {
-            case .image, .visualizer: true
-            default: false
-            }
-        }
-        return compact ? compactWing : transient ? transientWing : wing
+    /// Width the wings of one side add to the closed shape.
+    public static func width(of wings: [ShownWing]) -> CGFloat {
+        CGFloat(wings.reduce(0) { $0 + $1.size }) * slot
     }
 
     /// Bottom corner radius of the closed and of the open shape.
@@ -68,8 +56,8 @@ public enum NotchGeometry {
     public static let openRadius: CGFloat = 28
 
     /// The closed shape: the notch itself, or a notch-like shape at the top
-    /// centre of a screen without one, widened by `wing` on each side.
-    public static func collapsed(on s: ScreenInfo, wing: CGFloat = 0) -> CGRect {
+    /// centre of a screen without one, widened by `left` and `right`.
+    public static func collapsed(on s: ScreenInfo, left: CGFloat = 0, right: CGFloat = 0) -> CGRect {
         let base: CGRect
         if s.hasNotch, let l = s.auxiliaryTopLeft, let r = s.auxiliaryTopRight, r.minX > l.maxX {
             base = CGRect(x: l.maxX, y: s.frame.maxY - s.safeTop, width: r.minX - l.maxX, height: s.safeTop)
@@ -78,7 +66,7 @@ public enum NotchGeometry {
             base = CGRect(x: s.frame.midX - fallbackWidth / 2, y: s.frame.maxY - height,
                           width: fallbackWidth, height: height)
         }
-        return base.insetBy(dx: -wing, dy: 0)
+        return CGRect(x: base.minX - left, y: base.minY, width: base.width + left + right, height: base.height)
     }
 
     /// Circles around the open panel: diameter and gap.

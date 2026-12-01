@@ -60,12 +60,8 @@ final class MessageTests: XCTestCase {
             return XCTFail("not a tree")
         }
         XCTAssertEqual(id, "org.pandore.notes")
-        let (header, body) = tree.splitHeader
-        let h = try XCTUnwrap(header)
-        XCTAssertEqual(h.leading, [.text("Notes", .init(size: .normal, weight: .bold, monospace: false, color: .default, marquee: false))])
-        guard case .button(id: "new", label: _, icon: nil) = h.trailing.first else { return XCTFail("\(h.trailing)") }
-        guard case let .column(children) = body, case .scroll = children.first else {
-            return XCTFail("header removed from the body: \(body)")
+        guard case let .column(children) = tree, case .scroll = children.first else {
+            return XCTFail("\(tree)")
         }
         XCTAssertFalse(tree.hasTextInput)
     }
@@ -160,21 +156,24 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(String(decoding: keys, as: UTF8.self), #"{"kind":"resize","node":"term","value":"80x24"}"#)
     }
 
-    func testAnOpenOnlyHeaderHasNoWings() throws {
-        let json = #"{"Tree":{"id":"a","tree":{"type":"column","children":[{"type":"header","leading":[{"type":"button","id":"add","label":"New","icon":"add"}],"trailing":[],"open_only":true},{"type":"terminal","id":"term-1"}]}}}"#
-        guard case let .tree(_, tree) = try ShellMessage.decode(Data(json.utf8)) else { return XCTFail() }
-        XCTAssertTrue(tree.headerOpenOnly)
-        XCTAssertNotNil(tree.splitHeader.header)
-        XCTAssertNil(tree.wingHeader)
-        XCTAssertEqual(NotchGeometry.wing(for: tree.wingHeader), 0)
+    @MainActor
+    func testWingsDecodeAndPlacesEncode() throws {
+        let json = #"{"Wings":{"left":[{"id":"m","wing":"cover","size":1,"children":[{"type":"image","data":"AA==","size":24}]}],"right":[]}}"#
+        let wing = ShownWing(id: "m", wing: "cover", size: 1, children: [.image(path: nil, data: "AA==", size: 24)])
+        let message = try ShellMessage.decode(Data(json.utf8))
+        XCTAssertEqual(message, .wings(ShownWings(left: [wing])))
+        let m = AppModel()
+        m.apply(message)
+        XCTAssertEqual(m.wings.left, [wing])
+        let text = { (i: ShellInput) in String(decoding: i.json(), as: UTF8.self) }
+        XCTAssertEqual(text(.setWingPlace(id: "m", wing: "cover", place: "right-2")),
+                       #"{"SetWingPlace":{"id":"m","place":"right-2","wing":"cover"}}"#)
+        XCTAssertEqual(text(.setWingPlace(id: "m", wing: "cover", place: nil)),
+                       #"{"SetWingPlace":{"id":"m","place":null,"wing":"cover"}}"#)
+        XCTAssertEqual(text(.setWingOrder([WingRef(id: "m", wing: "bars"), WingRef(id: "m", wing: "cover")])),
+                       #"{"SetWingOrder":{"order":[{"id":"m","wing":"bars"},{"id":"m","wing":"cover"}]}}"#)
         let closed = #"{"TerminalClosed":{"id":"a","node":"term-1"}}"#
         XCTAssertEqual(try ShellMessage.decode(Data(closed.utf8)), .terminalClosed(id: "a", node: "term-1"))
-    }
-
-    func testATreeWithoutHeaderIsKeptWhole() {
-        let tree = Node.column([.spacer])
-        XCTAssertNil(tree.splitHeader.header)
-        XCTAssertEqual(tree.splitHeader.body, tree)
     }
 
     func testUnknownNodeIsAnError() {
@@ -262,21 +261,15 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(NotchGeometry.collapsed(on: notch), CGRect(x: 645.5, y: 924, width: 179, height: 32))
     }
 
-    func testWingsWidenTheClosedShapeEvenly() {
-        let w = NotchGeometry.wing
-        XCTAssertEqual(NotchGeometry.collapsed(on: notch, wing: w),
-                       CGRect(x: 645.5 - w, y: 924, width: 179 + 2 * w, height: 32))
-        XCTAssertEqual(NotchGeometry.collapsed(on: external, wing: w).midX, external.frame.midX)
-    }
-
-    func testArtworkOnlyHeadersGetCompactWings() {
-        XCTAssertEqual(NotchGeometry.wing(for: nil), 0)
-        XCTAssertEqual(NotchGeometry.wing(for: ([.image(path: nil, data: "AA==", size: 20)], [.visualizer(active: true)])),
-                       NotchGeometry.compactWing)
-        XCTAssertEqual(NotchGeometry.wing(for: ([.meter(0.5)], [])),
-                       NotchGeometry.wing)
-        XCTAssertEqual(NotchGeometry.wing(for: ([.icon("volume")], [.meter(0.5)]), transient: true),
-                       NotchGeometry.transientWing)
+    func testWingsWidenEachSideOfTheClosedShape() {
+        let one = ShownWing(id: "a", wing: "w", size: 1, children: [])
+        let two = ShownWing(id: "a", wing: "v", size: 2, children: [])
+        let (l, r) = (NotchGeometry.width(of: [one]), NotchGeometry.width(of: [one, two]))
+        XCTAssertEqual(l, NotchGeometry.slot)
+        XCTAssertEqual(r, 3 * NotchGeometry.slot)
+        XCTAssertEqual(NotchGeometry.collapsed(on: notch, left: l, right: r),
+                       CGRect(x: 645.5 - l, y: 924, width: 179 + l + r, height: 32))
+        XCTAssertEqual(NotchGeometry.width(of: []), 0)
     }
 
     func testFallbackShapeOnAScreenWithoutNotch() {
@@ -378,7 +371,7 @@ final class PanelStateTests: XCTestCase {
 @MainActor
 final class ModelTests: XCTestCase {
     private func summary(_ id: String, _ state: AddonState) throws -> AddonSummary {
-        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","description":"d","state":"\#(state.rawValue)","bundled":true,"package":"/p","icon":"/p/icon.svg","badges":{},"settings":[]}"#
+        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","description":"d","state":"\#(state.rawValue)","bundled":true,"package":"/p","icon":"/p/icon.svg","badges":{},"settings":[],"wings":[]}"#
         return try JSONDecoder().decode(AddonSummary.self, from: Data(json.utf8))
     }
 
