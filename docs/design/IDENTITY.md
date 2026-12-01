@@ -21,11 +21,13 @@ on Windows, scaled pixels on Wayland and X11).
   and dark mode.
 - **One shape grows and shrinks.** Open and closed are the same shape at two
   sizes, with the same centre. Nothing slides in from the side.
-- **Content is white on black.** Grouping comes from spacing and faint white
+- **Content is bone on black.** Grouping comes from spacing and faint bone
   fills, not from separators.
-- **The OS draws the rest.** The settings and confirmation windows use the
-  native controls, fonts and accent color of each OS, with the structure
-  in section 7. Only the notch surface is the same pixel for pixel.
+- **The palette everywhere.** Every color comes from the D1OSCUR3S palette
+  (section 4). No shell uses the OS accent color or the OS system colors.
+  The settings and confirmation windows use the native controls and fonts of
+  each OS, always in their dark variant, with the structure in section 7.
+  Only the notch surface is the same pixel for pixel.
 - **Own look only.** Nothing is taken from vorssaint-utils: no accent color,
   constant set, view structure, name, asset or string (DECISIONS.md, "Project
   and license"). Its warm coral red accent is never used.
@@ -68,8 +70,7 @@ Rules:
 
 - The name is "Pandore", capital P, nothing appended. Identifiers use
   lowercase `pandore` (bundle id `io.github.d1oscur3s.pandore`).
-- The brand colors are for the logo, the app icon and documents. The notch
-  surface does not use them (section 4).
+- Pandore's accent color is Aegean blue `#1E4A5F` (validated 2026-12-01).
 - Do not recolor, stretch or outline the mark. On a light background, use a
   file with the tile.
 
@@ -116,33 +117,56 @@ Around the open shape only.
 | Bottom row | Optional module slots, centred, 12 under the shape |
 | Columns | Start 12 under the top edge of the screen, over the top bar |
 | Fill | `#000000` |
-| Symbol | White, 18, medium weight |
-| Addon icon | White template, 20 |
-| Selected | Ring 1.5 wide, white at 90 %. Only the selected circle has a ring. |
+| Symbol | Bone, 18, medium weight |
+| Addon icon | Bone template, 20 |
+| Selected | Ring 1.5 wide, bone at 90 %. Only the selected circle has a ring. |
 
-## 4. Color on the notch surface
+## 4. Color
 
-All white values are `#FFFFFF` at the given opacity, over black.
+### Palette
+
+The D1OSCUR3S palette. No shell uses the OS accent color or OS system colors.
+
+| Name | Hex | Use |
+|---|---|---|
+| Black | `#000000` | The notch surface, window backgrounds, addon tiles |
+| Bone | `#EFE6D6` | Text and symbols |
+| Warm grey | `#A8957F` | Secondary text, empty-slot outlines |
+| Aegean blue | `#1E4A5F` | Pandore's accent: selection and prominent button fills, under bone text |
+| Verdigris | `#4F7F6E` | Running, works |
+| Yellow ochre | `#B8892B` | Starting |
+| Burnt ochre | `#9C4A1E` | Awaiting confirmation, notices, partial |
+| Pompeian red | `#8C2B22` | Failed, errors, does not work |
+
+Aegean blue, burnt ochre and Pompeian red are too dark to read as text or
+thin lines on black (about 2.5:1). They are fills, dots and icons only. An
+error or notice is bone text after an icon in its color (`exclamationmark.octagon.fill`
+in Pompeian red, `exclamationmark.triangle.fill` in burnt ochre).
+
+### Notch surface
+
+All bone values are `#EFE6D6` at the given opacity, over black.
 
 | Role | Value |
 |---|---|
 | Surface | `#000000` |
-| Primary text and symbols | white 100 % |
-| Secondary text | white 50 % to 60 % (OS secondary label color is accepted) |
-| Section title (module list) | white 50 %, 11, semibold, uppercase |
-| Placeholder | white 35 % |
-| Button and field fill | white 8 % |
-| Button fill, hover | white 16 % |
-| Field border | white 8 %, white 30 % when focused, 1 wide |
-| Icon button fill, hover | white 14 % (prominent: 20 %, 28 % on hover) |
-| Module tile icon box | white 10 %, selected 22 % |
-| Module tile background | none, hover 7 %, selected 12 % with a white 25 % border |
-| Error text, failure dot | OS system red |
+| Primary text and symbols | bone 100 % |
+| Secondary text | warm grey |
+| Section title (module list) | warm grey, 11, semibold, uppercase |
+| Placeholder | bone 35 % |
+| Button and field fill | bone 8 % |
+| Button fill, hover | bone 16 % |
+| Field border | bone 8 %, bone 30 % when focused, 1 wide |
+| Icon button fill, hover | bone 14 % (prominent: 20 %, 28 % on hover) |
+| Module tile icon box | bone 10 %, selected 22 % |
+| Module tile background | none, hover 7 %, selected 12 % with a bone 25 % border |
+| Error text | bone, after a Pompeian red icon |
+| Failure dot | Pompeian red |
 
-`text` colors in the widget tree: `default` is primary text, `secondary` is
-secondary text, `error` is system red.
+`text` colors in the widget tree: `default` is bone, `secondary` is warm
+grey, `error` is bone after a Pompeian red icon.
 
-The `terminal` node is black with white text in a 12 point system monospaced
+The `terminal` node is black with bone text in a 12 point system monospaced
 font; programs choose their own colors inside it. It is always 320 high for
 the program, but the panel shows only its top rows in use, at least 6: the
 panel opens at its usual size and grows only when there is more to show,
@@ -157,15 +181,14 @@ dot, so color is never the only signal:
 
 | State | Color |
 |---|---|
-| Running | green |
-| Starting | yellow |
-| Awaiting confirmation | orange |
-| Failed, rejected, quarantined, or an addon notice | red |
-| Disabled, discovered, validated | secondary gray |
+| Running | verdigris |
+| Starting | yellow ochre |
+| Awaiting confirmation | burnt ochre |
+| Failed, rejected, quarantined, or an addon notice | Pompeian red |
+| Disabled, discovered, validated | warm grey |
 
-The OS system colors are used for these (macOS `systemGreen` and so on).
-
-The `wave` node is green under level 0.5, orange under 0.8, red above.
+The `wave` node is verdigris under level 0.5, burnt ochre under 0.8,
+Pompeian red above.
 
 ## 5. Shapes, type and icons
 
@@ -240,6 +263,8 @@ keeping the order small < normal < large.
 | Wings appear or go | the open spring |
 | Hover and press feedback | ease out 0.12 to 0.15 s; module tile scales to 103 % on hover |
 | Visualizer bars | about 30 frames per second while active, rest at 4 tall |
+| Settings opens | the notch closes, then after 0.2 s a drop of black ink beads under the camera housing, lets go, falls to the window position, splashes and spreads into the window (0.85 s); the window fades in over the ink (0.15 s) |
+| Settings closes | the same, played backwards (0.7 s): the window turns to ink and goes back up into the notch |
 | Wave | about 60 frames per second, faster and wilder as the level rises |
 
 - The shape grows from the notch: width and height together, around a fixed
@@ -249,26 +274,35 @@ keeping the order small < normal < large.
   closing played backwards.
 - A cover image in both a wing and the page of the shown addon moves
   between them with the shape.
-- When the OS asks for reduced motion: no shape animation, no visualizer or
+- The ink is drawn as black shapes, blurred and cut at half alpha, so they
+  melt into each other like a liquid. Shapes thinner than the blur radius
+  (8) vanish, so the smallest drops reach a radius of 11 or more.
+- When the OS asks for reduced motion: no shape animation, no ink drop, no visualizer or
   wave motion, instant changes.
 - Widget tree changes are not animated.
 
 ## 7. Windows
 
-The settings and confirmation windows use native controls and the OS accent
-color. They keep this structure:
+The settings and confirmation windows use native controls in their dark
+variant, whatever the OS appearance, tinted Aegean blue. Background black
+`#000000`, like the notch, text bone, secondary text warm grey. They keep this structure:
 
+- **Settings** has no visible title bar: black from edge to edge, with only
+  the native window buttons. It opens first on the notch's screen.
+  The sidebar is black too, with a Quit button at its bottom on every page.
 - **Settings**: a sidebar with the Notch page, the Addons page, then one page
   per addon in two sections, bundled then imported, each with its icon and a
   state dot. About 900 x 640, at least 820 x 560. Page title large and bold,
-  content in cards (primary color at 5 %, radius 12), page padding 28.
+  content in cards (bone at 5 %, radius 12), page padding 28. Selected and
+  hovered choices are filled Aegean blue under bone text; empty slots are a
+  dashed warm grey outline with a warm grey plus.
 - **Notch page**: the circle assignments drawn on a small picture of the open
   panel, then the "what opens" setting.
 - **Addon page**: icon on a black tile (radius 24 % of its side), name, state
   pill (dot plus text on the state color at 15 %), the description under a
   "Description" title, badges per OS, settings, grants, actions.
-- **Confirmation**: title with the addon name; native warnings in red, notices
-  in orange; what the author declared is marked as declared; one primary
+- **Confirmation**: title with the addon name; native warnings as bone text after a Pompeian red icon, notices after a
+  burnt ochre icon; what the author declared is marked as declared; one primary
   action and one cancel.
 
 ## 8. What a port must check

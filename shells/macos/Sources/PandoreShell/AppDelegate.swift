@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchController?
     private var settingsWindow: NSWindow?
     private var confirmationWindow: NSWindow?
+    private let ink = InkDrop()
     /// Shell preference, not core state: which module each circle opens.
     private static let slotsKey = "circleSlots"
     /// Shell preference: what the panel shows when it opens.
@@ -123,7 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func window(_ title: String, _ view: some View) -> NSWindow {
-        let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+        // Pure black like the notch, whatever the system appearance.
+        let root = view.brandText().background(Color.black).preferredColorScheme(.dark)
+        let w = NSWindow(contentViewController: NSHostingController(rootView: root))
+        w.appearance = NSAppearance(named: .darkAqua)
+        w.backgroundColor = .black
         w.title = title
         w.isReleasedWhenClosed = false
         return w
@@ -138,13 +143,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                     importAddon: { [weak self] in self?.importAddon() },
                                     quit: { NSApp.terminate(nil) })
             let w = window(L.text("shell.settings.title"), view)
-            // The sidebar runs under a unified title bar.
+            // Black from edge to edge: only the window buttons show.
             w.styleMask.insert(.fullSizeContentView)
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
             w.toolbar = NSToolbar()
             w.toolbarStyle = .unified
+            w.delegate = self
+            // First time on the notch's screen, so the drop has somewhere to fall.
+            if let n = notch?.housing,
+               let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: n.midX, y: n.midY)) }) {
+                let v = screen.visibleFrame
+                w.setFrameOrigin(CGPoint(x: v.midX - w.frame.width / 2, y: v.midY - w.frame.height / 2))
+            }
             settingsWindow = w
         }
-        present(settingsWindow!)
+        let w = settingsWindow!
+        guard !w.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let n = notch?.housing else {
+            return present(w)
+        }
+        notch?.close()
+        // The drop leaves once the notch has closed.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            guard let self else { return }
+            let played = ink.play(notch: n, window: w.frame, opening: true) { [weak self] in
+                // The real window takes over from the ink.
+                w.alphaValue = 0
+                self?.present(w)
+                w.animator().alphaValue = 1
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self?.ink.finish() }
+            }
+            if !played { present(w) }
+        }
     }
 
     private func setSlot(_ slot: CircleSlot, _ id: String?) {
@@ -219,5 +249,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             source.resume()
             signalSources.append(source)
         }
+    }
+}
+
+extension AppDelegate: NSWindowDelegate {
+    /// The settings window goes back up into the notch as ink.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === settingsWindow, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let n = notch?.housing,
+              ink.play(notch: n, window: sender.frame, opening: false, done: { [weak self] in self?.ink.finish() })
+        else { return true }
+        // The ink is drawn over the window first, then the window goes.
+        DispatchQueue.main.async { sender.orderOut(nil) }
+        return false
     }
 }
