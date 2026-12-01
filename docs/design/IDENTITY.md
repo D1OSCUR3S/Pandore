@@ -41,6 +41,7 @@ folder: `shells/macos/build.sh` reads it.
 | `pandore-logo-transparent.*` | The mark without the tile, on a dark background |
 | `pandore-logo-wordmark.*` | Mark and name, on the dark tile color (README, about window) |
 | `pandore-logo-wordmark-transparent.*` | Mark and name on a dark background |
+| `social-preview.png` | GitHub social preview, 1280 x 640 at 2x, set in the repository settings |
 
 Pandore follows the D1OSCUR3S group identity
 ([D1OSCUR3S/.github, `brand/IDENTITY.md`](https://github.com/D1OSCUR3S/.github/blob/main/brand/IDENTITY.md)):
