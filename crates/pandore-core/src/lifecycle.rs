@@ -56,7 +56,8 @@ impl AddonState {
 pub enum Event {
     ManifestValid,
     ManifestInvalid,
-    /// An import, or the first enable of a bundled addon.
+    /// An import, or the first enable of a bundled addon (answered by the
+    /// core itself, with no window).
     RequestConfirmation,
     /// The user confirmed. `start` is false when the addon cannot be started in
     /// this build (native addons, Q13): it is installed disabled.

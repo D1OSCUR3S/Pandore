@@ -49,21 +49,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func received(_ message: ShellMessage) {
+        // Terminal output is frequent and changes no model state.
+        if case let .terminal(id, node, data) = message {
+            return Terminals.shared.feed(addon: id, node: node, data: data)
+        }
+        if case let .terminalClosed(id, node) = message {
+            return Terminals.shared.close(addon: id, node: node)
+        }
         switch message {
         case let .addons(list):
             log.notice("addons: \(list.map { "\($0.id)=\($0.state.rawValue)" }.joined(separator: " "))")
+            Terminals.shared.keep(running: Set(list.filter { $0.state == .running || $0.state == .starting }.map(\.id)))
         case let .tree(id, _): log.debug("tree from \(id)")
         case let .notice(id, m): log.notice("notice \(id ?? "-"): \(m.key)")
         default: break
         }
         model.apply(message)
         notch?.modelChanged()
+        if case let .transient(_, _, _, ms) = message, let seq = model.transient?.seq {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in
+                self?.model.endTransient(seq)
+                self?.notch?.modelChanged()
+            }
+        }
         switch message {
         case let .confirmationRequest(r): showConfirmation(r)
         case let .importRejected(errors): showImportErrors(errors)
         case let .uninstalled(id): deleteSecrets(id: id)
+        case let .sourceConfirmation(token, name, _, warning): confirmSource(token: token, name: name, warning: warning)
+        case let .storeError(message): showStoreError(message)
         default: break
         }
+    }
+
+    /// Adding a source: its name and the warning that nobody reviews its addons.
+    private func confirmSource(token: UInt64, name: String, warning: HostMessage) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L.text("shell.store.add.title", [("name", name)])
+        alert.informativeText = L.text(warning)
+        alert.addButton(withTitle: L.text("shell.store.source.add"))
+        alert.addButton(withTitle: L.text("shell.common.cancel"))
+        NSApp.activate()
+        let confirm = alert.runModal() == .alertFirstButtonReturn
+        send(.sourceAnswer(token: token, confirm: confirm))
+    }
+
+    private func showStoreError(_ message: HostMessage) {
+        let alert = NSAlert()
+        alert.messageText = L.text("shell.store.error")
+        alert.informativeText = L.text(message)
+        alert.addButton(withTitle: L.text("shell.common.ok"))
+        NSApp.activate()
+        alert.runModal()
     }
 
     /// After the core forgot an imported addon: its keychain items go too.

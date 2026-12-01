@@ -19,8 +19,10 @@ pub mod manifest;
 pub mod runtime;
 pub mod services;
 pub mod shell;
+pub mod sources;
 pub mod storage;
 pub mod tree;
+pub mod wings;
 
 pub use l10n::UserMessage;
 pub use shell::{Core, Platform, Settings};

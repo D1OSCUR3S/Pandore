@@ -5,4 +5,6 @@
 "metrics.error.unavailable" = "Metrics are not available here."
 "metrics.error.read" = "Could not read the metrics."
 "settings.interval" = "Refresh every (seconds)"
-"settings.beside-notch" = "Show the rings beside the notch"
+"settings.alert" = "Show beside the notch from (%)"
+"wing.cpu" = "Processor above the threshold"
+"wing.memory" = "Memory above the threshold"

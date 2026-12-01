@@ -40,8 +40,7 @@ core, not in the shell.
    build script like `shells/macos/build.sh`.
 5. **Badge table**: fill `crates/pandore-core/data/platforms.toml` for the OS,
    once its provided set is verified.
-6. **Manual checks**: a checklist per shell, on the model of
-   [checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md), plus the
+6. **Manual checks**: on-screen behaviour checked by the owner, plus the
    identity checks of [design/IDENTITY.md](design/IDENTITY.md) section 8.
 
 ## 3. The shell contract
@@ -87,9 +86,13 @@ is a working decoder to copy the logic from.
 
 - From the core (`ShellMessage`): `Addons` (the full list with states, badges,
   settings, icon path), `ConfirmationRequest`, `ImportRejected`, `Tree`,
-  `Notice`, `Uninstalled`.
+  `Notice`, `Uninstalled`, and for the store `Store`, `SourceConfirmation`,
+  `StoreError`.
 - To the core (`ShellInput`): `Import`, `Answer`, `Enable`, `Disable`,
-  `Uninstall`, `SetSetting`, `Widget`.
+  `Uninstall`, `SetSetting`, `Widget`, and for the store `StoreOpen`,
+  `StoreRefresh`, `SourceAdd`, `SourceAnswer`,
+  `SourceRemove`, `SourceSetEnabled`, `SourceRestoreOfficial`,
+  `StoreInstall`.
 
 ### 3.3 Platform services
 
@@ -103,6 +106,7 @@ with none, add them one by one.
 | `secret_get/set/delete` | `storage.secret` | Keychain, service `io.github.d1oscur3s.pandore.addon.<id>` | Secret Service (libsecret), not always running | Credential Manager |
 | `metrics_sample` | `system.metrics` | Mach host statistics, `cpu` and `memory` only | `/proc/stat`, `/proc/meminfo` | `GetSystemTimes`, `GlobalMemoryStatusEx` |
 | `http_start` | `net.http` | `URLSession`, no redirects | libcurl or toolkit HTTP, redirects off | WinHTTP, redirects off |
+| `fetch_start` | addon store downloads, no capability | `URLSession`, redirects to `https` only | libcurl or toolkit HTTP, redirects to `https` only | WinHTTP, redirects to `https` only |
 | `inspect_binary` | native confirmation and pins | code signature, Hardened Runtime, App Sandbox, download quarantine, SHA-256 | no common signature; SHA-256 only | Authenticode, Mark of the Web, SHA-256 |
 
 Rules that hold for every shell:
@@ -131,15 +135,22 @@ translated too, and no text says a native addon is sandboxed.
 
 Node types (`crates/pandore-core/src/tree.rs`, `ShellNode`): `column`, `row`,
 `scroll`, `text`, `button` (label or named icon), `text-input`, `image`,
-`meter`, `visualizer`, `wave`, `spacer`, `header`.
+`meter`, `visualizer`, `wave`, `spacer`, `terminal`, `icon`. Wings come apart
+from the tree, in the `Wings` message.
 
 - The tree is replaced whole; keep widget identity by node `id`, so a focused
   text field is not overwritten while the user types.
 - Events go back by node `id`: `press`, `change`, `submit` (Return, or
   Control-Return for multiline), `focus`, `blur`.
-- `header` is drawn in the top band, beside the camera housing or the closed
-  shape, and in the wings while closed. Not clickable while closed: a click
-  opens the panel.
+- `terminal` needs a terminal emulator view (macOS: SwiftTerm). Feed it the
+  `Terminal` messages in order, send what the user types as `input` and the
+  size as `resize`, keep the view per addon and node while the addon runs,
+  and refuse clipboard writes from programs.
+- The `Wings` message lists the wings to draw on each side, from the housing
+  outward, with their `size` in slots. Draw them beside the housing, closed
+  and open; a click opens the page of the wing's addon. A transient hides
+  them while closed. The settings window has a Wings page that sends
+  `SetWingPlace` and `SetWingOrder` (docs/DECISIONS.md, "Wings").
 - `visualizer` and `wave` are animated by the shell, not the addon.
 - Sizes, colors and motion: [design/IDENTITY.md](design/IDENTITY.md).
 
@@ -180,6 +191,14 @@ the spike (IDENTITY.md keeps 180 wide, radius 10).
   warning needs the extra acknowledgement. What the author declared is marked
   as declared.
 - Uninstall deletes the secret store items of that addon on `Uninstalled`.
+- Store page ([specs/SOURCES.md](specs/SOURCES.md) section 9): sends
+  `StoreOpen` when shown, draws `Store` (listed addons, one line per source
+  and addon with its source name and badges, then the sources), asks the user on `SourceConfirmation` with the source
+  name and the warning, and shows `StoreError`. Sources are shown by `name`
+  (`owner/repo`), never by URL. Entries with `update` offer "Update"
+  (`StoreUpdate`), and two switches send `StoreSetUpdates`. The confirmation
+  shows `origin` and `update_from` when set. The logic is in the core: a
+  shell adds no check of its own and skips none.
 
 ## 4. Core changes Linux and Windows need
 
@@ -224,6 +243,6 @@ The app icon is built from `docs/assets/brand/pandore-logo.png`
   --check` and `cargo clippy --workspace --all-targets -- -D warnings` run on
   that OS, with the output and the machine recorded.
 - The shell's tests and localization check pass.
-- The manual checklist and the identity checks have results from the owner.
+- The manual checks and the identity checks have results from the owner.
 - `platforms.toml` has the verified entry.
 - The roadmap and DECISIONS.md are updated.

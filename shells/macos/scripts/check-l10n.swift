@@ -2,7 +2,7 @@
 // Fails when a host or shell key has no English or no French text in
 // Resources/Localizable.xcstrings, or when Swift code passes a literal as
 // visible text. Keys come from:
-// - string literals in crates/pandore-core/src and crates/pandore-wasm/src
+// - string literals in crates/pandore-core/src, crates/pandore-wasm/src and crates/pandore-native/src
 //   with a host key prefix;
 // - `permission.<capability>.title` and `.description` for every entry of
 //   crates/pandore-core/data/catalog.toml;
@@ -30,7 +30,7 @@ func matches(_ pattern: String, in text: String) -> [String] {
 }
 
 var keys = Set<String>()
-let hostKey = #""((?:addon\.(?:state|failure|notice|error|warning|quarantined)|badge\.(?:state|reason)|import\.|manifest\.error\.|permission\.(?:error\.|disclosed-only)|storage\.(?:corrupt|error)|tree\.error\.)[a-z0-9.-]*)""#
+let hostKey = #""((?:addon\.(?:state|failure|notice|error|warning|quarantined)|badge\.(?:state|reason)|import\.|manifest\.error\.|permission\.(?:error\.|disclosed-only)|storage\.(?:corrupt|error)|store\.(?:error|warning)\.|tree\.error\.)[a-z0-9.-]*)""#
 for f in files("crates/pandore-core/src", "rs") + files("crates/pandore-wasm/src", "rs")
     + files("crates/pandore-native/src", "rs") {
     keys.formUnion(matches(hostKey, in: try! String(contentsOf: f, encoding: .utf8)))

@@ -23,6 +23,8 @@ pub struct HostLimits {
     pub max_timers: usize,
     pub min_timer_interval: Duration,
     pub clipboard_max_bytes: usize,
+    pub terminal_max_bytes: usize,
+    pub terminals_max: usize,
     pub secret_key_max_bytes: usize,
     pub secret_value_max_bytes: usize,
     pub http_max_open: usize,
@@ -39,6 +41,8 @@ impl HostLimits {
         max_timers: 4,
         min_timer_interval: Duration::from_millis(250),
         clipboard_max_bytes: 1024 * 1024,
+        terminal_max_bytes: 64 * 1024,
+        terminals_max: 8,
         secret_key_max_bytes: 128,
         secret_value_max_bytes: 4 * 1024,
         http_max_open: 2,
@@ -49,6 +53,10 @@ impl HostLimits {
         http_timeout: Duration::from_secs(60),
     };
 }
+
+/// How long a `transient_show` stays, in milliseconds.
+pub const TRANSIENT_MIN_MS: i32 = 500;
+pub const TRANSIENT_MAX_MS: i32 = 5000;
 
 impl Default for HostLimits {
     fn default() -> Self {
@@ -106,6 +114,8 @@ pub struct AddonHost {
     tokens: f64,
     refilled: Instant,
     in_press: bool,
+    /// `terminal` nodes written to and not closed.
+    terminals: std::collections::BTreeSet<String>,
     timers: BTreeMap<u32, Timer>,
     http: BTreeMap<u32, OpenRequest>,
     next_request: u32,
@@ -120,6 +130,8 @@ impl Drop for AddonHost {
 }
 
 const HTTP_METHODS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE"];
+/// Longest `terminal` node id the terminal calls accept.
+const MAX_NODE_ID: usize = 64;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -138,6 +150,7 @@ impl AddonHost {
             tokens: f64::from(cx.limits.calls_per_second),
             refilled: Instant::now(),
             in_press: false,
+            terminals: std::collections::BTreeSet::new(),
             timers: BTreeMap::new(),
             http: BTreeMap::new(),
             next_request: 1,
@@ -309,6 +322,49 @@ impl AddonHost {
         self.kv_ready()?;
         let keys = self.cx.kv.as_ref().unwrap().keys();
         Ok(serde_json::to_vec(&keys).expect("strings encode"))
+    }
+
+    // ---- terminal ----
+
+    /// Checks one `terminal_write`; the tier forwards the text. A node is
+    /// open from its first write until `terminal_close`, at most
+    /// `terminals_max` at once, so a node need not be in the tree to keep
+    /// its screen (a terminal in another tab).
+    pub fn terminal_write(&mut self, node: &str, data: &str) -> Result<(), CallError> {
+        self.charge()?;
+        if node.is_empty()
+            || node.len() > MAX_NODE_ID
+            || data.len() > self.cx.limits.terminal_max_bytes
+            || (!self.terminals.contains(node)
+                && self.terminals.len() >= self.cx.limits.terminals_max)
+        {
+            return Err(CallError::Invalid);
+        }
+        self.terminals.insert(node.to_string());
+        Ok(())
+    }
+
+    /// Checks one `terminal_close`: the shell then forgets that screen, if
+    /// it has one. Closing a node never written to is not an error.
+    pub fn terminal_close(&mut self, node: &str) -> Result<(), CallError> {
+        self.charge()?;
+        if node.is_empty() || node.len() > MAX_NODE_ID {
+            return Err(CallError::Invalid);
+        }
+        self.terminals.remove(node);
+        Ok(())
+    }
+
+    // ---- ui.transient ----
+
+    /// Checks one `transient_show`; the tier forwards the nodes, which the
+    /// core checks as a header's.
+    pub fn transient_show(&mut self, duration_ms: i32) -> Result<(), CallError> {
+        self.capability("ui.transient")?;
+        if !(TRANSIENT_MIN_MS..=TRANSIENT_MAX_MS).contains(&duration_ms) {
+            return Err(CallError::Invalid);
+        }
+        Ok(())
     }
 
     // ---- clipboard.write ----

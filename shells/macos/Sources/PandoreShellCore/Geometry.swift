@@ -40,24 +40,15 @@ public enum NotchGeometry {
         screens.firstIndex(where: \.hasNotch) ?? (screens.isEmpty ? nil : 0)
     }
 
-    /// Width added on each side of the closed shape when it shows a header.
-    /// shortcut: fixed width, long header items are cut; measure the header
-    /// if addons need wider wings.
-    public static let wing: CGFloat = 72
-    /// A narrower wing for a header of images and visualizers only (artwork
-    /// and bars), so they sit next to the camera housing.
-    public static let compactWing: CGFloat = 36
+    /// Width of one wing slot; a wing of `size` n takes n of them, side by side.
+    public static let slot: CGFloat = 36
+    /// A transient (`ui.transient`) shows a symbol and a percentage on each
+    /// side, in place of every wing.
+    public static let transientWing: CGFloat = 88
 
-    /// The wing for a header: none without one, compact without text.
-    public static func wing(for header: (leading: [Node], trailing: [Node])?) -> CGFloat {
-        guard let header else { return 0 }
-        let compact = (header.leading + header.trailing).allSatisfy {
-            switch $0 {
-            case .image, .visualizer: true
-            default: false
-            }
-        }
-        return compact ? compactWing : wing
+    /// Width the wings of one side add to the closed shape.
+    public static func width(of wings: [ShownWing]) -> CGFloat {
+        CGFloat(wings.reduce(0) { $0 + $1.size }) * slot
     }
 
     /// Bottom corner radius of the closed and of the open shape.
@@ -65,8 +56,8 @@ public enum NotchGeometry {
     public static let openRadius: CGFloat = 28
 
     /// The closed shape: the notch itself, or a notch-like shape at the top
-    /// centre of a screen without one, widened by `wing` on each side.
-    public static func collapsed(on s: ScreenInfo, wing: CGFloat = 0) -> CGRect {
+    /// centre of a screen without one, widened by `left` and `right`.
+    public static func collapsed(on s: ScreenInfo, left: CGFloat = 0, right: CGFloat = 0) -> CGRect {
         let base: CGRect
         if s.hasNotch, let l = s.auxiliaryTopLeft, let r = s.auxiliaryTopRight, r.minX > l.maxX {
             base = CGRect(x: l.maxX, y: s.frame.maxY - s.safeTop, width: r.minX - l.maxX, height: s.safeTop)
@@ -75,7 +66,7 @@ public enum NotchGeometry {
             base = CGRect(x: s.frame.midX - fallbackWidth / 2, y: s.frame.maxY - height,
                           width: fallbackWidth, height: height)
         }
-        return base.insetBy(dx: -wing, dy: 0)
+        return CGRect(x: base.minX - left, y: base.minY, width: base.width + left + right, height: base.height)
     }
 
     /// Circles around the open panel: diameter and gap.
@@ -196,5 +187,25 @@ public struct PanelState: Equatable, Sendable {
         phase = .collapsed
         hoverSince = nil
         outsideSince = nil
+    }
+}
+
+/// How many rows the `terminal` node shows: as few as its content needs, at
+/// least `minRows`, at most `maxRows`, so the panel opens small and grows.
+public enum TerminalRows {
+    public static let minRows = 6
+
+    /// `thumb` is the scroller's share of the content (rows / all lines), 0
+    /// on the alternate screen, where a full-screen program wants every row.
+    /// `lastUsedRow` is the last visible row with text, or the cursor's.
+    public static func needed(rows: Int, thumb: Double, lastUsedRow: Int, maxRows: Int) -> Int {
+        let want: Int
+        if thumb <= 0 {
+            want = maxRows
+        } else {
+            let lines = Int((Double(rows) / thumb).rounded())
+            want = lines > rows ? lines : lastUsedRow + 1
+        }
+        return min(max(want, minRows), max(maxRows, minRows))
     }
 }

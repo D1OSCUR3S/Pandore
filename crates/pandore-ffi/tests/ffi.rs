@@ -78,6 +78,7 @@ fn callbacks(r: &Recorder, with_clipboard: bool) -> PandoreCallbacks {
         metrics_sample: None,
         http_start: None,
         inspect_binary: None,
+        fetch_start: None,
     }
 }
 
@@ -214,7 +215,7 @@ fn write_shell_fixtures() {
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../shells/macos/Tests/PandoreShellTests/Fixtures");
     std::fs::create_dir_all(&out).unwrap();
-    for name in ["notes", "metrics", "ai-chat"] {
+    for name in ["notes", "metrics"] {
         let r = Recorder::default();
         let h = start(&r, true);
         let pkg = addon_package(name);

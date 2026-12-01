@@ -9,6 +9,8 @@ import SwiftUI
 final class PanelLayout {
     var window: CGRect = .zero
     var collapsed: CGRect = .zero
+    /// The camera housing (or the notch-like shape), without wings.
+    var housing: CGRect = .zero
     var open = OpenLayout(shape: .zero, window: .zero, left: [], right: [], bottom: [])
     var isOpen = false
     /// The content and the circles are shown. Follows `isOpen`, slightly
@@ -86,29 +88,38 @@ final class NotchController {
     private static let openMotion = Animation.spring(duration: 0.34, bounce: 0.1)
     private static let closeMotion = Animation.easeIn(duration: 0.2)
 
-    /// The width of each wing beside the notch, where the shown module's header is drawn.
-    private var wing: CGFloat { NotchGeometry.wing(for: model.shownTree?.splitHeader.header) }
+    /// The closed shape with the wings, or a transient, on either side.
+    private func collapsed(on screen: ScreenInfo) -> CGRect {
+        if model.transient != nil {
+            let w = NotchGeometry.transientWing
+            return NotchGeometry.collapsed(on: screen, left: w, right: w)
+        }
+        return NotchGeometry.collapsed(on: screen, left: NotchGeometry.width(of: model.wings.left),
+                                       right: NotchGeometry.width(of: model.wings.right))
+    }
 
-    /// The header appeared or went away: the closed shape grows or loses its
-    /// wings. The window grows before the shape and shrinks after it.
+    /// Wings appeared, moved or went away: the closed shape follows. The
+    /// window grows before the shape and shrinks after it.
     private func updateWings(on screen: ScreenInfo) {
-        let next = NotchGeometry.collapsed(on: screen, wing: wing)
+        layout.housing = NotchGeometry.collapsed(on: screen)
+        let next = collapsed(on: screen)
         guard next != layout.collapsed else { return }
         // Open or closing: the closed shape is only a target, no window change.
         guard state.phase == .collapsed, !layout.isOpen else {
             layout.collapsed = next
             return
         }
-        let grows = next.width > layout.collapsed.width
+        // One side may grow while the other shrinks: the window covers both.
+        let grows = !layout.collapsed.contains(next)
         if reduceMotion {
             layout.collapsed = next
             setFrame(next)
             return
         }
-        if grows { setFrame(next) }
+        if grows { setFrame(next.union(layout.collapsed)) }
         afterWindowChange { [weak self] in
             withAnimation(Self.openMotion) { self?.layout.collapsed = next } completion: {
-                guard let self, !grows, self.state.phase == .collapsed, !self.layout.isOpen else { return }
+                guard let self, self.state.phase == .collapsed, !self.layout.isOpen else { return }
                 self.setFrame(self.layout.collapsed)
             }
         }
@@ -150,7 +161,8 @@ final class NotchController {
         guard let screen else { return }
         let open = state.phase == .expanded
         tellModel(open)
-        layout.collapsed = NotchGeometry.collapsed(on: screen, wing: wing)
+        layout.housing = NotchGeometry.collapsed(on: screen)
+        layout.collapsed = collapsed(on: screen)
         if open {
             layout.open = openLayout(on: screen)
             setFrame(layout.open.window)

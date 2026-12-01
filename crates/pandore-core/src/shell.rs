@@ -14,7 +14,7 @@ use crate::addon_settings::{SettingKind, SettingOption, SettingValues, effective
 use crate::bus::{
     AddonEvent, AddonSender, AddonSummary, BinaryLine, ConfirmationAnswer, ConfirmationRequest,
     Decision, PermissionLine, SendError, SettingView, ShellInput, ShellMessage, WidgetEvent,
-    addon_queue,
+    WingRef, WingView, addon_queue,
 };
 use crate::capabilities::{Arch, CapabilityEntry, Catalog, Grants, Os, ProvidedSet, StaticTable};
 use crate::compatibility::{Badge, Local, badges};
@@ -26,7 +26,10 @@ use crate::manifest::{self, Manifest, Tier, Validated, host_api};
 use crate::runtime::{AddonContext, AddonInstance, AddonRuntime, Failure, Report, ReportSink};
 use crate::services::Services;
 use crate::storage::{CoreState, InstalledAddon, PinnedBinary, StorageError, Store};
-use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve};
+use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve, resolve_transient, split_wings};
+use crate::wings::{Available, Placement, ShownWings, WingPlace};
+
+mod store;
 
 /// What the core needs from the platform. Implemented by each shell, and by a
 /// fake in tests.
@@ -56,6 +59,9 @@ pub struct Settings {
     pub quarantine: QuarantinePolicy,
     pub tree: TreeLimits,
     pub host: HostLimits,
+    /// How often the sources of installed addons are checked for updates,
+    /// when the user keeps that on (DECISIONS.md, "Addon update").
+    pub update_check: std::time::Duration,
 }
 
 impl Settings {
@@ -67,6 +73,7 @@ impl Settings {
             quarantine: QuarantinePolicy::default(),
             tree: TreeLimits::DEFAULT,
             host: HostLimits::DEFAULT,
+            update_check: std::time::Duration::from_secs(6 * 3600),
         }
     }
 }
@@ -84,6 +91,13 @@ pub(crate) enum CoreMsg {
         generation: u64,
         report: Report,
     },
+    /// A store download finished (index or package).
+    Fetched {
+        job: store::Job,
+        result: Result<Vec<u8>, crate::services::FetchFailure>,
+    },
+    /// Time to look for updates: at launch, then every `update_check`.
+    UpdateCheck,
     Shutdown,
 }
 
@@ -151,8 +165,10 @@ struct Live {
     generation: u64,
     sender: AddonSender,
     instance: Box<dyn AddonInstance>,
-    /// The last tree sent to the shell.
+    /// The last page sent to the shell, without its wings.
     tree: Option<ShellNode>,
+    /// The wings in the last tree, by wing id.
+    wings: BTreeMap<String, Vec<ShellNode>>,
 }
 
 struct Entry {
@@ -169,6 +185,8 @@ struct Entry {
     inspection: Option<crate::services::BinaryInspection>,
     /// The value of every declared setting.
     settings: Arc<SettingValues>,
+    /// From an addon source. Before confirmation its package is in `staging/`.
+    origin: Option<crate::sources::Origin>,
 }
 
 struct Engine {
@@ -186,6 +204,9 @@ struct Engine {
     tx: Sender<CoreMsg>,
     next_token: u64,
     next_generation: u64,
+    store_state: store::StoreState,
+    /// The wings last sent to the shell.
+    shown_wings: ShownWings,
 }
 
 impl Engine {
@@ -219,11 +240,24 @@ impl Engine {
             tx,
             next_token: 1,
             next_generation: 1,
+            store_state: store::StoreState::default(),
+            shown_wings: ShownWings::default(),
         }
     }
 
     fn run(mut self, rx: Receiver<CoreMsg>) {
         self.launch();
+        self.update_wings();
+        let tx = self.tx.clone();
+        let every = self.settings.update_check;
+        // Ends at the first send after the core is gone.
+        let _ = std::thread::Builder::new()
+            .name("pandore-updates".into())
+            .spawn(move || {
+                while tx.send(CoreMsg::UpdateCheck).is_ok() {
+                    std::thread::sleep(every);
+                }
+            });
         for msg in rx {
             match msg {
                 CoreMsg::Shell(input) => self.handle(input),
@@ -232,8 +266,11 @@ impl Engine {
                     generation,
                     report,
                 } => self.on_report(&id, generation, report),
+                CoreMsg::Fetched { job, result } => self.on_fetched(job, result),
+                CoreMsg::UpdateCheck => self.check_updates(),
                 CoreMsg::Shutdown => break,
             }
+            self.update_wings();
         }
         let live: Vec<String> = self
             .addons
@@ -275,6 +312,10 @@ impl Engine {
             }
         };
 
+        self.load_sources();
+        // Downloads never confirmed (the app quit or crashed meanwhile).
+        let _ = std::fs::remove_dir_all(self.store.staging_dir());
+
         let installed: Vec<(String, InstalledAddon)> = self
             .persisted
             .addons
@@ -303,8 +344,12 @@ impl Engine {
             } else {
                 AddonState::Disabled
             };
-            let source = inst.package.display().to_string();
+            let source = inst.origin.as_ref().map_or_else(
+                || inst.package.display().to_string(),
+                |o| o.artifact_url.clone(),
+            );
             self.insert(validated, inst.package.clone(), source, inst.bundled, state);
+            self.addons.get_mut(&id).unwrap().origin = inst.origin.clone();
             if failed_at_launch.contains(&id) {
                 self.notice(
                     Some(&id),
@@ -397,6 +442,18 @@ impl Engine {
         bundled: bool,
         state: AddonState,
     ) {
+        let entry = self.make_entry(validated, package, source, bundled, state);
+        self.addons.insert(entry.manifest.id.clone(), entry);
+    }
+
+    fn make_entry(
+        &self,
+        validated: Validated,
+        package: PathBuf,
+        source: String,
+        bundled: bool,
+        state: AddonState,
+    ) -> Entry {
         let manifest = Arc::new(validated.manifest.clone());
         let mut badges = badges(&manifest, &self.local, &self.table, Catalog::builtin());
         // A local binary that cannot run here is "does not work", never spawned.
@@ -427,22 +484,20 @@ impl Engine {
             }
         };
         let settings = Arc::new(effective(&manifest.settings, &stored));
-        self.addons.insert(
-            id,
-            Entry {
-                validated,
-                manifest,
-                package,
-                source,
-                bundled,
-                state,
-                badges,
-                token: None,
-                live: None,
-                inspection: None,
-                settings,
-            },
-        );
+        Entry {
+            validated,
+            manifest,
+            package,
+            source,
+            bundled,
+            state,
+            badges,
+            token: None,
+            live: None,
+            inspection: None,
+            settings,
+            origin: None,
+        }
     }
 
     // ---- shell inputs ----
@@ -459,22 +514,39 @@ impl Engine {
             ShellInput::Uninstall { id } => self.uninstall(&id),
             ShellInput::SetSetting { id, setting, value } => self.set_setting(&id, &setting, value),
             ShellInput::Widget { id, event } => self.widget(&id, event),
+            ShellInput::SetWingPlace { id, wing, place } => self.set_wing_place(&id, &wing, place),
+            ShellInput::SetWingOrder { order } => self.set_wing_order(order),
+            other => self.store_input(other),
         }
     }
 
     fn import(&mut self, package: PathBuf, source: String) {
-        let validated = match manifest::load(&package, Catalog::builtin()) {
-            Ok(v) => v,
+        match manifest::load(&package, Catalog::builtin()) {
+            Ok(v) => self.import_validated(v, package, source, None),
             Err(issues) => {
                 let errors = issues.into_iter().map(|i| i.message).collect();
                 self.platform
                     .deliver(ShellMessage::ImportRejected { errors });
-                return;
             }
-        };
+        }
+    }
+
+    /// The one import path, for a picked folder and for a store download
+    /// (`origin`, package in `staging/`).
+    fn import_validated(
+        &mut self,
+        validated: Validated,
+        package: PathBuf,
+        source: String,
+        origin: Option<crate::sources::Origin>,
+    ) {
         let id = validated.manifest.id.clone();
         if self.addons.contains_key(&id) {
             // Updating an installed addon is open (addon removal and update).
+            // A source never replaces an addon, whatever installed it.
+            if origin.is_some() {
+                let _ = std::fs::remove_dir_all(&package);
+            }
             let errors = vec![UserMessage::new("import.error.already-installed").with("id", &id)];
             self.platform
                 .deliver(ShellMessage::ImportRejected { errors });
@@ -482,13 +554,21 @@ impl Engine {
         }
         self.log_warnings(&validated);
         self.insert(validated, package, source, false, AddonState::Validated);
+        self.addons.get_mut(&id).unwrap().origin = origin;
         self.request_confirmation(&id);
     }
 
     /// Inspects the local native binary. `Err` when its signature is
     /// present but broken: such a binary is never confirmed or run.
     fn inspect(&mut self, id: &str) -> Result<(), ()> {
-        let e = &self.addons[id];
+        let mut e = self.addons.remove(id).unwrap();
+        let result = self.inspect_entry(&mut e);
+        self.addons.insert(id.to_string(), e);
+        result
+    }
+
+    fn inspect_entry(&self, e: &mut Entry) -> Result<(), ()> {
+        let id = e.manifest.id.clone();
         let (Some(inspector), Some(path)) = (
             self.services.inspector.clone(),
             local_binary(&e.manifest, &e.package, &self.local),
@@ -505,7 +585,7 @@ impl Engine {
         let invalid = inspection
             .as_ref()
             .is_some_and(|i| i.signature == crate::services::Signature::Invalid);
-        self.addons.get_mut(id).unwrap().inspection = inspection;
+        e.inspection = inspection;
         if invalid { Err(()) } else { Ok(()) }
     }
 
@@ -522,7 +602,7 @@ impl Engine {
             } else if self.addons[id].bundled {
                 self.notice(Some(id), message);
             } else {
-                self.addons.remove(id);
+                self.discard(id);
                 self.platform.deliver(ShellMessage::ImportRejected {
                     errors: vec![message],
                 });
@@ -535,15 +615,29 @@ impl Engine {
         }
         let token = self.next_token;
         self.next_token += 1;
-        let request = self.confirmation_request(id, token);
         self.addons.get_mut(id).unwrap().token = Some(token);
+        // A bundled addon ships with Pandore: enabling it is the consent, so
+        // the core answers for the user (DECISIONS.md, "Addons"). A broken
+        // signature was still refused above.
+        if self.addons[id].bundled {
+            return self.answer(ConfirmationAnswer {
+                token,
+                decision: Decision::Confirm,
+                native_acknowledged: true,
+            });
+        }
+        let request = self.confirmation_request(&self.addons[id], token, None);
         self.platform
             .deliver(ShellMessage::ConfirmationRequest(Box::new(request)));
         self.publish();
     }
 
-    fn confirmation_request(&self, id: &str, token: u64) -> ConfirmationRequest {
-        let e = &self.addons[id];
+    fn confirmation_request(
+        &self,
+        e: &Entry,
+        token: u64,
+        update_from: Option<String>,
+    ) -> ConfirmationRequest {
         let m = &e.manifest;
         let native = m.tier == Tier::Native;
         let lines = |entries: &[CapabilityEntry]| {
@@ -592,10 +686,20 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|i| i.download_quarantine)
                 .then(|| UserMessage::new("import.notice.may-be-blocked")),
+            origin: e.origin.as_ref().map(|o| crate::bus::OriginView {
+                source_id: o.source_id.clone(),
+                source_name: crate::sources::source_name(&o.source_url),
+                source_url: o.source_url.clone(),
+                official: o.source_id == crate::sources::OFFICIAL_SOURCE_ID,
+            }),
+            update_from,
         }
     }
 
     fn answer(&mut self, a: ConfirmationAnswer) {
+        if self.store_state.has_update(a.token) {
+            return self.answer_update(a);
+        }
         let Some(id) = self
             .addons
             .iter()
@@ -621,11 +725,10 @@ impl Engine {
             self.addons.get_mut(&id).unwrap().token = None;
             match next(AddonState::AwaitingConfirmation, Event::Cancel { bundled }) {
                 Ok(Some(state)) => self.addons.get_mut(&id).unwrap().state = state,
-                _ => {
-                    self.addons.remove(&id);
-                }
+                _ => self.discard(&id),
             }
             self.publish();
+            self.publish_store();
             return;
         }
         if e.manifest.tier == Tier::Native && !a.native_acknowledged {
@@ -635,6 +738,24 @@ impl Engine {
             );
             return;
         }
+        // A store package leaves `staging/` for good only now.
+        if e.origin.is_some() && e.package.starts_with(self.store.staging_dir()) {
+            let target = self.store.packages_dir().join(&id);
+            let moved = std::fs::create_dir_all(self.store.packages_dir()).and_then(|()| {
+                let _ = std::fs::remove_dir_all(&target);
+                std::fs::rename(&e.package, &target)
+            });
+            if let Err(err) = moved {
+                eprintln!("pandore-core: {id}: cannot keep the package: {err}");
+                self.discard(&id);
+                self.notice(None, UserMessage::new("store.error.cannot-write"));
+                self.publish();
+                return;
+            }
+            let entry = self.addons.get_mut(&id).unwrap();
+            entry.package = target;
+        }
+        let e = &self.addons[&id];
         let grants = Grants::from_confirmation(&e.manifest.required, &e.manifest.optional);
         let can_start = self.can_start(&id);
         let installed = InstalledAddon {
@@ -655,6 +776,12 @@ impl Engine {
                 package_sha256: Some(i.package_sha256.clone()),
                 signature: i.signature,
             }),
+            origin: e.origin.clone(),
+            wings_placed: self
+                .persisted
+                .addons
+                .get(&id)
+                .is_some_and(|i| i.wings_placed),
         };
         self.persisted.addons.insert(id.clone(), installed);
         if !self.persist() {
@@ -673,6 +800,7 @@ impl Engine {
             Err(message) => self.notice(Some(&id), message),
         }
         self.publish();
+        self.publish_store();
     }
 
     /// Whether an installed addon can run here: a runtime for its tier and a
@@ -761,12 +889,26 @@ impl Engine {
             eprintln!("pandore-core: {id}: {err}");
             return self.notice(Some(id), err.user_message());
         }
+        // A store package is ours to delete; a picked folder never is.
+        let store_package = self
+            .persisted
+            .addons
+            .get(id)
+            .filter(|i| i.origin.is_some() && i.package.starts_with(self.store.packages_dir()))
+            .map(|i| i.package.clone());
+        if let Some(dir) = store_package
+            && let Err(err) = std::fs::remove_dir_all(&dir)
+        {
+            eprintln!("pandore-core: {id}: cannot delete {}: {err}", dir.display());
+        }
         self.persisted.addons.remove(id);
+        self.persisted.wings.retain(|p| p.addon != id);
         self.persist();
         self.addons.remove(id);
         self.platform
             .deliver(ShellMessage::Uninstalled { id: id.to_string() });
         self.publish();
+        self.publish_store();
     }
 
     fn set_setting(&mut self, id: &str, setting: &str, value: serde_json::Value) {
@@ -825,8 +967,11 @@ impl Engine {
     // ---- instances ----
 
     fn start_instance(&mut self, id: &str) {
+        let bundled = self.addons[id].bundled;
         if self.addons[id].manifest.tier == Tier::Native && self.binary_changed(id) {
-            self.notice(Some(id), UserMessage::new("addon.notice.binary-changed"));
+            if !bundled {
+                self.notice(Some(id), UserMessage::new("addon.notice.binary-changed"));
+            }
             self.request_confirmation(id);
             return;
         }
@@ -840,7 +985,9 @@ impl Engine {
             .declared()
             .any(|c| !inst.grants.is_granted(c))
         {
-            self.notice(Some(id), UserMessage::new("addon.notice.package-changed"));
+            if !bundled {
+                self.notice(Some(id), UserMessage::new("addon.notice.package-changed"));
+            }
             self.request_confirmation(id);
             return;
         }
@@ -909,6 +1056,7 @@ impl Engine {
                     sender,
                     instance,
                     tree: None,
+                    wings: BTreeMap::new(),
                 });
             }
             Err(err) => self.fail(id, Failure::Load(err)),
@@ -973,11 +1121,14 @@ impl Engine {
                     strings: &e.validated.strings,
                     chain: &self.chain_for(e),
                     text_input_available: text_input,
+                    wings: &e.manifest.wings,
                     limits: self.settings.tree,
                 };
                 match resolve(&node, &cx) {
                     Ok(tree) => {
+                        let (tree, wings) = split_wings(tree);
                         let live = self.addons.get_mut(id).unwrap().live.as_mut().unwrap();
+                        live.wings = wings;
                         if live.tree.as_ref() == Some(&tree) {
                             return;
                         }
@@ -987,6 +1138,43 @@ impl Engine {
                             tree,
                         })
                     }
+                    Err(reason) => self.fail(id, Failure::BadTree(reason)),
+                }
+            }
+            // The host checked the node (open terminals, limits).
+            Report::Terminal { node, data } => self.platform.deliver(ShellMessage::Terminal {
+                id: id.to_string(),
+                node,
+                data,
+            }),
+            Report::TerminalClosed { node } => {
+                self.platform.deliver(ShellMessage::TerminalClosed {
+                    id: id.to_string(),
+                    node,
+                })
+            }
+            // The host checked the capability and the duration. The nodes
+            // are checked as a header's; no text input in the wings.
+            Report::Transient {
+                leading,
+                trailing,
+                duration_ms,
+            } => {
+                let e = &self.addons[id];
+                let cx = TreeContext {
+                    strings: &e.validated.strings,
+                    chain: &self.chain_for(e),
+                    text_input_available: false,
+                    wings: &[],
+                    limits: self.settings.tree,
+                };
+                match resolve_transient(leading, trailing, &cx) {
+                    Ok((leading, trailing)) => self.platform.deliver(ShellMessage::Transient {
+                        id: id.to_string(),
+                        leading,
+                        trailing,
+                        duration_ms,
+                    }),
                     Err(reason) => self.fail(id, Failure::BadTree(reason)),
                 }
             }
@@ -1042,6 +1230,16 @@ impl Engine {
         }
     }
 
+    /// Forgets an addon that was never installed, and its staged download.
+    fn discard(&mut self, id: &str) {
+        if let Some(e) = self.addons.remove(id)
+            && e.origin.is_some()
+            && e.package.starts_with(self.store.staging_dir())
+        {
+            let _ = std::fs::remove_dir_all(&e.package);
+        }
+    }
+
     fn persist(&mut self) -> bool {
         match self.store.save_state(&self.persisted) {
             Ok(()) => true,
@@ -1089,6 +1287,167 @@ impl Engine {
             .collect()
     }
 
+    fn wing_views(&self, id: &str, e: &Entry) -> Vec<WingView> {
+        e.manifest
+            .wings
+            .iter()
+            .map(|w| WingView {
+                id: w.id.clone(),
+                name: self.text(e, &w.name),
+                size: w.size,
+                conditional: w.conditional,
+                place: self
+                    .persisted
+                    .wings
+                    .iter()
+                    .find(|p| p.addon == id && p.wing == w.id)
+                    .map(|p| p.place),
+                priority: self
+                    .persisted
+                    .wings
+                    .iter()
+                    .position(|p| p.addon == id && p.wing == w.id),
+            })
+            .collect()
+    }
+
+    // ---- wings ----
+
+    fn wing_decl(&self, addon: &str, wing: &str) -> Option<crate::wings::WingDecl> {
+        let e = self.addons.get(addon)?;
+        e.manifest.wings.iter().find(|w| w.id == wing).cloned()
+    }
+
+    /// Puts a wing where the user chose, if it fits there.
+    fn set_wing_place(&mut self, id: &str, wing: &str, place: Option<WingPlace>) {
+        if !self.persisted.addons.contains_key(id) {
+            return;
+        }
+        let Some(decl) = self.wing_decl(id, wing) else {
+            return;
+        };
+        if let Some(place) = place {
+            let decls = |a: &str, w: &str| self.wing_decl(a, w);
+            if !crate::wings::can_place(&self.persisted.wings, &decls, id, &decl, place) {
+                return;
+            }
+        }
+        let before = self.persisted.wings.clone();
+        let at = self
+            .persisted
+            .wings
+            .iter()
+            .position(|p| p.addon == id && p.wing == wing);
+        match (at, place) {
+            // A moved wing keeps its priority; a new one comes last.
+            (Some(i), Some(place)) => self.persisted.wings[i].place = place,
+            (Some(i), None) => {
+                self.persisted.wings.remove(i);
+            }
+            (None, Some(place)) => self.persisted.wings.push(Placement {
+                addon: id.to_string(),
+                wing: wing.to_string(),
+                place,
+            }),
+            (None, None) => return,
+        }
+        if !self.persist() {
+            self.persisted.wings = before;
+        }
+        self.publish();
+    }
+
+    /// Sets the priority of the placed wings: first in `order` wins a shared
+    /// slot. Placed wings missing from `order` keep their order, after it.
+    fn set_wing_order(&mut self, order: Vec<WingRef>) {
+        let rank = |p: &Placement| {
+            order
+                .iter()
+                .position(|r| r.id == p.addon && r.wing == p.wing)
+                .unwrap_or(usize::MAX)
+        };
+        let before = self.persisted.wings.clone();
+        // A stable sort keeps the relative order of the unranked ones.
+        self.persisted.wings.sort_by_key(rank);
+        if self.persisted.wings == before {
+            return;
+        }
+        if !self.persist() {
+            self.persisted.wings = before;
+        }
+        self.publish();
+    }
+
+    /// Applies default places once per installed addon, forgets places of
+    /// addons and wings that are gone, then sends the shown wings if they
+    /// changed. Runs after every core message.
+    fn update_wings(&mut self) {
+        let mut changed = false;
+        let addons = &self.addons;
+        let installed = &self.persisted.addons;
+        let before = self.persisted.wings.len();
+        // An addon whose package is unreadable keeps its places.
+        self.persisted.wings.retain(|p| {
+            installed.contains_key(&p.addon)
+                && addons
+                    .get(&p.addon)
+                    .is_none_or(|e| e.manifest.wings.iter().any(|w| w.id == p.wing))
+        });
+        changed |= self.persisted.wings.len() != before;
+        let unplaced: Vec<String> = installed
+            .iter()
+            .filter(|(id, i)| !i.wings_placed && addons.contains_key(*id))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in unplaced {
+            let decls: Vec<_> = self.addons[&id].manifest.wings.clone();
+            for d in decls {
+                let Some(place) = d.place else { continue };
+                let lookup = |a: &str, w: &str| self.wing_decl(a, w);
+                let taken = self
+                    .persisted
+                    .wings
+                    .iter()
+                    .any(|p| p.addon == id && p.wing == d.id);
+                if !taken && crate::wings::can_place(&self.persisted.wings, &lookup, &id, &d, place)
+                {
+                    self.persisted.wings.push(Placement {
+                        addon: id.clone(),
+                        wing: d.id.clone(),
+                        place,
+                    });
+                }
+            }
+            self.persisted.addons.get_mut(&id).unwrap().wings_placed = true;
+            changed = true;
+        }
+        if changed {
+            self.persist();
+            self.publish();
+        }
+
+        // The stored order is the user's priority.
+        let placements = self.persisted.wings.clone();
+        let mut available = BTreeMap::new();
+        for (id, e) in &self.addons {
+            let live = e.live.as_ref();
+            for d in &e.manifest.wings {
+                available.insert(
+                    (id.clone(), d.id.clone()),
+                    Available {
+                        decl: d,
+                        nodes: live.and_then(|l| l.wings.get(&d.id)),
+                    },
+                );
+            }
+        }
+        let shown = crate::wings::layout(&placements, &available);
+        if shown != self.shown_wings {
+            self.shown_wings = shown.clone();
+            self.platform.deliver(ShellMessage::Wings(shown));
+        }
+    }
+
     fn notice(&self, id: Option<&str>, message: UserMessage) {
         self.platform.deliver(ShellMessage::Notice {
             id: id.map(str::to_string),
@@ -1113,6 +1472,11 @@ impl Engine {
                 badges: e.badges.clone(),
                 settings: if self.persisted.addons.contains_key(id) {
                     self.setting_views(e)
+                } else {
+                    Vec::new()
+                },
+                wings: if self.persisted.addons.contains_key(id) {
+                    self.wing_views(id, e)
                 } else {
                     Vec::new()
                 },

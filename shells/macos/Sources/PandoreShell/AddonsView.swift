@@ -104,13 +104,16 @@ struct AddonDetail: View {
                         }
                     }
                 }
-                section("shell.addon.circle") {
-                    CirclePreview(model: model, setSlot: setSlot, focus: addon, scale: 0.8)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                    Text(verbatim: L.text(active ? "shell.addon.circle.hint" : "shell.addon.circle.off"))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                // An addon without a page cannot be placed in a circle.
+                if !model.pageless.contains(addon.id) {
+                    section("shell.addon.circle") {
+                        CirclePreview(model: model, setSlot: setSlot, focus: addon, scale: 0.8)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                        Text(verbatim: L.text(active ? "shell.addon.circle.hint" : "shell.addon.circle.off"))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 section("shell.confirm.badges") { BadgeRow(badges: addon.orderedBadges) }
                 section("shell.addon.package") { package }

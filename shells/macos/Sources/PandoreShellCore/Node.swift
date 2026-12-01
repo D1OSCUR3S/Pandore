@@ -31,20 +31,22 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     /// `icon`, if set, is a named symbol (`ButtonIcon` in the core); drawn instead of the label.
     case button(id: String, label: String, icon: String?)
     case textInput(TextInput)
+    /// A terminal the shell draws; output comes as `ShellMessage.terminal`.
+    case terminal(id: String)
     /// A package file (`path`) or base64 bytes (`data`); a square of `size` points if set.
     case image(path: String?, data: String?, size: Double?)
     case meter(Double)
+    /// A named symbol (`ButtonIcon` in the core), decoration only.
+    case icon(String)
     /// Animated bars while active, still otherwise.
     case visualizer(active: Bool)
     /// A line that shakes harder and faster as `level` (0 to 1) rises.
     case wave(level: Double)
     case spacer
-    /// Either side of the camera housing, in the top band of the panel.
-    case header(leading: [Node], trailing: [Node])
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, leading, trailing, data, active, icon, marquee, level
+        case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,6 +55,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         case "column": self = .column(try c.decode([Node].self, forKey: .children))
         case "row": self = .row(try c.decode([Node].self, forKey: .children))
         case "scroll": self = .scroll(try c.decode(Node.self, forKey: .child))
+        case "terminal": self = .terminal(id: try c.decode(String.self, forKey: .id))
         case "text":
             self = .text(try c.decode(String.self, forKey: .text), TextStyle(
                 size: try c.decode(TextSize.self, forKey: .size),
@@ -77,35 +80,24 @@ public indirect enum Node: Decodable, Equatable, Sendable {
                           size: try c.decodeIfPresent(Double.self, forKey: .size))
         case "visualizer": self = .visualizer(active: try c.decode(Bool.self, forKey: .active))
         case "meter": self = .meter(try c.decode(Double.self, forKey: .value))
+        case "icon": self = .icon(try c.decode(String.self, forKey: .name))
         case "wave": self = .wave(level: try c.decode(Double.self, forKey: .level))
         case "spacer": self = .spacer
-        case "header":
-            self = .header(leading: try c.decode([Node].self, forKey: .leading),
-                           trailing: try c.decode([Node].self, forKey: .trailing))
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c,
                                                    debugDescription: "unknown node \(other)")
         }
     }
 
-    /// The root column's header, if any, and the tree without it. The core
-    /// allows a header only there.
-    public var splitHeader: (header: (leading: [Node], trailing: [Node])?, body: Node) {
-        guard case let .column(children) = self,
-              let i = children.firstIndex(where: { if case .header = $0 { true } else { false } }),
-              case let .header(leading, trailing) = children[i]
-        else { return (nil, self) }
-        var rest = children
-        rest.remove(at: i)
-        return ((leading, trailing), .column(rest))
-    }
+    /// The tree of an addon without a page (MANIFEST.md section 5). The
+    /// core sends pages without their wings.
+    public static let noPage = Node.column([])
 
     /// Whether the tree has a text field, so the panel may take the keyboard.
     public var hasTextInput: Bool {
         switch self {
-        case .textInput: return true
+        case .textInput, .terminal: return true
         case let .column(c), let .row(c): return c.contains { $0.hasTextInput }
-        case let .header(l, t): return (l + t).contains { $0.hasTextInput }
         case let .scroll(child): return child.hasTextInput
         default: return false
         }

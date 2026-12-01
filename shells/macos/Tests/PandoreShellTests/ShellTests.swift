@@ -9,23 +9,65 @@ private func fixture(_ name: String) throws -> Data {
 }
 
 final class MessageTests: XCTestCase {
+    /// The store messages as serde writes them (`ShellMessage::Store`,
+    /// `SourceConfirmation`, `StoreError` in crates/pandore-core/src/bus.rs).
+    func testStoreMessagesDecode() throws {
+        let store = """
+        {"Store":{"official_present":true,
+         "sources":[{"id":"official","name":"o/r","url":"https://raw.githubusercontent.com/o/r/HEAD/index.json","official":true,"enabled":true,
+                     "fetching":false,"fetched_at":1000,"error":{"key":"store.error.network","params":[]}}],
+         "entries":[{"source":"official","source_name":"o/r","official":true,"id":"org.x.notes","version":"0.1.0","tier":"wasm",
+                     "origin":"https://example.org/notes","badges":{"macos":{"state":"works","reasons":[]}},
+                     "installable_here":true,"installed":true,"installed_from":"official",
+                     "installed_version":"0.0.9","update":true,"update_asks":false}],
+         "installing":[["official","org.x.other"]],"check_updates":true,"auto_update":false}}
+        """
+        guard case let .store(s) = try ShellMessage.decode(Data(store.utf8)) else { return XCTFail("not a store") }
+        XCTAssertEqual(s.sources.first?.error?.key, "store.error.network")
+        XCTAssertEqual(s.sources.first?.name, "o/r")
+        XCTAssertEqual(s.entries.first?.sourceName, "o/r")
+        XCTAssertEqual(s.entries.first?.installedFrom, "official")
+        XCTAssertEqual(s.entries.first?.key, "official/org.x.notes")
+        XCTAssertFalse(s.isInstalling(s.entries[0]))
+        XCTAssertEqual(s.entries[0].installedVersion, "0.0.9")
+        XCTAssertTrue(s.entries[0].update && !s.entries[0].updateAsks)
+        XCTAssertTrue(s.checkUpdates && !s.autoUpdate)
+        let confirm = #"{"SourceConfirmation":{"token":7,"name":"e.org/i.json","url":"https://e.org/i.json","warning":{"key":"store.warning.unreviewed","params":[]}}}"#
+        guard case .sourceConfirmation(7, "e.org/i.json", "https://e.org/i.json", let w) = try ShellMessage.decode(Data(confirm.utf8)) else {
+            return XCTFail("not a source confirmation")
+        }
+        XCTAssertEqual(w.key, "store.warning.unreviewed")
+        let error = #"{"StoreError":{"message":{"key":"store.error.hash-mismatch","params":[["id","org.x.y"]]}}}"#
+        guard case let .storeError(m) = try ShellMessage.decode(Data(error.utf8)) else { return XCTFail("not an error") }
+        XCTAssertEqual(m.params.first, .init(name: "id", value: "org.x.y"))
+    }
+
+    func testStoreInputsEncodeAsSerdeReadsThem() {
+        func text(_ i: ShellInput) -> String { String(decoding: i.json(), as: UTF8.self) }
+        XCTAssertEqual(text(.storeOpen), #""StoreOpen""#)
+        XCTAssertEqual(text(.sourceRestoreOfficial), #""SourceRestoreOfficial""#)
+        XCTAssertEqual(text(.storeInstall(source: "official", id: "org.x.y")),
+                       #"{"StoreInstall":{"id":"org.x.y","source":"official"}}"#)
+        XCTAssertEqual(text(.sourceAnswer(token: 3, confirm: false)),
+                       #"{"SourceAnswer":{"decision":"Cancel","token":3}}"#)
+        XCTAssertEqual(text(.storeUpdate(id: "org.x.y")), #"{"StoreUpdate":{"id":"org.x.y"}}"#)
+        XCTAssertEqual(text(.storeSetUpdates(check: true, autoUpdate: false)),
+                       #"{"StoreSetUpdates":{"auto_update":false,"check":true}}"#)
+    }
+
     func testNotesTreeDecodesEveryNode() throws {
         guard case let .tree(id, tree) = try ShellMessage.decode(fixture("notes-tree")) else {
             return XCTFail("not a tree")
         }
         XCTAssertEqual(id, "org.pandore.notes")
-        let (header, body) = tree.splitHeader
-        let h = try XCTUnwrap(header)
-        XCTAssertEqual(h.leading, [.text("Notes", .init(size: .normal, weight: .bold, monospace: false, color: .default, marquee: false))])
-        guard case .button(id: "new", label: _, icon: nil) = h.trailing.first else { return XCTFail("\(h.trailing)") }
-        guard case let .column(children) = body, case .scroll = children.first else {
-            return XCTFail("header removed from the body: \(body)")
+        guard case let .column(children) = tree, case .scroll = children.first else {
+            return XCTFail("\(tree)")
         }
         XCTAssertFalse(tree.hasTextInput)
     }
 
     func testConfirmationsDecode() throws {
-        for name in ["notes", "metrics", "ai-chat"] {
+        for name in ["notes", "metrics"] {
             guard case let .confirmationRequest(r) = try ShellMessage.decode(fixture("\(name)-confirmation")) else {
                 return XCTFail(name)
             }
@@ -101,10 +143,37 @@ final class MessageTests: XCTestCase {
         ]))
     }
 
-    func testATreeWithoutHeaderIsKeptWhole() {
-        let tree = Node.column([.spacer])
-        XCTAssertNil(tree.splitHeader.header)
-        XCTAssertEqual(tree.splitHeader.body, tree)
+    func testTerminalNodeAndOutputDecode() throws {
+        let tree = #"{"Tree":{"id":"a","tree":{"type":"column","children":[{"type":"terminal","id":"term"}]}}}"#
+        guard case let .tree(_, node) = try ShellMessage.decode(Data(tree.utf8)) else { return XCTFail() }
+        XCTAssertEqual(node, .column([.terminal(id: "term")]))
+        XCTAssertTrue(node.hasTextInput)
+        let out = #"{"Terminal":{"id":"a","node":"term","data":"\u001b[1mhi"}}"#
+        XCTAssertEqual(try ShellMessage.decode(Data(out.utf8)), .terminal(id: "a", node: "term", data: "\u{1b}[1mhi"))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let keys = try encoder.encode(WidgetEvent(node: "term", kind: .resize, value: "80x24"))
+        XCTAssertEqual(String(decoding: keys, as: UTF8.self), #"{"kind":"resize","node":"term","value":"80x24"}"#)
+    }
+
+    @MainActor
+    func testWingsDecodeAndPlacesEncode() throws {
+        let json = #"{"Wings":{"left":[{"id":"m","wing":"cover","size":1,"children":[{"type":"image","data":"AA==","size":24}]}],"right":[]}}"#
+        let wing = ShownWing(id: "m", wing: "cover", size: 1, children: [.image(path: nil, data: "AA==", size: 24)])
+        let message = try ShellMessage.decode(Data(json.utf8))
+        XCTAssertEqual(message, .wings(ShownWings(left: [wing])))
+        let m = AppModel()
+        m.apply(message)
+        XCTAssertEqual(m.wings.left, [wing])
+        let text = { (i: ShellInput) in String(decoding: i.json(), as: UTF8.self) }
+        XCTAssertEqual(text(.setWingPlace(id: "m", wing: "cover", place: "right-2")),
+                       #"{"SetWingPlace":{"id":"m","place":"right-2","wing":"cover"}}"#)
+        XCTAssertEqual(text(.setWingPlace(id: "m", wing: "cover", place: nil)),
+                       #"{"SetWingPlace":{"id":"m","place":null,"wing":"cover"}}"#)
+        XCTAssertEqual(text(.setWingOrder([WingRef(id: "m", wing: "bars"), WingRef(id: "m", wing: "cover")])),
+                       #"{"SetWingOrder":{"order":[{"id":"m","wing":"bars"},{"id":"m","wing":"cover"}]}}"#)
+        let closed = #"{"TerminalClosed":{"id":"a","node":"term-1"}}"#
+        XCTAssertEqual(try ShellMessage.decode(Data(closed.utf8)), .terminalClosed(id: "a", node: "term-1"))
     }
 
     func testUnknownNodeIsAnError() {
@@ -139,6 +208,20 @@ final class InputTests: XCTestCase {
                        ["Enable": ["id": "a", "warning_acknowledged": true]])
         XCTAssertEqual(try object(.importPackage(path: "/p", source: "/p")), ["Import": ["package": "/p", "source": "/p"]])
         XCTAssertEqual(try object(.disable(id: "a")), ["Disable": ["id": "a"]])
+    }
+}
+
+final class TerminalRowsTests: XCTestCase {
+    func testStartsSmallGrowsWithContentAndStopsAtTheMaximum() {
+        // A prompt on the first row: the minimum.
+        XCTAssertEqual(TerminalRows.needed(rows: 6, thumb: 1, lastUsedRow: 0, maxRows: 20), 6)
+        // Text down to row 8 of 10, nothing scrolled off: 9 rows.
+        XCTAssertEqual(TerminalRows.needed(rows: 10, thumb: 1, lastUsedRow: 8, maxRows: 20), 9)
+        // 6 rows showing 15 lines: grow to 15, then no further than the maximum.
+        XCTAssertEqual(TerminalRows.needed(rows: 6, thumb: 0.4, lastUsedRow: 5, maxRows: 20), 15)
+        XCTAssertEqual(TerminalRows.needed(rows: 6, thumb: 0.1, lastUsedRow: 5, maxRows: 20), 20)
+        // A full-screen program (alternate screen): every row.
+        XCTAssertEqual(TerminalRows.needed(rows: 6, thumb: 0, lastUsedRow: 0, maxRows: 20), 20)
     }
 }
 
@@ -178,19 +261,15 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(NotchGeometry.collapsed(on: notch), CGRect(x: 645.5, y: 924, width: 179, height: 32))
     }
 
-    func testWingsWidenTheClosedShapeEvenly() {
-        let w = NotchGeometry.wing
-        XCTAssertEqual(NotchGeometry.collapsed(on: notch, wing: w),
-                       CGRect(x: 645.5 - w, y: 924, width: 179 + 2 * w, height: 32))
-        XCTAssertEqual(NotchGeometry.collapsed(on: external, wing: w).midX, external.frame.midX)
-    }
-
-    func testArtworkOnlyHeadersGetCompactWings() {
-        XCTAssertEqual(NotchGeometry.wing(for: nil), 0)
-        XCTAssertEqual(NotchGeometry.wing(for: ([.image(path: nil, data: "AA==", size: 20)], [.visualizer(active: true)])),
-                       NotchGeometry.compactWing)
-        XCTAssertEqual(NotchGeometry.wing(for: ([.meter(0.5)], [])),
-                       NotchGeometry.wing)
+    func testWingsWidenEachSideOfTheClosedShape() {
+        let one = ShownWing(id: "a", wing: "w", size: 1, children: [])
+        let two = ShownWing(id: "a", wing: "v", size: 2, children: [])
+        let (l, r) = (NotchGeometry.width(of: [one]), NotchGeometry.width(of: [one, two]))
+        XCTAssertEqual(l, NotchGeometry.slot)
+        XCTAssertEqual(r, 3 * NotchGeometry.slot)
+        XCTAssertEqual(NotchGeometry.collapsed(on: notch, left: l, right: r),
+                       CGRect(x: 645.5 - l, y: 924, width: 179 + l + r, height: 32))
+        XCTAssertEqual(NotchGeometry.width(of: []), 0)
     }
 
     func testFallbackShapeOnAScreenWithoutNotch() {
@@ -292,7 +371,7 @@ final class PanelStateTests: XCTestCase {
 @MainActor
 final class ModelTests: XCTestCase {
     private func summary(_ id: String, _ state: AddonState) throws -> AddonSummary {
-        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","description":"d","state":"\#(state.rawValue)","bundled":true,"package":"/p","icon":"/p/icon.svg","badges":{},"settings":[]}"#
+        let json = #"{"id":"\#(id)","version":"0.1.0","tier":"wasm","name":"\#(id)","description":"d","state":"\#(state.rawValue)","bundled":true,"package":"/p","icon":"/p/icon.svg","badges":{},"settings":[],"wings":[]}"#
         return try JSONDecoder().decode(AddonSummary.self, from: Data(json.utf8))
     }
 
@@ -309,6 +388,22 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(m.running.map(\.id), ["a"], "a failed addon with a notice still shows it")
         m.apply(.notice(id: nil, message: .init(key: "storage.error.write")))
         XCTAssertEqual(m.notices.map(\.key), ["storage.error.write"])
+    }
+
+    func testAnEmptyTreeIsNoPageButKeepsItsTransients() throws {
+        let m = AppModel()
+        m.apply(.addons([try summary("hud", .running), try summary("a", .running)]))
+        m.apply(.tree(id: "hud", tree: .noPage))
+        XCTAssertEqual(m.pages.map(\.id), ["a"])
+        XCTAssertEqual(m.selected, "a", "a page-less addon is never selected")
+        m.slots[CircleSlot.rightTop.rawValue] = "hud"
+        XCTAssertTrue(m.circles(CircleSlot.right).isEmpty)
+        XCTAssertEqual(m.placeable.map(\.id), ["a"], "settings do not offer it")
+        m.apply(.transient(id: "hud", leading: [.icon("volume")], trailing: [.meter(0.5)], durationMs: 1500))
+        m.apply(.addons([try summary("hud", .running), try summary("a", .running)]))
+        XCTAssertNotNil(m.transient, "an addon list update keeps a running addon's transient")
+        m.endTransient(m.transient!.seq)
+        XCTAssertNil(m.transient)
     }
 
     func testCirclesShowOnlyAssignedRunningModules() throws {

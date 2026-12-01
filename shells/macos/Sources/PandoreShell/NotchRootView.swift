@@ -45,10 +45,9 @@ struct NotchRootView: View {
             .blur(radius: layout.showsContent ? 0 : 6)
             .allowsHitTesting(layout.showsContent)
             .accessibilityHidden(!layout.showsContent)
-            // The header: in the wings while closed, in the top band while open.
+            // The wings beside the housing, closed and open.
             band
                 .frame(width: shape.width, height: layout.collapsed.height)
-                .allowsHitTesting(layout.isOpen)
                 .environment(\.morph, morph.map { ($0, .band) })
         }
         .frame(width: shape.width, height: shape.height, alignment: .top)
@@ -60,27 +59,17 @@ struct NotchRootView: View {
 
     // MARK: content
 
-    /// The cover shown both in the header and in the body, if any.
+    /// The cover shown both in a wing and in the page of the shown addon, if any.
     private var morph: Morph.Image? {
-        guard let split, let header = split.header else { return nil }
-        return Morph.shared(header: header.leading + header.trailing, body: split.body)
+        guard let id = model.selected, let page = model.shownTree else { return nil }
+        let nodes = (model.wings.left + model.wings.right).filter { $0.id == id }.flatMap(\.children)
+        return Morph.shared(wings: nodes, body: page)
     }
 
     /// The body shows the module's tree, so the shared cover is drawn there.
     private var coverInBody: Bool {
         guard morph != nil, !model.showingList, let id = model.selected else { return false }
         return model.addonNotices[id] == nil
-    }
-
-    /// Whether the header's first visualizer is active, or nil without one.
-    private func visualizer(_ nodes: [Node]) -> Bool? {
-        for case let .visualizer(active) in nodes { return active }
-        return nil
-    }
-
-    private func isCover(_ node: Node) -> Bool {
-        if case let .image(path, data, _) = node { return Morph.Image(path: path, data: data) == morph }
-        return false
     }
 
     /// The shared cover, at the body's spot while open and the band's while
@@ -100,60 +89,76 @@ struct NotchRootView: View {
         }
     }
 
-    /// The shown module, split into the header (the band beside the camera
-    /// housing) and the rest.
-    private var split: (header: (leading: [Node], trailing: [Node])?, body: Node)? {
-        model.shownTree?.splitHeader
-    }
+    private var context: TreeContext? { model.selected.flatMap(context(for:)) }
 
-    private var context: TreeContext? {
-        guard let id = model.selected, let addon = model.addons.first(where: { $0.id == id }) else { return nil }
-        return TreeContext(addonName: addon.name, package: addon.package) { event in
+    /// A transient replaces every wing, while closed only.
+    private var transient: AppModel.Transient? { layout.isOpen ? nil : model.transient }
+
+    private func context(for id: String) -> TreeContext? {
+        guard let addon = model.addons.first(where: { $0.id == id }) else { return nil }
+        return TreeContext(addonID: id, addonName: addon.name, package: addon.package) { event in
             send(.widget(id: id, event: event))
         }
     }
 
-    /// The top band: the header's leading nodes left of the camera housing,
-    /// its trailing nodes right of it, one line each, cut when too long.
-    /// Closed, the band is the wings; open, it spans the shape.
+    /// The top band: the left wings, the camera housing, the right wings.
+    /// Each side lists its wings from the housing outward; one line each,
+    /// cut when too long.
     @ViewBuilder private var band: some View {
-        if let header = split?.header, let cx = context {
-            let compact = NotchGeometry.wing(for: header) == NotchGeometry.compactWing
-            let pad: CGFloat = layout.isOpen ? 16 : compact ? 6 : 10
-            let housing = layout.collapsed.width - 2 * NotchGeometry.wing(for: header)
-            let side = max(0, (shape.width - housing) / 2 - pad - (compact ? 4 : 8))
-            // Open, when the leading side held only the cover and it moved
-            // to the body, the visualizer fills both sides of the housing.
-            let spread = layout.isOpen && coverInBody && header.leading.allSatisfy(isCover)
-                ? visualizer(header.trailing) : nil
-            // Bars 3 points wide, 6 apart.
-            let bars = max(4, Int((side + 6) / 9))
-            HStack(spacing: 0) {
-                HStack(spacing: 6) { ForEach(header.leading.indices, id: \.self) { NodeView(node: header.leading[$0], cx: cx) } }
-                    // Compact headers hug the camera housing.
-                    .frame(width: side, alignment: compact && !layout.isOpen ? .trailing : .leading)
-                    .overlay(alignment: .leading) {
-                        if let active = spread {
-                            VisualizerBars(active: active, count: bars, spacing: 6, first: bars).transition(.opacity)
-                        }
-                    }
-                Spacer(minLength: 0)
-                HStack(spacing: 6) { ForEach(header.trailing.indices, id: \.self) { NodeView(node: header.trailing[$0], cx: cx) } }
-                    .frame(width: side, alignment: compact && !layout.isOpen ? .leading : .trailing)
-                    .overlay(alignment: .trailing) {
-                        if let active = spread {
-                            VisualizerBars(active: active, count: bars, spacing: 6).transition(.opacity)
-                        }
-                    }
-                    .environment(\.visualizerSpread, spread != nil)
+        let left = max(0, layout.housing.minX - shape.minX)
+        let right = max(0, shape.maxX - layout.housing.maxX)
+        HStack(spacing: 0) {
+            Group {
+                if let t = transient {
+                    transientSide(t.leading, id: t.id)
+                } else {
+                    HStack(spacing: 0) { ForEach(model.wings.left.reversed(), id: \.wing) { wing($0) } }
+                }
             }
-            .lineLimit(1)
-            .padding(.horizontal, pad)
-            .foregroundStyle(.white)
-            .accessibilityElement(children: .contain)
-        } else {
-            Color.clear
+            .frame(width: left, alignment: .trailing)
+            Spacer(minLength: 0)
+            Group {
+                if let t = transient {
+                    transientSide(t.trailing, id: t.id)
+                } else {
+                    HStack(spacing: 0) { ForEach(model.wings.right, id: \.wing) { wing($0) } }
+                }
+            }
+            .frame(width: right, alignment: .leading)
         }
+        .lineLimit(1)
+        .foregroundStyle(.white)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// One wing in its slots. A click opens its addon's page.
+    @ViewBuilder private func wing(_ w: ShownWing) -> some View {
+        if let cx = context(for: w.id) {
+            HStack(spacing: 4) { ForEach(w.children.indices, id: \.self) { NodeView(node: w.children[$0], cx: cx) } }
+                .padding(.horizontal, 6)
+                .frame(width: CGFloat(w.size) * NotchGeometry.slot)
+                .clipped()
+                .contentShape(Rectangle())
+                .onTapGesture { openPage(of: w.id) }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text(verbatim: cx.addonName))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { openPage(of: w.id) }
+        }
+    }
+
+    /// A transient side hugs the housing: its value keeps its end there as it grows.
+    @ViewBuilder private func transientSide(_ nodes: [Node], id: String) -> some View {
+        if let cx = context(for: id) {
+            HStack(spacing: 6) { ForEach(nodes.indices, id: \.self) { NodeView(node: nodes[$0], cx: cx) } }
+                .padding(.horizontal, 10)
+        }
+    }
+
+    /// Opens the panel, on the page of `id` if it has one.
+    private func openPage(of id: String) {
+        if model.pages.contains(where: { $0.id == id }) { model.show(id) }
+        if !layout.isOpen { onTapClosed() }
     }
 
     private var content: some View {
@@ -181,11 +186,11 @@ struct NotchRootView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .textCase(.uppercase)
                 .foregroundStyle(.white.opacity(0.5))
-            if model.running.isEmpty {
+            if model.pages.isEmpty {
                 Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(.white.opacity(0.6))
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 8)], spacing: 8) {
-                    ForEach(model.running) { addon in
+                    ForEach(model.pages) { addon in
                         ModuleTile(addon: addon, selected: model.selected == addon.id,
                                    failed: model.addonNotices[addon.id] != nil) {
                             withAnimation(.easeOut(duration: 0.2)) { model.show(addon.id) }
@@ -200,7 +205,7 @@ struct NotchRootView: View {
         if let id = model.selected, model.addons.contains(where: { $0.id == id }) {
             if let notice = model.addonNotices[id] {
                 Text(verbatim: L.text(notice)).foregroundStyle(Color(nsColor: .systemRed))
-            } else if let body = split?.body, let cx = context {
+            } else if let body = model.shownTree, let cx = context {
                 NodeView(node: body, cx: cx).environment(\.morph, morph.map { ($0, .body) })
             }
         } else {

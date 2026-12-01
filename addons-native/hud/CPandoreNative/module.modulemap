@@ -1,0 +1,5 @@
+module CPandoreNative [system] {
+    header "../../../crates/pandore-native-sdk/include/pandore_native.h"
+    link "pandore_native_sdk"
+    export *
+}

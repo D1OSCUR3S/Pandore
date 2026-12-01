@@ -28,7 +28,24 @@ step = 1
 default = 1
 
 [[settings]]
-id = "beside-notch"
-title = "settings.beside-notch"
-kind = "toggle"
-default = true
+id = "alert"
+title = "settings.alert"
+kind = "number"
+min = 50
+max = 100
+step = 5
+default = 80
+
+[[wings]]
+id = "cpu"
+name = "wing.cpu"
+size = 1
+conditional = true
+place = "left-2"
+
+[[wings]]
+id = "memory"
+name = "wing.memory"
+size = 1
+conditional = true
+place = "right-2"

@@ -36,11 +36,11 @@ Other documents (index: `docs/README.md`):
   status.
 - `docs/specs/MANIFEST.md`: addon specification.
 - `docs/specs/ADDON-ABI.md`: how addons of both tiers talk to the host.
+- `docs/specs/SOURCES.md`: addon sources, the index format and the store.
 - `docs/design/IDENTITY.md`: the visual identity. Every shell follows it; a
   change to a value is made there and in the macOS shell together.
 - `docs/PORTING.md`: what a Linux or Windows shell must build (Step 7).
 - `docs/DEPENDENCIES.md`: every dependency with its license.
-- `docs/checks/`: manual checklists filled by the owner.
 - `docs/reference/vorssaint-notch.md`: reference notes in prose.
 - `docs/reference/vorssaint-visual-notes.md`: visual notes in prose, observed
   from the running app under the 2026-11-29 exception in `docs/DECISIONS.md`.
@@ -50,7 +50,9 @@ Other documents (index: `docs/README.md`):
 - Never paste upstream code into this repository or into prompts.
 - Implement from Apple documentation and the reference notes.
 - Write any exception in `docs/DECISIONS.md` before it happens.
-- Do not fetch or read the upstream source code.
+- The upstream source code may be read to understand a feature
+  (`docs/DECISIONS.md`, "Reading upstream source"). Nothing from it is copied;
+  what is learned goes into the reference notes in prose.
 - The reference notes stay in prose: no code, no file paths, no quotes.
 
 ## Rules

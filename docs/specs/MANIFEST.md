@@ -46,7 +46,7 @@ addon declares, what the host offers, and how the two are matched, for both tier
 - The fields of the manifest and their validation.
 - The capability model: naming, versioning, scoping, required and optional use,
   and how permissions are granted.
-- An initial capability catalog, derived from the five reference addons only.
+- An initial capability catalog, derived from the reference addons only.
 - The compatibility badge computation.
 - The widget vocabulary for WASM addons, at the level the first spike needs.
 - The import and confirmation flow.
@@ -60,10 +60,12 @@ addon declares, what the host offers, and how the two are matched, for both tier
   the component model stays open (DECISIONS.md).
 - The native addon contract: decided in DECISIONS.md, "Native tier from Step 6".
 - The Rust to Swift bridge: decided in DECISIONS.md.
-- Addon update (open, DECISIONS.md "Addon update"). Removal is decided
+- Addon update: decided for addons installed from a source (DECISIONS.md
+  "Addon update", [SOURCES.md](SOURCES.md) section 6). Removal is decided
   (DECISIONS.md "Addon removal").
 - Trust and signing of imported addons (open, see section 8).
-- Distribution: catalogs, update feeds, stores.
+- Distribution: addon sources and the store are specified in
+  [SOURCES.md](SOURCES.md), updates included.
 
 ### Decided constraints this spec follows
 
@@ -138,6 +140,7 @@ All fields apply to both tiers unless the "Tier" column says otherwise.
 | `localization.default_locale` | yes | both | Locale used when the user's locale is missing. | A BCP 47 language tag. |
 | `localization.resources` | yes | both | Path of the directory holding the addon strings per locale. | Relative path inside the package. Must contain the default locale, with every key the manifest references. |
 | `settings` | no | both | Values the user can change in the addon's settings page, each with a default. | Array of setting entries, at most 32. Default empty. |
+| `wings` | no | both | What the addon can show beside the notch, separate from its page. | Array of wing entries, at most 8. Default empty. |
 
 A capability entry has these fields:
 
@@ -164,6 +167,18 @@ and checks every new value against the entry. The addon gets every value in a
 `settings` event, `{"type":"settings","values":{...}}`, right after `start` and
 again after each change. Settings need no capability: they hold only what the
 user typed or chose for this addon.
+
+A wing entry (`[[wings]]`) has these fields:
+
+| Field | Required | Meaning | Validation |
+|---|---|---|---|
+| `id` | yes | Name the `wing` node uses. | Lowercase letters, digits and `-`, 1 to 64 characters, unique in the list. |
+| `name` | yes | Localized string key shown in the Wings settings page. | The key must exist in the default locale. |
+| `size` | yes | Slots the wing takes beside the notch. | 1, 2 or 3. |
+| `conditional` | no | Shown only while the addon puts it in its tree, over the wings it covers. | A boolean. Default `false`. |
+| `place` | no | Where the core puts it the first time it sees the addon installed: a side and a first slot. | `left-1` to `left-3` or `right-1` to `right-3`, and the wing must fit (first slot + size - 1 at most 3). |
+
+The user moves wings in the app settings (docs/DECISIONS.md, "Wings").
 
 ### Validation rules (proposed)
 
@@ -202,7 +217,8 @@ warning for native addons (section 6).
 - `manifest_version` versions the format of the manifest. It changes only when
   fields are added or their meaning changes.
 - `version` versions the addon. The host does not interpret it beyond ordering
-  and display. What happens on update is open.
+  and display. An update needs a strictly higher version ([SOURCES.md](SOURCES.md)
+  section 6).
 - `api` ties the addon to the host API. The host API follows semver and only
   grows within a major version (decided), so an addon written for `1.2` keeps
   working on any `1.x` host at or above `1.2`.
@@ -347,12 +363,15 @@ specification").
 - Some capabilities also need an OS-level permission (for example a system
   privacy prompt on macOS). The host grant comes first, then the shell asks the
   OS. Which capabilities need it on which OS is to validate by spike, macOS only.
-- Grants after an update that adds capabilities: open, tied to "Addon update".
+- Grants after an update: kept when the update asks for nothing new (same tier,
+  capabilities and scopes); otherwise the update goes through the confirmation,
+  which grants what the new version declares (DECISIONS.md, "Addon update").
 
 ### Initial catalog
 
-Derived only from what the five reference addons need. Plausibility means that a
-documented OS interface is believed to exist. It is **unverified** for Pandore in
+Derived from what the reference addons need. `net.http` and `storage.secret`
+come from the removed AI chat addon and stay in the catalog. Plausibility means
+that a documented OS interface is believed to exist. It is **unverified** for Pandore in
 every cell, since nothing has run. "Unknown" means nobody has looked. Linux and
 Windows shells are not chosen, so every shell-provided capability there also
 depends on that choice.
@@ -361,24 +380,26 @@ depends on that choice.
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `storage.kv` | Persistent key-value data owned by the addon. | notes, terminal, music, AI chat | core | yes | plausible | plausible | plausible |
-| `storage.secret` | Store a small secret (an API key) in the OS secret store. | AI chat | shell | no | plausible (system keychain) | unknown (depends on a secret service running in the desktop session) | plausible (credential store) |
+| `storage.kv` | Persistent key-value data owned by the addon. | notes, terminal, music | core | yes | plausible | plausible | plausible |
+| `storage.secret` | Store a small secret (an API key) in the OS secret store. | no reference addon | shell | no | plausible (system keychain) | unknown (depends on a secret service running in the desktop session) | plausible (credential store) |
 
 #### Network
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `net.http` | HTTPS requests to the hosts listed in its scope, including streamed responses. | AI chat | core | no | plausible | plausible | plausible |
+| `net.http` | HTTPS requests to the hosts listed in its scope, including streamed responses. | no reference addon | core | no | plausible | plausible | plausible |
 
-Streamed responses are needed for AI chat. Whether the WASM interface can carry
+Streamed responses are needed by a chat client. Whether the WASM interface can carry
 them well is to validate by spike.
 
 #### Input and UI
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `ui.text-input` | Take keyboard focus for text entry in the notch panel. | notes, AI chat, terminal | shell | yes | plausible, focus rules to validate by spike | unknown (overlay focus on Wayland unknown) | unknown |
-| `clipboard.write` | Put text on the system clipboard. | notes, AI chat, terminal (all optional) | shell | no | plausible | unknown (Wayland clipboard rules) | plausible |
+| `ui.text-input` | Take keyboard focus for text entry in the notch panel. | notes, terminal | shell | yes | plausible, focus rules to validate by spike | unknown (overlay focus on Wayland unknown) | unknown |
+| `clipboard.write` | Put text on the system clipboard. | notes (optional) | shell | no | plausible | unknown (Wayland clipboard rules) | plausible |
+| `ui.transient` | Show a few nodes beside the closed notch, in place of every wing, for a few seconds, without a click (`transient_show`). | hud | shell | no | yes | unknown | unknown |
+| `input.media-keys` | Catch the volume, mute and brightness keys before the system sees them. | hud | os (native addons) | no | plausible (event tap, Accessibility permission) | unknown | unknown |
 
 `ui.text-input` is silent but still a capability, because a platform may not
 provide it (focus in an overlay), and the badge must show that.
@@ -401,6 +422,8 @@ badge.
 |---|---|---|---|---|---|---|---|
 | `media.now-playing` | Read what another app is playing: title, artist, artwork, position. | music | os (native addons) | no | doubtful with public APIs only, unverified | plausible (common desktop media interface, depends on the player) | plausible (system media session interface) |
 | `media.control` | Send play, pause, next, previous to the app that is playing. | music | os (native addons) | no | doubtful with public APIs only, unverified | plausible | plausible |
+| `audio.volume` | Read and set the output volume and mute. | hud | os (native addons) | no | plausible (Core Audio) | plausible | plausible |
+| `display.brightness` | Read and set the built-in display brightness. | hud | os (native addons) | no | private API only (DisplayServices exception in DECISIONS.md) | unknown | unknown |
 
 Reading and controlling are split because their risk differs: one exposes what
 the user listens to, the other acts on another app. If macOS turns out to need
@@ -508,7 +531,7 @@ optional (falling back to asking for the key each session) would turn Linux into
 | Windows | 6 | works |
 
 **Terminal (native, macOS arm64 binary only).** R = `process.pty`,
-`ui.text-input`, `storage.kv`. O = `clipboard.write`. B = {macOS}.
+`ui.text-input`, `storage.kv`. O = none. B = {macOS}.
 
 | OS | Row hit | State |
 |---|---|---|
@@ -552,17 +575,22 @@ the level the first spike needs.
 | `column`, `row` | Stack children vertically or horizontally, with spacing. | none |
 | `scroll` | A scrollable region around one child. | none |
 | `text` | A run of text. Style limited to: size step (small, normal, large), weight (normal, bold), monospace or not, color from a small named palette. `marquee`: one line that scrolls sideways when too long. | none |
-| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
+| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`, `restart`, `forward`, `volume`, `volume-mute`, `brightness`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
 | `text-input` | Single or multi-line text entry. Attribute `secure` hides the text (for an API key). Requires `ui.text-input`. | `change`, `submit`, `focus`, `blur` |
+| `terminal` | A full terminal the shell draws (colors, cursor, scrollback, selection). The addon streams its program's output with `terminal_write` and writes the keys to the program. Requires `ui.text-input`. | `input` (keys as text), `resize` (`<columns>x<rows>`) |
 | `image` | An image: `path`, a file of the addon package, or `data`, encoded bytes in base64 provided by the addon (artwork), exactly one of the two. Optional `size` (1 to 400 points) makes it a square with rounded corners. | none |
 | `visualizer` | A few bars the shell animates while `active` is true (music playing). Decoration, not an audio level. | none |
 | `meter` | A value between 0 and 1 (progress, load). | none |
 | `wave` | A line the shell shakes, wider and faster as `level` (0 to 1) rises, coloured green under 0.5, orange under 0.8, red above. Still with reduce motion. Decoration, hidden from accessibility: the addon shows the value as text. | none |
+| `icon` | A named symbol from the button icon set (`name`). Decoration, hidden from accessibility: the addon shows the value as text. | none |
 | `spacer` | Flexible empty space. | none |
-| `header` | What goes on either side of the notch: `leading` nodes on the left, `trailing` nodes on the right, both optional. At most one, only as a direct child of the root `column`; anywhere else the tree is refused. | none (its children send theirs) |
+| `wing` | One declared wing (`id`, from `[[wings]]`), drawn beside the notch where the user placed it; its `children` are laid out as a `row`. Only as a direct child of the root `column`, each `id` at most once; anywhere else, or with an undeclared `id`, the tree is refused. No `button`, `text-input` or `terminal` inside. | none: a click opens the addon's page |
 
-A shell shows the header beside the notch, or at the top of the panel where
-there is none. A later compact mode may show only the header.
+A shell draws the root `column` without its `wing` nodes as the page, under
+the notch, and the wings the core places beside the notch. A tree whose root
+`column` has no children other than wings means the addon has no page: the
+shell gives it no tab, circle or entry in the module list, and it only shows
+wings and transients (`ui.transient`).
 
 Every visible string in the tree is either an addon string key or text the addon
 produced at runtime (user content). Labels that are part of the addon's UI are
@@ -606,7 +634,10 @@ All of this section is **proposed**, except where marked decided.
 
 ### Steps
 
-1. The user picks a package (a file, or a link the host downloads).
+1. The user picks a package folder, or installs an addon from a source
+   ([SOURCES.md](SOURCES.md)): the host downloads it, checks its hash and
+   unpacks it before this flow starts, and the confirmation also shows the
+   source it came from.
 2. The host reads and validates the manifest. If it is invalid, the user sees a
    localized error and nothing is installed. No addon code is loaded at any point
    before the user confirms.
@@ -702,7 +733,8 @@ awaiting confirmation, starting, running, failed); see
 - The user sees a localized notice naming the addon, and can enable it again from
   the addon list, after a warning.
 - Bundled addons are quarantined the same way (decided: no back door).
-- Whether an update clears quarantine is open, with "Addon update".
+- An update clears the quarantine and the failure history: the new version
+  starts fresh (DECISIONS.md, "Addon update").
 
 ---
 
@@ -774,8 +806,8 @@ process with IPC, and a Swift module loaded by the macOS shell.
   table), section 4 (states, computation, where shown) and section 3 (version
   comparison through the API version).
 - "Widget vocabulary for WASM addons": proposed answers in section 5.
-- "Addon update": still open. Removal is decided. Update decides grants after
-  an update and whether an update clears quarantine.
+- "Addon update": decided for addons installed from a source (grants, quarantine,
+  replacing a running addon). Removal is decided.
 
 ---
 
@@ -788,5 +820,4 @@ How each reference addon is expressed with this manifest, and the gaps found.
 | notes | WASM | yes | No rich text. Plain multi-line text only. |
 | metrics | WASM | yes | No chart node, only `meter`. A history graph needs a chart node or a drawing surface. Whether `system.metrics` is provided by the core or the shell is open. |
 | music | WASM | yes | On macOS, `media.now-playing` and `media.control` may not be reachable with public APIs (unverified), so the badge would be "does not work" there. That is a platform gap, not a manifest gap. |
-| AI chat | WASM | yes | Streamed HTTP responses through the WASM interface: to validate by spike. No rich text for formatted answers. On Linux, `storage.secret` depends on the desktop session. |
-| terminal | native | partly | The manifest expresses it with `binaries[].entry = "pandore-process-1"`. As a WASM addon it cannot be expressed: it would need a styled character grid in the vocabulary, a high update rate (to validate by spike) and a host-provided `process.pty`. |
+| terminal | native | yes | The manifest expresses it with `binaries[].entry = "pandore-process-1"`, and the `terminal` node draws it. As a WASM addon it would need a host-provided `process.pty` and `terminal_write` in the WASM imports. |

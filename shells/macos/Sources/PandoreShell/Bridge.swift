@@ -32,7 +32,7 @@ final class Bridge: @unchecked Sendable {
             "os": "macos",
             "arch": "arm64",
             // Service-backed capabilities are kept only if their callback is set.
-            "provided": ["ui.text-input", "clipboard.write", "storage.secret", "net.http", "system.metrics"],
+            "provided": ["ui.text-input", "ui.transient", "clipboard.write", "storage.secret", "net.http", "system.metrics"],
         ]
         let json = try! JSONSerialization.data(withJSONObject: config)
         var cb = PandoreCallbacks()

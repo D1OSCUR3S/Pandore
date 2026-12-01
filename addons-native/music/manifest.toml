@@ -21,3 +21,17 @@ entry = "pandore-process-1"
 [localization]
 default_locale = "en"
 resources = "locales"
+
+[[wings]]
+id = "cover"
+name = "wing.cover"
+size = 1
+conditional = true
+place = "left-1"
+
+[[wings]]
+id = "bars"
+name = "wing.bars"
+size = 1
+conditional = true
+place = "right-1"

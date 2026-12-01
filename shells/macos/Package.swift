@@ -6,6 +6,11 @@ import PackageDescription
 let package = Package(
     name: "PandoreShell",
     platforms: [.macOS(.v14)],
+    // Validated by the owner on 2026-11-30 (DECISIONS.md, "macOS shell"),
+    // pinned exactly: draws the `terminal` node.
+    dependencies: [
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.3"),
+    ],
     targets: [
         // Logic without a window: message models, geometry, panel state,
         // host string lookup. Tested by PandoreShellTests.
@@ -14,7 +19,7 @@ let package = Package(
         .systemLibrary(name: "CPandore", path: "Sources/CPandore"),
         .executableTarget(
             name: "PandoreShell",
-            dependencies: ["PandoreShellCore", "CPandore"]
+            dependencies: ["PandoreShellCore", "CPandore", .product(name: "SwiftTerm", package: "SwiftTerm")]
         ),
         .testTarget(
             name: "PandoreShellTests",

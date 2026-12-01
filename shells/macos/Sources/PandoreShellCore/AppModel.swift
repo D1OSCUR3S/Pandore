@@ -13,6 +13,8 @@ public final class AppModel {
     public private(set) var notices: [HostMessage] = []
     public var confirmation: ConfirmationRequest?
     public var importErrors: [HostMessage]?
+    /// The addon store, once opened.
+    public private(set) var store: StoreState?
     public var selected: String?
     /// The panel shows the list of modules instead of the selected one.
     public var showingList = false
@@ -21,6 +23,24 @@ public final class AppModel {
     public var slots: [String?] = Array(repeating: nil, count: CircleSlot.allCases.count)
     /// What the panel shows when it opens. Stored by the shell.
     public var openTab = OpenTab()
+    /// The wings beside the notch, placed by the core.
+    public private(set) var wings = ShownWings()
+    /// What an addon shows beside the closed notch for a while
+    /// (`ui.transient`), in place of every wing. `seq` tells one from the next.
+    public struct Transient: Equatable, Sendable {
+        public let id: String
+        public let leading: [Node]
+        public let trailing: [Node]
+        public let seq: Int
+    }
+
+    public private(set) var transient: Transient?
+    /// Addons last seen without a page, kept while they are stopped so the
+    /// settings do not offer them as a circle or a start tab.
+    public private(set) var pageless: Set<String> = []
+
+    /// Addons that can be placed in a circle or opened first.
+    public var placeable: [AddonSummary] { addons.filter { !pageless.contains($0.id) } }
     /// When the panel last closed, in seconds of system uptime.
     private var closedAt: Double?
 
@@ -32,12 +52,19 @@ public final class AppModel {
             addons = list
             let live = Set(running.map(\.id))
             trees = trees.filter { live.contains($0.key) }
-            if selected.map({ !live.contains($0) }) ?? true { selected = running.first?.id }
+            if selected.map({ !pages.map(\.id).contains($0) }) ?? true { selected = pages.first?.id }
+            if let t = transient, !live.contains(t.id) { transient = nil }
         case let .confirmationRequest(r): confirmation = r
         case let .importRejected(errors): importErrors = errors
         case let .tree(id, tree):
             trees[id] = tree
             addonNotices[id] = nil
+            if tree == .noPage {
+                pageless.insert(id)
+                if selected == id { selected = pages.first?.id }
+            } else {
+                pageless.remove(id)
+            }
         case let .notice(id?, message):
             addonNotices[id] = message
             trees[id] = nil
@@ -46,12 +73,31 @@ public final class AppModel {
             trees[id] = nil
             addonNotices[id] = nil
             slots = slots.map { $0 == id ? nil : $0 }
+        case let .transient(id, leading, trailing, _):
+            transient = Transient(id: id, leading: leading, trailing: trailing, seq: (transient?.seq ?? 0) + 1)
+        case let .wings(w): wings = w
+        case let .store(state): store = state
+        case .terminal, .terminalClosed, .sourceConfirmation, .storeError:
+            // Shown by the shell at once (terminal view, alerts), not kept here.
+            break
         }
+    }
+
+    /// The transient `seq` is over, unless a newer one replaced it.
+    public func endTransient(_ seq: Int) {
+        if transient?.seq == seq { transient = nil }
     }
 
     /// Addons that can show something in the panel: running, or with a notice.
     public var running: [AddonSummary] {
         addons.filter { $0.state == .running || $0.state == .starting || addonNotices[$0.id] != nil }
+    }
+
+    /// Running addons with a page: an addon whose tree is an empty root
+    /// column has none (it only shows transients), so it gets no tab, circle
+    /// or list entry.
+    public var pages: [AddonSummary] {
+        running.filter { trees[$0.id] != .noPage || addonNotices[$0.id] != nil }
     }
 
     public var selectedTree: Node? { selected.flatMap { trees[$0] } }
@@ -69,7 +115,7 @@ public final class AppModel {
     /// The addons shown in `slots`, skipping empty circles and addons that
     /// are not running: an empty circle is not drawn.
     public func circles(_ slots: [CircleSlot]) -> [(CircleSlot, AddonSummary)] {
-        let live = running
+        let live = pages
         return slots.compactMap { slot in
             guard let id = self.slots[slot.rawValue], let addon = live.first(where: { $0.id == id }) else { return nil }
             return (slot, addon)
@@ -84,7 +130,7 @@ public final class AppModel {
         switch openTab.start {
         case .last: break
         case .list: showingList = true
-        case let .module(id): if running.contains(where: { $0.id == id }) { show(id) }
+        case let .module(id): if pages.contains(where: { $0.id == id }) { show(id) }
         }
     }
 

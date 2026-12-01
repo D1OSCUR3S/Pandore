@@ -28,6 +28,10 @@ pub enum WidgetEventKind {
     Submit,
     Focus,
     Blur,
+    /// Keys typed in a `terminal`, as text.
+    Input,
+    /// A `terminal`'s size changed: `value` is `<columns>x<rows>`.
+    Resize,
 }
 
 /// A user action on a node, by node `id`.
@@ -35,7 +39,8 @@ pub enum WidgetEventKind {
 pub struct WidgetEvent {
     pub node: String,
     pub kind: WidgetEventKind,
-    /// The new text, for `change` and `submit`.
+    /// The new text for `change` and `submit`, the keys for `input`, the
+    /// size for `resize`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
 }
@@ -224,6 +229,68 @@ pub enum ShellInput {
         id: String,
         event: WidgetEvent,
     },
+    /// The user opened the store: the core sends `Store` from the cache, then
+    /// fetches every enabled source. Nothing is fetched before this or
+    /// `StoreRefresh`.
+    StoreOpen,
+    StoreRefresh,
+    /// Asks to add a source: `owner/repo`, a GitHub repository URL, or the
+    /// `https` URL of an index. Answered by `SourceConfirmation`, then
+    /// `SourceAnswer`.
+    SourceAdd {
+        url: String,
+    },
+    SourceAnswer {
+        token: u64,
+        decision: Decision,
+    },
+    SourceRemove {
+        source: String,
+    },
+    SourceSetEnabled {
+        source: String,
+        enabled: bool,
+    },
+    /// Puts the built-in official source back, if it was removed.
+    SourceRestoreOfficial,
+    /// Downloads, checks and unpacks that addon of that source, then shows
+    /// the usual import confirmation.
+    StoreInstall {
+        source: String,
+        id: String,
+    },
+    /// Updates an addon installed from a source to the newer version that
+    /// source lists. Applied at once when it asks for nothing new, else
+    /// through the confirmation.
+    StoreUpdate {
+        id: String,
+    },
+    /// `check`: fetch the sources of installed addons at launch and every
+    /// few hours. `auto_update`: install updates that ask for nothing new
+    /// without asking.
+    StoreSetUpdates {
+        check: bool,
+        auto_update: bool,
+    },
+    /// Puts wing `wing` of addon `id` at `place` (`left-1` to `right-3`), or
+    /// nowhere.
+    SetWingPlace {
+        id: String,
+        wing: String,
+        place: Option<crate::wings::WingPlace>,
+    },
+    /// The priority of the placed wings, first highest: it decides which
+    /// conditional wing shows when two share a slot.
+    SetWingOrder {
+        order: Vec<WingRef>,
+    },
+}
+
+/// Wing `wing` of addon `id`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct WingRef {
+    pub id: String,
+    pub wing: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -298,6 +365,78 @@ pub struct ConfirmationRequest {
     /// Native addons whose binary carries the download quarantine: macOS may
     /// block it when it starts (`import.notice.may-be-blocked`).
     pub quarantine_notice: Option<UserMessage>,
+    /// Installed from an addon source: which one. `None` for a folder import.
+    pub origin: Option<OriginView>,
+    /// An update of an installed addon: the version installed now.
+    pub update_from: Option<String>,
+}
+
+/// The source an addon comes from, for the confirmation and the addon page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OriginView {
+    pub source_id: String,
+    /// `owner/repo`, or the URL for an index outside GitHub.
+    pub source_name: String,
+    pub source_url: String,
+    /// A label only: an official source gets the same checks as any other.
+    pub official: bool,
+}
+
+/// The store: the user's sources and what they list.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StoreView {
+    /// Whether the official source is in the list (to offer restoring it).
+    pub official_present: bool,
+    pub sources: Vec<SourceView>,
+    /// One line per addon and source. The same id from two sources is two
+    /// lines: the user chooses.
+    pub entries: Vec<StoreEntry>,
+    /// Downloads in progress: `(source, id)`.
+    pub installing: Vec<(String, String)>,
+    pub check_updates: bool,
+    pub auto_update: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct SourceView {
+    pub id: String,
+    /// What the user sees: `owner/repo`, or the URL outside GitHub.
+    pub name: String,
+    pub url: String,
+    pub official: bool,
+    pub enabled: bool,
+    pub fetching: bool,
+    /// When the shown index was fetched, seconds since the Unix epoch.
+    pub fetched_at: Option<u64>,
+    /// The last fetch or parse failed; the cached index, if any, is shown.
+    pub error: Option<UserMessage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StoreEntry {
+    pub source: String,
+    pub source_name: String,
+    pub official: bool,
+    pub id: String,
+    pub version: String,
+    pub tier: Tier,
+    /// The author's homepage or repository as the index states it.
+    pub origin: String,
+    pub badges: BTreeMap<Os, Badge>,
+    /// A package exists for this OS and architecture.
+    pub installable_here: bool,
+    /// The id is installed: `installed_from` is the source it came from, or
+    /// `None` when bundled or imported from a folder. Either way this entry
+    /// cannot install over it.
+    pub installed: bool,
+    pub installed_from: Option<String>,
+    /// The installed version, when installed.
+    pub installed_version: Option<String>,
+    /// This entry is a newer version of the addon installed from this source.
+    pub update: bool,
+    /// That update adds or widens a capability, or changes the tier: it
+    /// needs the user's confirmation.
+    pub update_asks: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -317,6 +456,20 @@ pub struct AddonSummary {
     pub badges: BTreeMap<Os, Badge>,
     /// Installed addons: their declared settings with current values.
     pub settings: Vec<SettingView>,
+    /// Installed addons: their declared wings, where the user put them.
+    pub wings: Vec<WingView>,
+}
+
+/// One declared wing on the Wings settings page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct WingView {
+    pub id: String,
+    pub name: String,
+    pub size: u8,
+    pub conditional: bool,
+    pub place: Option<crate::wings::WingPlace>,
+    /// Placed wings only: rank among all placed wings, 0 first.
+    pub priority: Option<usize>,
 }
 
 /// One setting as the shell draws it: titles resolved, `kind` flattened.
@@ -342,6 +495,28 @@ pub enum ShellMessage {
         id: String,
         tree: ShellNode,
     },
+    /// Output for the `terminal` node `node` of addon `id`, in order. The
+    /// node need not be in the current tree (a terminal in another tab).
+    Terminal {
+        id: String,
+        node: String,
+        data: String,
+    },
+    /// The addon closed that terminal: the shell drops its screen.
+    TerminalClosed {
+        id: String,
+        node: String,
+    },
+    /// The wings to draw beside the notch, sent when they change.
+    Wings(crate::wings::ShownWings),
+    /// Nodes of addon `id` shown beside the closed notch for `duration_ms`,
+    /// in place of every wing.
+    Transient {
+        id: String,
+        leading: Vec<ShellNode>,
+        trailing: Vec<ShellNode>,
+        duration_ms: u32,
+    },
     /// `id` is set when the notice is about one addon; the shell shows it in
     /// place of that addon's UI.
     Notice {
@@ -352,6 +527,20 @@ pub enum ShellMessage {
     /// it stored for it (keychain items).
     Uninstalled {
         id: String,
+    },
+    Store(Box<StoreView>),
+    /// Adding this source needs the user's yes: its addons are not reviewed
+    /// by the Pandore team (`warning`).
+    SourceConfirmation {
+        token: u64,
+        /// `owner/repo`, or the URL outside GitHub; `url` is what is fetched.
+        name: String,
+        url: String,
+        warning: UserMessage,
+    },
+    /// A store action failed (bad URL, download, hash, archive, mismatch).
+    StoreError {
+        message: UserMessage,
     },
 }
 

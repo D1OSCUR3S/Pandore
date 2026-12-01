@@ -76,10 +76,61 @@ public struct AddonSummary: Decodable, Equatable, Sendable, Identifiable {
     public let badges: [String: Badge]
     /// Settings an installed addon declares, with their current values.
     public let settings: [SettingView]
+    /// Wings an installed addon declares, with where the user put them.
+    public let wings: [WingView]
 
     /// Badges in a fixed OS order.
     public var orderedBadges: [(Os, Badge)] {
         badges.compactMap { k, v in Os(rawValue: k).map { ($0, v) } }.sorted { $0.0 < $1.0 }
+    }
+}
+
+/// One declared wing on the Wings settings page. `place` is `left-1` to
+/// `right-3`, the first slot it takes, or nil when it is not placed.
+public struct WingView: Decodable, Equatable, Sendable, Identifiable {
+    public let id: String
+    public let name: String
+    public let size: Int
+    public let conditional: Bool
+    public let place: String?
+    /// Placed wings only: rank among all placed wings, 0 first.
+    public let priority: Int?
+}
+
+/// Wing `wing` of addon `id`.
+public struct WingRef: Hashable, Sendable {
+    public let id: String
+    public let wing: String
+
+    public init(id: String, wing: String) {
+        self.id = id
+        self.wing = wing
+    }
+}
+
+/// A wing to draw beside the notch: the nodes of wing `wing` of addon `id`.
+public struct ShownWing: Decodable, Equatable, Sendable {
+    public let id: String
+    public let wing: String
+    public let size: Int
+    public let children: [Node]
+
+    public init(id: String, wing: String, size: Int, children: [Node]) {
+        self.id = id
+        self.wing = wing
+        self.size = size
+        self.children = children
+    }
+}
+
+/// The wings on each side of the notch, from the notch outward.
+public struct ShownWings: Decodable, Equatable, Sendable {
+    public var left: [ShownWing] = []
+    public var right: [ShownWing] = []
+
+    public init(left: [ShownWing] = [], right: [ShownWing] = []) {
+        self.left = left
+        self.right = right
     }
 }
 
@@ -210,12 +261,100 @@ public struct ConfirmationRequest: Decodable, Equatable, Sendable {
     public let inspection: BinaryInspection?
     public let unsandboxedWarning: HostMessage?
     public let quarantineNotice: HostMessage?
+    /// Installed from an addon source: which one. Nil for a folder import.
+    public let origin: OriginView?
+    /// An update of an installed addon: the version installed now.
+    public let updateFrom: String?
 
     enum CodingKeys: String, CodingKey {
         case token, id, version, tier, name, description, authors, homepage, source, badges
-        case required, optional, binaries, inspection
+        case required, optional, binaries, inspection, origin
+        case updateFrom = "update_from"
         case nativeWarning = "native_warning", unsignedNotice = "unsigned_notice"
         case unsandboxedWarning = "unsandboxed_warning", quarantineNotice = "quarantine_notice"
+    }
+}
+
+/// The source an addon comes from. `official` is a label only.
+public struct OriginView: Decodable, Equatable, Sendable {
+    public let sourceId: String
+    /// `owner/repo`, or the URL for an index outside GitHub.
+    public let sourceName: String
+    public let sourceUrl: String
+    public let official: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case official, sourceId = "source_id", sourceName = "source_name", sourceUrl = "source_url"
+    }
+}
+
+/// The addon store (`StoreView` in the core): sources and what they list.
+public struct StoreState: Decodable, Equatable, Sendable {
+    public struct Source: Decodable, Equatable, Sendable, Identifiable {
+        public let id: String
+        /// What the user sees: `owner/repo`, or the URL outside GitHub.
+        public let name: String
+        public let url: String
+        public let official: Bool
+        public let enabled: Bool
+        public let fetching: Bool
+        public let fetchedAt: UInt64?
+        public let error: HostMessage?
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, url, official, enabled, fetching, error, fetchedAt = "fetched_at"
+        }
+    }
+
+    /// One addon of one source. The same id from two sources is two entries.
+    public struct Entry: Decodable, Equatable, Sendable, Identifiable {
+        public let source: String
+        public let sourceName: String
+        public let official: Bool
+        public let id: String
+        public let version: String
+        public let tier: Tier
+        public let origin: String
+        public let badges: [String: Badge]
+        public let installableHere: Bool
+        public let installed: Bool
+        public let installedFrom: String?
+        public let installedVersion: String?
+        /// A newer version of the addon installed from this source.
+        public let update: Bool
+        /// That update asks for more: it goes through the confirmation.
+        public let updateAsks: Bool
+
+        public var key: String { source + "/" + id }
+
+        public var orderedBadges: [(Os, Badge)] {
+            badges.compactMap { k, v in Os(rawValue: k).map { ($0, v) } }.sorted { $0.0 < $1.0 }
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case source, official, id, version, tier, origin, badges, installed
+            case installableHere = "installable_here", installedFrom = "installed_from"
+            case sourceName = "source_name", installedVersion = "installed_version"
+            case update, updateAsks = "update_asks"
+        }
+    }
+
+    public let officialPresent: Bool
+    public let sources: [Source]
+    public let entries: [Entry]
+    /// Downloads in progress, as `[source, id]`.
+    public let installing: [[String]]
+    /// Look for updates at launch and every few hours.
+    public let checkUpdates: Bool
+    /// Install updates that ask for nothing new without asking.
+    public let autoUpdate: Bool
+
+    public func isInstalling(_ e: Entry) -> Bool { installing.contains([e.source, e.id]) }
+
+    enum CodingKeys: String, CodingKey {
+        case sources, entries, installing
+        case officialPresent = "official_present"
+        case checkUpdates = "check_updates", autoUpdate = "auto_update"
     }
 }
 
@@ -227,17 +366,41 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
     case notice(id: String?, message: HostMessage)
     /// The core forgot an imported addon and deleted its data.
     case uninstalled(id: String)
+    /// Output for the `terminal` node `node` of addon `id`, in order.
+    case terminal(id: String, node: String, data: String)
+    /// The addon closed that terminal: its screen goes.
+    case terminalClosed(id: String, node: String)
+    /// The wings to draw, placed by the core.
+    case wings(ShownWings)
+    /// Nodes of addon `id` beside the closed notch, in place of every wing, for `durationMs`.
+    case transient(id: String, leading: [Node], trailing: [Node], durationMs: Int)
+    case store(StoreState)
+    /// Adding this source needs the user's yes, with `warning` shown. `name`
+    /// is what the user sees, `url` what is fetched.
+    case sourceConfirmation(token: UInt64, name: String, url: String, warning: HostMessage)
+    case storeError(HostMessage)
 
     enum Tag: String, CodingKey {
         case addons = "Addons", confirmationRequest = "ConfirmationRequest"
         case importRejected = "ImportRejected", tree = "Tree", notice = "Notice"
-        case uninstalled = "Uninstalled"
+        case uninstalled = "Uninstalled", terminal = "Terminal", terminalClosed = "TerminalClosed"
+        case transient = "Transient", store = "Store", sourceConfirmation = "SourceConfirmation"
+        case storeError = "StoreError", wings = "Wings"
     }
 
     private struct Rejected: Decodable { let errors: [HostMessage] }
     private struct TreeBody: Decodable { let id: String; let tree: Node }
     private struct NoticeBody: Decodable { let id: String?; let message: HostMessage }
     private struct UninstalledBody: Decodable { let id: String }
+    private struct TerminalBody: Decodable { let id: String; let node: String; let data: String }
+    private struct TerminalClosedBody: Decodable { let id: String; let node: String }
+    private struct SourceConfirmationBody: Decodable {
+        let token: UInt64; let name: String; let url: String; let warning: HostMessage
+    }
+    private struct StoreErrorBody: Decodable { let message: HostMessage }
+    private struct TransientBody: Decodable {
+        let id: String; let leading: [Node]; let trailing: [Node]; let duration_ms: Int
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Tag.self)
@@ -258,6 +421,21 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
         case .uninstalled:
             let b = try c.decode(UninstalledBody.self, forKey: tag)
             self = .uninstalled(id: b.id)
+        case .terminal:
+            let b = try c.decode(TerminalBody.self, forKey: tag)
+            self = .terminal(id: b.id, node: b.node, data: b.data)
+        case .terminalClosed:
+            let b = try c.decode(TerminalClosedBody.self, forKey: tag)
+            self = .terminalClosed(id: b.id, node: b.node)
+        case .transient:
+            let b = try c.decode(TransientBody.self, forKey: tag)
+            self = .transient(id: b.id, leading: b.leading, trailing: b.trailing, durationMs: b.duration_ms)
+        case .wings: self = .wings(try c.decode(ShownWings.self, forKey: tag))
+        case .store: self = .store(try c.decode(StoreState.self, forKey: tag))
+        case .sourceConfirmation:
+            let b = try c.decode(SourceConfirmationBody.self, forKey: tag)
+            self = .sourceConfirmation(token: b.token, name: b.name, url: b.url, warning: b.warning)
+        case .storeError: self = .storeError(try c.decode(StoreErrorBody.self, forKey: tag).message)
         }
     }
 
@@ -268,7 +446,7 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
 
 // MARK: - Inputs
 
-public enum WidgetEventKind: String, Encodable, Sendable { case press, change, submit, focus, blur }
+public enum WidgetEventKind: String, Encodable, Sendable { case press, change, submit, focus, blur, input, resize }
 
 public struct WidgetEvent: Encodable, Equatable, Sendable {
     public let node: String
@@ -291,6 +469,20 @@ public enum ShellInput: Equatable, Sendable {
     case uninstall(id: String)
     case setSetting(id: String, setting: String, value: SettingValue)
     case widget(id: String, event: WidgetEvent)
+    case storeOpen
+    case storeRefresh
+    case sourceAdd(url: String)
+    case sourceAnswer(token: UInt64, confirm: Bool)
+    case sourceRemove(source: String)
+    case sourceSetEnabled(source: String, enabled: Bool)
+    case sourceRestoreOfficial
+    case storeInstall(source: String, id: String)
+    case storeUpdate(id: String)
+    case storeSetUpdates(check: Bool, autoUpdate: Bool)
+    /// `place`: `left-1` to `right-3`, or nil to take the wing away.
+    case setWingPlace(id: String, wing: String, place: String?)
+    /// The placed wings, first highest priority, as addon and wing ids.
+    case setWingOrder([WingRef])
 
     public func json() -> Data {
         let value: Any
@@ -313,8 +505,30 @@ public enum ShellInput: Equatable, Sendable {
             var e: [String: Any] = ["node": event.node, "kind": event.kind.rawValue]
             if let v = event.value { e["value"] = v }
             value = ["Widget": ["id": id, "event": e] as [String: Any]]
+        // A unit variant is a bare string in serde's externally tagged form.
+        case .storeOpen: value = "StoreOpen"
+        case .storeRefresh: value = "StoreRefresh"
+        case .sourceRestoreOfficial: value = "SourceRestoreOfficial"
+        case let .sourceAdd(url):
+            value = ["SourceAdd": ["url": url]]
+        case let .sourceAnswer(token, confirm):
+            value = ["SourceAnswer": ["token": token, "decision": confirm ? "Confirm" : "Cancel"] as [String: Any]]
+        case let .sourceRemove(source):
+            value = ["SourceRemove": ["source": source]]
+        case let .sourceSetEnabled(source, enabled):
+            value = ["SourceSetEnabled": ["source": source, "enabled": enabled] as [String: Any]]
+        case let .storeInstall(source, id):
+            value = ["StoreInstall": ["source": source, "id": id]]
+        case let .storeUpdate(id):
+            value = ["StoreUpdate": ["id": id]]
+        case let .storeSetUpdates(check, autoUpdate):
+            value = ["StoreSetUpdates": ["check": check, "auto_update": autoUpdate]]
+        case let .setWingPlace(id, wing, place):
+            value = ["SetWingPlace": ["id": id, "wing": wing, "place": place ?? NSNull()] as [String: Any]]
+        case let .setWingOrder(order):
+            value = ["SetWingOrder": ["order": order.map { ["id": $0.id, "wing": $0.wing] }]]
         }
-        // Only strings, numbers, booleans and arrays: serialization cannot fail.
-        return try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+        // Only strings, numbers, booleans, null and arrays: serialization cannot fail.
+        return try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
     }
 }

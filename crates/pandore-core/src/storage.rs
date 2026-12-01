@@ -72,6 +72,13 @@ pub struct InstalledAddon {
     /// hash or a worse signature asks the user again before it runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub binary: Option<PinnedBinary>,
+    /// Installed from an addon source: which one. Its package lives in
+    /// `packages/<id>` and is deleted on uninstall.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<crate::sources::Origin>,
+    /// The manifest's default wing places were applied once.
+    #[serde(default)]
+    pub wings_placed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +93,9 @@ pub struct PinnedBinary {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CoreState {
     pub addons: BTreeMap<String, InstalledAddon>,
+    /// Where the user put each wing (docs/DECISIONS.md, "Wings").
+    #[serde(default)]
+    pub wings: Vec<crate::wings::Placement>,
 }
 
 #[derive(Clone, Debug)]
@@ -168,6 +178,63 @@ impl Store {
             value: KvStore { path, map: value },
             corrupt,
         })
+    }
+}
+
+/// Addon sources: `sources.json`, the last good index of each source in
+/// `cache/sources/<source id>.json`, downloads being confirmed in `staging/`,
+/// and installed store packages in `packages/<addon id>`.
+impl Store {
+    pub fn load_sources(&self) -> Result<Loaded<crate::sources::SourcesState>, StorageError> {
+        read_json(&self.root.join("sources.json"))
+    }
+
+    pub fn save_sources(&self, sources: &crate::sources::SourcesState) -> Result<(), StorageError> {
+        write_json(&self.root.join("sources.json"), sources)
+    }
+
+    fn cache_path(&self, source_id: &str) -> Result<PathBuf, StorageError> {
+        // Source ids are `official` or `s-<hex>`, both valid file names.
+        if source_id.is_empty()
+            || !source_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return Err(StorageError::InvalidId(source_id.to_string()));
+        }
+        Ok(self
+            .root
+            .join("cache/sources")
+            .join(format!("{source_id}.json")))
+    }
+
+    /// The raw bytes of the last index that validated, and when it was fetched.
+    pub fn cached_index(&self, source_id: &str) -> Option<(Vec<u8>, u64)> {
+        let path = self.cache_path(source_id).ok()?;
+        let bytes = std::fs::read(&path).ok()?;
+        let at = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs());
+        Some((bytes, at))
+    }
+
+    pub fn save_index(&self, source_id: &str, bytes: &[u8]) -> Result<(), StorageError> {
+        let path = self.cache_path(source_id)?;
+        let dir = path.parent().expect("under the root");
+        std::fs::create_dir_all(dir).map_err(io_err(dir))?;
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, bytes).map_err(io_err(&tmp))?;
+        std::fs::rename(&tmp, &path).map_err(io_err(&path))
+    }
+
+    pub fn staging_dir(&self) -> PathBuf {
+        self.root.join("staging")
+    }
+
+    pub fn packages_dir(&self) -> PathBuf {
+        self.root.join("packages")
     }
 }
 

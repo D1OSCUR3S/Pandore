@@ -9,3 +9,5 @@
 "music.play-pause" = "Lecture ou pause"
 "music.next" = "Suivant"
 "music.none" = "Aucune musique en cours"
+"wing.cover" = "Pochette du morceau en cours"
+"wing.bars" = "Barres pendant la lecture"

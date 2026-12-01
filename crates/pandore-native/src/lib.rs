@@ -473,6 +473,7 @@ fn run(
                         let began = Instant::now();
                         let (code, result) = match dispatch(
                             &mut host,
+                            &sink,
                             message["name"].as_str().unwrap_or_default(),
                             &message["args"],
                         ) {
@@ -589,7 +590,12 @@ fn json_bytes(bytes: Vec<u8>) -> Result<Value, CallError> {
 }
 
 /// One host call. Every rule is in `AddonHost`, as for WASM.
-fn dispatch(host: &mut AddonHost, name: &str, args: &Value) -> Result<Value, CallError> {
+fn dispatch(
+    host: &mut AddonHost,
+    sink: &ReportSink,
+    name: &str,
+    args: &Value,
+) -> Result<Value, CallError> {
     let unit = |r: Result<(), CallError>| r.map(|()| Value::Null);
     match name {
         "granted" => {
@@ -607,6 +613,39 @@ fn dispatch(host: &mut AddonHost, name: &str, args: &Value) -> Result<Value, Cal
         "kv_delete" => unit(host.kv_delete(text(args, "key")?)),
         "kv_keys" => json_bytes(host.kv_keys()?),
         "clipboard_write" => unit(host.clipboard_write(text(args, "text")?)),
+        "terminal_write" => {
+            let (node, data) = (text(args, "node")?, text(args, "data")?);
+            host.terminal_write(node, data)?;
+            sink.send(Report::Terminal {
+                node: node.to_string(),
+                data: data.to_string(),
+            });
+            Ok(Value::Null)
+        }
+        "terminal_close" => {
+            let node = text(args, "node")?;
+            host.terminal_close(node)?;
+            sink.send(Report::TerminalClosed {
+                node: node.to_string(),
+            });
+            Ok(Value::Null)
+        }
+        "transient_show" => {
+            let duration = int(args, "duration_ms")?;
+            host.transient_show(duration)?;
+            let nodes = |key: &str| {
+                serde_json::from_value::<Vec<pandore_core::tree::Node>>(
+                    args.get(key).cloned().unwrap_or(Value::Array(vec![])),
+                )
+                .map_err(|_| CallError::BadInput)
+            };
+            sink.send(Report::Transient {
+                leading: nodes("leading")?,
+                trailing: nodes("trailing")?,
+                duration_ms: duration as u32,
+            });
+            Ok(Value::Null)
+        }
         "secret_get" => host.secret_get(text(args, "key")?).map(Value::String),
         "secret_set" => unit(host.secret_set(text(args, "key")?, text(args, "value")?)),
         "secret_delete" => unit(host.secret_delete(text(args, "key")?)),

@@ -193,13 +193,11 @@ pub fn spacer() -> Node {
     with("spacer", &[])
 }
 
-/// The band on either side of the camera housing. Only as a direct child of
-/// the root `column`, at most once.
-pub fn header(leading: Vec<Node>, trailing: Vec<Node>) -> Node {
-    with(
-        "header",
-        &[("leading", list(leading)), ("trailing", list(trailing))],
-    )
+/// Wing `id`, declared in the manifest, shown beside the notch where the
+/// user placed it. Only as a direct child of the root `column`, each `id`
+/// once. Its children send no events.
+pub fn wing(id: &str, children: Vec<Node>) -> Node {
+    with("wing", &[("id", id.into()), ("children", list(children))])
 }
 
 impl Node {
@@ -225,7 +223,7 @@ impl Node {
         self.set("marquee", true.into())
     }
     /// A button's named icon: `play`, `pause`, `previous`, `next`, `add`,
-    /// `back`, `copy`, `delete`, `pin` or `unpin`.
+    /// `back`, `forward`, `copy`, `delete`, `pin`, `unpin` or `restart`.
     pub fn icon(self, name: &str) -> Node {
         self.set("icon", name.into())
     }

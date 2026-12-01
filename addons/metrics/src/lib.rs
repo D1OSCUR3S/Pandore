@@ -1,7 +1,7 @@
 //! Metrics: processor and memory load from `system.metrics`, sampled by a
-//! base API timer. Beside the camera housing: one ring gauge each. Open: the
-//! icon and the percentage, above a line that shakes harder as the load rises.
-//! Settings: the refresh interval, and whether the rings show beside the notch.
+//! base API timer. Page: the icon and the percentage, above a line that
+//! shakes harder as the load rises. Wings: a ring gauge for each load at or
+//! above the `alert` setting. Settings: the refresh interval and that threshold.
 
 use pandore_addon::*;
 
@@ -12,7 +12,8 @@ struct Metrics {
     memory: f64,
     error: Option<&'static str>,
     interval_s: u32,
-    beside_notch: bool,
+    /// Load from which a wing shows, 0 to 1.
+    alert: f64,
 }
 
 impl Default for Metrics {
@@ -23,7 +24,7 @@ impl Default for Metrics {
             memory: 0.0,
             error: None,
             interval_s: 1,
-            beside_notch: true,
+            alert: 0.8,
         }
     }
 }
@@ -60,7 +61,7 @@ impl Addon for Metrics {
                 self.sample();
             }
             Event::Settings { values } => {
-                self.beside_notch = values["beside-notch"].as_bool().unwrap_or(true);
+                self.alert = values["alert"].as_f64().unwrap_or(80.0) / 100.0;
                 let interval = values["interval"].as_f64().unwrap_or(1.0) as u32;
                 if interval != self.interval_s {
                     self.interval_s = interval;
@@ -74,12 +75,13 @@ impl Addon for Metrics {
 
     fn render(&self) -> Node {
         let mut body = Vec::new();
-        if self.beside_notch {
-            // Beside the camera housing: processor on the left, memory on the right.
-            body.push(header(
-                vec![ring(Gauge::Cpu, self.cpu, 20.0)],
-                vec![ring(Gauge::Memory, self.memory, 20.0)],
-            ));
+        for (g, id, load) in [
+            (Gauge::Cpu, "cpu", self.cpu),
+            (Gauge::Memory, "memory", self.memory),
+        ] {
+            if clamp(load) >= self.alert {
+                body.push(wing(id, vec![ring(g, load, 20.0)]));
+            }
         }
         body.push(gauge(Gauge::Cpu, "metrics.cpu", self.cpu));
         body.push(gauge(Gauge::Memory, "metrics.memory", self.memory));

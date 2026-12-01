@@ -167,6 +167,8 @@ pub struct Services {
     pub http: Option<Arc<dyn HttpTransport>>,
     /// Native tier: without it, binaries are not inspected or pinned.
     pub inspector: Option<Arc<dyn BinaryInspector>>,
+    /// Addon sources: without it, the store works from its cache only.
+    pub fetcher: Option<Arc<dyn Fetcher>>,
 }
 
 /// Capabilities whose presence depends only on a service.
@@ -204,6 +206,100 @@ impl Services {
         );
         out
     }
+}
+
+/// Why a store download failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FetchFailure {
+    /// No answer, a transport error, or the sink was dropped unanswered.
+    Network,
+    /// A final status outside 200 to 299.
+    Status(u16),
+    /// More bytes than the cap.
+    TooLarge,
+}
+
+type FetchDone = Box<dyn FnOnce(Result<Vec<u8>, FetchFailure>) + Send>;
+
+/// Where a [`Fetcher`] reports one download: raw bytes, capped. The result
+/// reaches the core once, on `end`, `fail`, or when the sink is dropped
+/// unanswered (reported as `Network`).
+pub struct FetchSink {
+    max_bytes: usize,
+    buf: Mutex<Vec<u8>>,
+    done: Mutex<Option<FetchDone>>,
+}
+
+impl FetchSink {
+    pub fn new(
+        max_bytes: usize,
+        done: impl FnOnce(Result<Vec<u8>, FetchFailure>) + Send + 'static,
+    ) -> FetchSink {
+        FetchSink {
+            max_bytes,
+            buf: Mutex::new(Vec::new()),
+            done: Mutex::new(Some(Box::new(done))),
+        }
+    }
+
+    fn finish(&self, result: Result<Vec<u8>, FetchFailure>) {
+        if let Some(done) = self.done.lock().unwrap().take() {
+            done(result);
+        }
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.done.lock().unwrap().is_none()
+    }
+
+    /// Body bytes, any split. Returns `false` once closed or over the cap;
+    /// the fetcher should then stop.
+    pub fn chunk(&self, data: &[u8]) -> bool {
+        if self.is_closed() {
+            return false;
+        }
+        let over = {
+            let mut buf = self.buf.lock().unwrap();
+            if buf.len() + data.len() > self.max_bytes {
+                true
+            } else {
+                buf.extend_from_slice(data);
+                false
+            }
+        };
+        if over {
+            self.finish(Err(FetchFailure::TooLarge));
+            return false;
+        }
+        true
+    }
+
+    /// The body is complete; `status` is the final HTTP status, after redirects.
+    pub fn end(&self, status: u16) {
+        let body = std::mem::take(&mut *self.buf.lock().unwrap());
+        self.finish(if (200..300).contains(&status) {
+            Ok(body)
+        } else {
+            Err(FetchFailure::Status(status))
+        });
+    }
+
+    pub fn fail(&self) {
+        self.finish(Err(FetchFailure::Network));
+    }
+}
+
+impl Drop for FetchSink {
+    fn drop(&mut self) {
+        self.finish(Err(FetchFailure::Network));
+    }
+}
+
+/// Downloads for the addon store: an index or a package, as bytes. Unlike
+/// `net.http`, the transport follows redirects to `https` addresses (release
+/// assets redirect to another host). `fetch` returns at once.
+pub trait Fetcher: Send + Sync {
+    fn fetch(&self, url: &str, sink: FetchSink);
 }
 
 /// Limits on one HTTP response, from the host limits.

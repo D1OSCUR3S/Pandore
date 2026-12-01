@@ -3,7 +3,7 @@
 # addons import host functions and do not link for the host target.
 [workspace]
 resolver = "3"
-members = ["pandore-addon", "notes", "metrics", "ai-chat", "probe"]
+members = ["pandore-addon", "notes", "metrics", "probe"]
 
 [workspace.package]
 version = "0.1.0"

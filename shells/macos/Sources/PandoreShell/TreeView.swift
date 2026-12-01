@@ -4,6 +4,7 @@ import SwiftUI
 
 /// What a node needs from its surroundings.
 struct TreeContext {
+    let addonID: String
     let addonName: String
     let package: String
     let send: (WidgetEvent) -> Void
@@ -43,6 +44,8 @@ struct NodeView: View {
             }
         case let .textInput(input):
             TextInputView(input: input, cx: cx).id(input.id)
+        case let .terminal(id):
+            TerminalNode(addon: cx.addonID, node: id, send: cx.send)
         case let .image(path, data, size):
             ImageNode(path: path, data: data, size: size.map { CGFloat($0) }, cx: cx)
         case let .visualizer(active):
@@ -53,12 +56,12 @@ struct NodeView: View {
             ProgressView(value: min(max(value, 0), 1))
                 .accessibilityLabel(Text(verbatim: cx.addonName))
                 .accessibilityValue(Text(verbatim: L.text("shell.meter.value", [("percent", "\(Int((value * 100).rounded()))")])))
+        case let .icon(name):
+            Image(systemName: IconButton.symbols[name] ?? "questionmark")
+                .font(.system(size: 13, weight: .semibold))
+                .accessibilityHidden(true)
         case .spacer:
             Spacer(minLength: 0).accessibilityHidden(true)
-        case let .header(leading, trailing):
-            // Shown in the top band by the panel; the core refuses it elsewhere.
-            HStack(spacing: 8) { kids(leading); Spacer(minLength: 0); kids(trailing) }
-                .environment(\.inColumn, false)
         }
     }
 
@@ -196,9 +199,9 @@ private struct ImageNode: View {
     }
 }
 
-/// A sized image found both in the header and in the body (a music cover):
-/// drawn once by the panel, so the small one of the closed wings grows into
-/// the big one of the open body and back.
+/// A sized image found both in a wing and in the page of the shown addon (a
+/// music cover): drawn once by the panel, so the small one of the closed
+/// wing grows into the big one of the open page and back.
 enum Morph {
     struct Image: Equatable { let path: String?; let data: String? }
     enum Slot { case band, body }
@@ -215,10 +218,10 @@ enum Morph {
         return data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
     }
 
-    /// The first sized image of the header that the body shows too.
-    static func shared(header: [Node], body: Node) -> Image? {
+    /// The first sized image of the wings that the body shows too.
+    static func shared(wings: [Node], body: Node) -> Image? {
         let inBody = sized(body)
-        return header.flatMap(sized).first(where: inBody.contains)
+        return wings.flatMap(sized).first(where: inBody.contains)
     }
 
     private static func sized(_ node: Node) -> [Image] {
@@ -246,9 +249,6 @@ enum Morph {
 extension EnvironmentValues {
     /// The shared cover and where this subtree shows it.
     @Entry var morph: (image: Morph.Image, slot: Morph.Slot)? = nil
-    /// Set in the open band when the cover left it: the panel draws the
-    /// header's visualizer across both sides, so the node hides.
-    @Entry var visualizerSpread = false
     /// Whether the node's parent is a `column`: a text button there is a
     /// full-width row (a list), elsewhere a pill.
     @Entry var inColumn = false
@@ -315,7 +315,10 @@ private struct IconButton: View {
     static let symbols = ["play": "play.fill", "pause": "pause.fill",
                           "previous": "backward.fill", "next": "forward.fill",
                           "add": "plus", "back": "chevron.left", "copy": "doc.on.doc",
-                          "delete": "trash", "pin": "pin", "unpin": "pin.fill"]
+                          "delete": "trash", "pin": "pin", "unpin": "pin.fill",
+                          "restart": "arrow.clockwise", "forward": "chevron.right",
+                          "volume": "speaker.wave.2.fill", "volume-mute": "speaker.slash.fill",
+                          "brightness": "sun.max.fill"]
     let symbol: String
     let label: String
     let prominent: Bool
@@ -449,15 +452,12 @@ private struct WaveView: View {
 }
 
 /// `visualizer`: four bars that bounce while active and rest low otherwise.
-/// Decoration only, not an audio level, so hidden from accessibility. In the
-/// open band it hides: the panel spreads `VisualizerBars` beside the housing.
+/// Decoration only, not an audio level, so hidden from accessibility.
 private struct VisualizerView: View {
     let active: Bool
-    @Environment(\.visualizerSpread) private var spread
 
     var body: some View {
         VisualizerBars(active: active, count: 4, spacing: 2)
-            .opacity(spread ? 0 : 1)
     }
 }
 

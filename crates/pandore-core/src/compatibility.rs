@@ -232,6 +232,7 @@ mod tests {
             optional: entries(optional),
             entry_module: (tier == Tier::Wasm).then(|| "a.wasm".into()),
             settings: Vec::new(),
+            wings: Vec::new(),
             binaries: binaries
                 .iter()
                 .map(|(os, arch)| NativeBinary {

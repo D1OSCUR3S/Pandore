@@ -1,5 +1,6 @@
 //! Uninstalling an imported addon: stopped, forgotten, its data deleted; the
-//! folder it was imported from is left untouched. Bundled addons refuse.
+//! folder it was imported from is left untouched. Bundled addons refuse, and
+//! enable without a confirmation.
 
 use pandore_core::bus::{ShellInput, ShellMessage};
 use pandore_core::lifecycle::AddonState;
@@ -55,7 +56,14 @@ fn a_bundled_addon_cannot_be_uninstalled() {
             ..Options::default()
         },
     );
+    // Disabled by default; enabling it runs it with no confirmation, since
+    // nobody answers one here.
     h.state(ID, AddonState::Validated);
     h.core.send(ShellInput::Uninstall { id: ID.into() });
     h.notice(ID, "addon.error.cannot-uninstall-bundled");
+    h.core.send(ShellInput::Enable {
+        id: ID.into(),
+        warning_acknowledged: false,
+    });
+    h.state(ID, AddonState::Running);
 }

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-/// A root column with a header title and the given children.
+/// A root column with the given children.
 pub fn tree(children: Vec<Value>) -> Value {
     json!({"type": "column", "children": children})
 }

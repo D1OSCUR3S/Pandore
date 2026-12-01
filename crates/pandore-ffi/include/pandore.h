@@ -24,6 +24,9 @@ typedef struct PandoreBuf PandoreBuf;
 /* One HTTP response in progress. Owned by the shell once given to it: call
  * pandore_http_sink_free exactly once. */
 typedef struct PandoreHttpSink PandoreHttpSink;
+/* One addon store download in progress. Owned by the shell once given to it:
+ * call pandore_fetch_sink_free exactly once. */
+typedef struct PandoreFetchSink PandoreFetchSink;
 
 enum {
     PANDORE_OK = 0,
@@ -88,6 +91,11 @@ typedef struct {
      * package hash covers each regular file's relative path and bytes, in
      * path order. Returns false on failure. Null: nothing is pinned. */
     bool (*inspect_binary)(void *ctx, const uint8_t *request, size_t len, PandoreBuf *out);
+    /* Addon sources. GET `url` (UTF-8, https) and report the body as bytes
+     * through `sink`. Unlike http_start, follows redirects, to https only.
+     * Called only after a user action in the store. Returns at once. Null:
+     * the store works from its cache only. */
+    void (*fetch_start)(void *ctx, const uint8_t *url, size_t len, PandoreFetchSink *sink);
 } PandoreCallbacks;
 
 /*
@@ -117,5 +125,14 @@ void pandore_http_end(PandoreHttpSink *sink);
 void pandore_http_error(PandoreHttpSink *sink, int32_t reason);
 bool pandore_http_is_closed(const PandoreHttpSink *sink);
 void pandore_http_sink_free(PandoreHttpSink *sink);
+
+/* Store download progress: any chunks, then end (with the final HTTP status)
+ * or error. chunk returns false once the download is closed (over the size
+ * cap): the shell should cancel its task. Freeing an unfinished sink counts
+ * as a network error. */
+bool pandore_fetch_chunk(PandoreFetchSink *sink, const uint8_t *data, size_t len);
+void pandore_fetch_end(PandoreFetchSink *sink, uint16_t status);
+void pandore_fetch_error(PandoreFetchSink *sink);
+void pandore_fetch_sink_free(PandoreFetchSink *sink);
 
 #endif

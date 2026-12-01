@@ -30,6 +30,8 @@ Other documents:
   capabilities, badges, widget vocabulary, import flow, crash guard).
 - [specs/ADDON-ABI.md](specs/ADDON-ABI.md): how addons of both tiers talk to
   the host.
+- [specs/SOURCES.md](specs/SOURCES.md): addon sources, the index format and
+  the store install pipeline.
 - [design/IDENTITY.md](design/IDENTITY.md): the visual identity every shell
   follows.
 - [PORTING.md](PORTING.md): what Linux and Windows shells must build.
@@ -61,6 +63,13 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
 - Clean-room policy: upstream code is never pasted into this repository or into
   prompts. Implementation starts from Apple documentation and the reference notes.
   Any exception is written here first.
+- Reading upstream source, decided by the owner on 2026-12-01: the agent may
+  read the vorssaint-utils source code (GPL-3.0-or-later) to understand how a
+  feature works. Nothing is taken from it: no code, constant set, view
+  structure, name or string. What is learned is written in prose in the
+  reference notes, and Pandore code is written from those notes and Apple
+  documentation. A private API found this way still needs its own exception
+  here before Pandore uses it.
 - Exception, decided by the owner on 2026-11-29: the Music reference native
   addon (`addons-native/music`) may read the system Now Playing through the
   private framework MediaRemote, loaded by Apple's `/usr/bin/perl` (a process
@@ -73,12 +82,24 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   close the route in any update. The route borrows the access of an
   Apple-signed tool, which weakens a macOS restriction; the owner accepted that
   cost (evidence in git: NATIVE-FINDINGS.md of Step 6).
+- Exception, decided by the owner on 2026-12-01: a native addon that replaces
+  the system volume and brightness popup may read and set the built-in display
+  brightness through the private framework DisplayServices, loaded at runtime,
+  so that it can take the brightness keys from macOS. It stops handling those
+  keys where the framework or its symbols are missing, and leaves them to the
+  system. The code is written for Pandore, nothing is taken from another
+  project. The core and the shells stay on documented APIs. Apple can remove
+  or change the framework in any update. The keyboard light (CoreBrightness)
+  is not covered.
 - Exception, decided by the owner on 2026-11-29 and extended to the settings
   window on 2026-11-30: to redo the look of the Pandore notch and of its
   settings window, the agent may observe how the vorssaint-utils notch looks and
   behaves, from public screenshots, README images, release media and the
-  running app. It does not read the upstream source code or the contents of
-  the app bundle. What it sees is written in prose in
+  running app. Extended by the owner on 2026-12-01 to the volume and
+  brightness HUD: from the running app, the agent may observe whether the
+  system popup still shows, which permissions the app asks for, and how its HUD
+  looks and moves. It does not read the contents of the app bundle. What it
+  sees is written in prose in
   [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md),
   with approximate measurements taken by eye. The licensing constraint is
   unchanged: no code, constant set, view structure, name, asset or string is
@@ -115,7 +136,8 @@ Decided by the owner on 2026-11-30.
 - The host shows a compatibility badge per OS next to each addon.
 - Both tiers use one manifest, one capability list and one permission model.
 - Official addons have no back door: they use the same manifest, capabilities and
-  permissions as any other addon.
+  permissions as any other addon. The one difference: a bundled addon asks for
+  no confirmation (below).
 - The confirmation before an imported addon is installed shows a stronger warning
   for native addons.
 - Permissions: an addon asks for its capabilities, and confirming it grants all
@@ -133,8 +155,10 @@ Decided by the owner on 2026-11-30.
 - Every manifest declares a `description` (a localized string key). The shell
   shows it under a "Description" title on the addon's page, and marked as
   declared by the author in the confirmation window. Decided by the owner on 2026-11-30.
-- Reference addons to test the specification against: notes, metrics and AI
-  chat (WASM), terminal and music (native). All five exist.
+- Reference addons to test the specification against: notes and metrics
+  (WASM), terminal and music (native). All four exist. The AI chat addon was
+  removed by the owner on 2026-12-01; `net.http` and `storage.secret` stay in
+  the specification and are exercised by the test probe only.
 
 ### Kept from the earlier design
 
@@ -191,19 +215,16 @@ These ideas are still valid. Their details are written in
   the tree. Events return by that `id`.
 - Events reach the addon one at a time, in order, on the thread that owns the
   addon instance, never on a shell thread.
-- An addon can put one `header` node, with `leading` and `trailing` children,
-  as a direct child of its root `column`. The shell shows it beside the notch
-  (specs/MANIFEST.md section 5). Decided by the owner on 2026-11-26. On macOS
-  the header of the shown module also shows while the panel is closed, in
-  black wings that widen the notch shape; there it is not clickable, a click
-  opens the panel. Decided by the owner on 2026-11-30.
+- A page has only the space under the notch. What shows beside the notch is a
+  wing, separate from the page ("Wings" below).
 - A visible string in a node is either `key` (an addon string key) or `value`
   (runtime text), exactly one. The core resolves keys and sends display text to
   the shell. A key missing in every locale is shown as the key itself.
 - The tree and the events cross the WASM boundary as JSON. Events have `type`
   first: `start`, `stop`, `grants-changed`, `settings` (with `values`), or
   `widget` with `node`, `kind`
-  (`press`, `change`, `submit`, `focus`, `blur`) and `value` for text. Step 4
+  (`press`, `change`, `submit`, `focus`, `blur`, and for a `terminal`
+  `input` and `resize`) and `value` for text. Step 4
   adds `timer` and, for `net.http`, `http-head`, `http-chunk`, `http-end` and
   `http-error`, also with `type` first.
 - An identical tree is not sent to the shell again. An event for an `id` that
@@ -215,6 +236,61 @@ These ideas are still valid. Their details are written in
   under 250 ms. Decided by the owner on 2026-11-30.
 - A `text-input` node in the tree of an addon without `ui.text-input` is a bad
   tree.
+- Terminal addon: one tab per shell, at most 5, in a row at the top of its
+  page (arrows and `2/3` on the left, to go to the terminal on either side, with
+  wrap-around; new terminal and closing the shown one on the right). It has no wing. A tab that is not shown and whose shell runs no command (its
+  foreground process group is the shell's) closes after the `idle-close`
+  setting, in minutes from 0 (never) to 10, 1 by default. Closing the last tab opens a
+  new one. Decided by the owner on 2026-11-30.
+- A `terminal` node is a terminal the shell draws (decided by the owner on
+  2026-11-30). The addon owns the program and its pseudo-terminal; it streams
+  the program's output as text with the host call `terminal_write` (node,
+  data, at most 64 KiB per call, native tier only today), ends it with
+  `terminal_close`, has at most 8 open at once, and gets the keys
+  as `input` events and the size as `resize` events (`<columns>x<rows>`).
+  The shell keeps one terminal view per addon and node until it is closed or
+  the addon stops, so the screen survives a closed panel or another tab. The program always gets the full
+  size; the panel shows only the top rows in use and grows when there is more
+  (design/IDENTITY.md section 4), so it does not open at its largest. Like `text-input`, it needs
+  `ui.text-input`. A program cannot set the clipboard through it (OSC 52 is
+  refused).
+
+### Wings
+
+Decided by the owner on 2026-12-01. Wings replace the `header` node, which
+no longer exists.
+
+- An addon declares its wings in the manifest (`[[wings]]`: `id`, `name` key,
+  `size` 1 to 3 slots, `conditional`, optional default `place`,
+  specs/MANIFEST.md section 2). At runtime it sends a `wing` node per wing it
+  shows, as a direct child of its root `column`, separate from its page. A
+  declared wing missing from the tree is not shown.
+- There are 3 square slots on each side of the notch, slot 1 nearest to it.
+  A wing takes 1, 2 or 3 adjacent slots on one side.
+- In the app settings, the Wings page shows the 6 slots around the notch as
+  buttons. Under them, for the slot clicked, it lists the wings already
+  there, which the user removes or reorders by drag and drop, and the wings
+  available from that slot, which a click puts there. Two non-conditional wings cannot share a slot. The core
+  stores the places and their order in its state.
+- A conditional wing shows only while its addon puts it in the tree (music
+  playing, load above a threshold the addon reads from its settings). It may
+  share slots with other wings. While shown, it replaces in full every wing it
+  covers. When two shown conditional wings cover the same slot, the one the
+  user ordered first wins and the other waits. A moved wing keeps its rank; a
+  newly placed one comes last.
+- The shown wings close the gaps: on each side they sit next to each other
+  from the notch outward, in slot order.
+- An addon's default `place` is applied once, the first time the core sees
+  the addon installed, if it fits (for a non-conditional wing, without
+  sharing a slot with another non-conditional one).
+- Wings show while the panel is closed and while it is open, beside the
+  notch. A click on a wing opens the panel on the page of its addon (or just
+  the panel for an addon without a page). Nodes inside a wing send no events:
+  `button`, `text-input` and `terminal` are refused there.
+- A transient (`ui.transient`, "Volume and brightness HUD") hides every wing
+  for its duration.
+- The core computes the shown wings and sends them to the shell, which only
+  draws them (design/IDENTITY.md section 3).
 
 ### Dependency licenses
 
@@ -313,9 +389,12 @@ Validated by the owner on 2026-11-26 (S1 to S16 of
 Step 5, C0 to C3), with
 the owner's feedback of the same day, written here on 2026-11-29. Evidence per
 rule in git (SHELL-FINDINGS.md of Step 5). On-screen behaviour
-is unverified until [checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md)
-has results.
+is unverified until the owner checks it on a real Mac.
 
+- Swift package: SwiftTerm 1.99.3 (MIT), pinned exactly, draws the
+  `terminal` node. Validated by the owner on 2026-11-30. Its own package
+  dependencies are resolved in `shells/macos/Package.resolved`; on macOS
+  only SwiftTerm is linked (DEPENDENCIES.md).
 - Build entry point: a SwiftPM package in `shells/macos`, driven by
   `shells/macos/build.sh build|run|test`. It builds the `pandore-ffi` static
   library and the addons with cargo, builds the shell with SwiftPM, assembles
@@ -328,6 +407,8 @@ has results.
   identity follows the node `id`, and a focused text field is not overwritten
   by a new tree.
 - The HTTP transport refuses redirects; the addon receives the 3xx response.
+  The store download (`fetch_start`, "Addon sources") is a separate
+  transport that follows redirects to `https` only.
 - The panel opens on hover or on a click on the notch. There is no menu bar
   item. Circles around the open panel open the settings, the list of running
   addons, and the addons the user assigns to them. A circle shows the addon's
@@ -340,9 +421,13 @@ has results.
 - Full screen: the panel hides only on a display without a notch.
 - Screen lock, screen saver and Mission Control get no handling: no documented
   notification exists.
-- Bundled addons: notes, metrics and music (native, decided by the owner on
-  2026-11-30). A bundled native addon still asks for the native confirmation
-  at first enable.
+- Bundled addons: notes, metrics, music and terminal (both native, decided by
+  the owner on 2026-11-30), and hud (native, decided by the owner on
+  2026-12-01). Every addon is disabled until the user enables it.
+  A bundled addon shows no confirmation: enabling it grants what it declares,
+  and a changed binary or package after an app update is accepted the same
+  way. A broken signature is still refused. Decided by the owner on
+  2026-11-30.
 - `storage.secret`: one keychain item per addon key, service
   `io.github.d1oscur3s.pandore.addon.<addon id>`.
 - Host strings: translations use `{name}` for parameters; a parameter that is a
@@ -404,16 +489,88 @@ NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
   `media.control`: provided for a native addon wherever it ships a binary,
   never for a WASM addon unless a shell provides it. The confirmation says that
   Pandore cannot limit it.
-- Native packages are folders. Music is bundled in the app; other native
-  packages are imported.
+- Native packages are folders. Music and terminal are bundled in the app;
+  other native packages are imported.
 - Dependency: `libc` 0.2.191 (`MIT OR Apache-2.0`), native tier only.
 - Reference addon ids: `org.pandore.terminal`, `org.pandore.music`. The
   `org.pandore` prefix assumes a domain the project is not known to own.
 - Build: `cargo build` and `cargo test` also build the native crates, their test
   addons and `addons-native/terminal`. `shells/macos/build.sh build` and `test`
   also build the Swift music addon and the native packages; `build` copies
-  music into the app, and `shells/macos/build.sh native-archive` zips the
-  terminal package.
+  music and terminal into the app, and `shells/macos/build.sh native-archive`
+  zips the terminal package.
+
+### Volume and brightness HUD
+
+Decided by the owner on 2026-12-01.
+
+- `ui.transient`, provider shell: the host call `transient_show` takes
+  `leading` and `trailing` nodes, checked as a wing's, and `duration_ms`
+  (500 to 5000). The shell shows them beside the closed notch, on the left
+  and on the right, in place of every wing for that time; a new call replaces
+  the shown one. Nothing is shown while the panel is open. Native tier only
+  today.
+- An `icon` node draws a named symbol from the button icon set, which gains
+  `volume`, `volume-mute` and `brightness`.
+- `input.media-keys` (catch the volume, mute and brightness keys, which needs
+  the Accessibility permission), `audio.volume` (read and set the output
+  volume and mute) and `display.brightness` (read and set the built-in display
+  brightness, through the DisplayServices exception above): provider os,
+  taken by a native addon and disclosed.
+- The HUD reference addon is `addons-native/hud`, in Swift, bundled and off
+  until the user enables it. It has no page while the keys work: an addon
+  whose tree is an empty root `column` gets no tab, circle or module list
+  entry (specs/MANIFEST.md section 5). It shows a page only to ask for the
+  Accessibility permission.
+
+### Addon sources
+
+Decided by the owner on 2026-12-01. Details in
+[specs/SOURCES.md](specs/SOURCES.md).
+
+- A source is a versioned JSON index (`index_version` 1), usually
+  `index.json` at the root of a GitHub repository, with packages as GitHub
+  Releases assets. The user types and sees a GitHub source as `owner/repo`
+  (owner, 2026-12-01); the core fetches it from
+  `raw.githubusercontent.com` on the default branch (`HEAD`). An index
+  elsewhere is added by its `https` URL. The
+  store lists what enabled sources index and installs one addon on a click,
+  through the existing import confirmation.
+- One built-in source: the official source of the Pandore team, a
+  compile-time URL. Its addons are optional, never bundled or installed by
+  default. Maintainers can keep personal addons in their own source.
+- The user adds, removes, enables and disables sources, the official one
+  included, and can restore it. Adding a source asks for a confirmation that
+  shows its name and says its addons are not reviewed by the Pandore team.
+- "Official" is a label only: every source goes through the same hash check,
+  archive checks, manifest validation, import confirmation and native
+  warning.
+- Indexes are fetched when the user opens or refreshes the store; a package
+  when the user installs or updates an addon. At launch and every 6 hours,
+  the sources that installed addons came from are fetched to find updates,
+  while the user keeps that on ("Addon update"); with no addon from a source,
+  nothing is fetched at startup. There is no separate switch for network
+  access: using the store means going online (owner, 2026-12-01); disabling
+  every source stops it. The last good index of each source is cached and
+  shown offline.
+- Package archive: `.tar.gz`, `manifest.toml` at its root. Folder import
+  stays as it is. Only regular files and directories are unpacked; a link,
+  an absolute path, a `..` segment or a duplicate file rejects it.
+- Install: download into memory, compare the SHA-256 with the index before
+  anything is written, unpack into `staging/`, validate the manifest and
+  check it matches the index entry (id, version, tier, capability names),
+  then the usual confirmation, which also shows the source. On confirm the
+  package moves to `packages/<id>` in the data directory; on cancel or any
+  failure it is deleted.
+- Provenance: an addon installed from a source records `source_id`,
+  `source_url` and `artifact_url` in `state.json`.
+- The same id from two sources is shown twice, each with its source; the
+  user chooses. An install never replaces an addon that is installed, from
+  any source, a folder or the bundle; only an update from the source it came
+  from does ("Addon update").
+- The index has a reserved `signature` field. Nothing verifies it yet.
+- Dependencies: `sha2` 0.11.3, `tar` 0.4.46 (defaults off) and `flate2`
+  1.1.11 (Rust backend), all `MIT OR Apache-2.0`, in the core.
 
 ### Addon removal
 
@@ -423,9 +580,35 @@ Decided by the owner on 2026-11-28, for both tiers
 - An imported addon can be uninstalled: it is stopped, its grants, pins and
   failure history are forgotten, its `storage.kv` data is deleted, and the
   shell deletes its keychain items. The folder it was imported from is never
-  touched.
+  touched. An addon installed from a source also has its package in
+  `packages/<id>` deleted (owner, 2026-12-01).
 - A bundled addon cannot be uninstalled, only disabled.
 - Importing an addon whose `id` is installed is refused.
+
+### Addon update
+
+Decided by the owner on 2026-12-01. Details in
+[specs/SOURCES.md](specs/SOURCES.md) section 6.
+
+- Only an addon installed from a source is updated, from that same enabled
+  source, to a strictly higher version. A bundled addon or a folder import
+  is not updated; no downgrade; no move to another source.
+- Checks: at launch and every 6 hours, behind "Check for updates
+  automatically", on by default. Opening or refreshing the store checks too.
+- "Install updates automatically", off by default, one global switch: an
+  update that asks for nothing new (same tier, same capabilities and scopes)
+  installs without asking, native addons included. Any other update waits
+  for the user and goes through the usual confirmation, which grants what
+  the new version declares. The user is told about an available update once
+  per version and run, and after an update.
+- An update goes through the same checks as an install (hash, archive,
+  manifest, match with the index entry), then replaces the package while the
+  app runs: the addon stops, the package is swapped, the addon starts again
+  if it was enabled. If the swap fails, the installed version stays.
+- Kept: `storage.kv` data, settings, keychain items, and the grants of an
+  update that asks for nothing new. Cleared: the crash-guard quarantine and
+  failure history, so the new version starts fresh. The native binary pin
+  becomes the new binary's.
 
 ---
 
@@ -443,11 +626,12 @@ are decided under "WASM tier from Step 4". Still open:
   log), and the update rate the round trip supports.
 - How keyboard focus moves into the panel for `text-input`, given the focus rules
   of a non-activating panel on macOS. The macOS shell lets the panel
-  become key only while it is open with a text field; it is unverified until shell
-  manual checks 14 to 16 have results.
+  become key only while it is open with a text field; it is unverified until the owner
+  checks typing in the panel.
 - Animation and image size limits.
-- Later additions: drag and drop, rich text, charts, a styled character grid
-  (a full-screen terminal needs it, N6), alt text for `image`.
+- Later additions: drag and drop, rich text, charts, alt text for `image`.
+  A full-screen terminal is the shell-drawn `terminal` node (above), not a
+  character grid in the vocabulary.
 - Label parameters, so that a number with a unit can be localized (W9).
 
 ### Linux and Windows shells
@@ -477,12 +661,6 @@ checked, and whether crates that are in a lock file but never built need the
 owner's validation by name. The packages are listed in
 [DEPENDENCIES.md](DEPENDENCIES.md).
 
-### Addon update
-
-Removal is decided above. Still open: how an installed addon is updated, whether
-a WASM addon can be replaced while the app runs, grants after an update that adds
-capabilities, and whether an update clears the crash-guard quarantine.
-
 ### WASM runtime and module format, long term
 
 wasmi with plain modules is decided (above). Still open: the component
@@ -505,8 +683,9 @@ the gap for now.
 
 ### Package format and trust
 
-- Package format: a folder today. Options: a zip archive that Pandore extracts;
-  an installer package (spec section 8, N11).
+- Package format for a folder import: a folder. Packages from addon sources
+  are `.tar.gz` (decided above). Still open: whether folder import also
+  accepts an archive, or an installer package (spec section 8, N11).
 - Trust for WASM addons: no signing today; the confirmation says the package is
   not signed. Options are in spec section 8.
 
@@ -525,12 +704,12 @@ the gap for now.
 
 Reported in the findings of those steps, not decided, not re-checked since.
 
-- Where an imported package lives: today the core loads it from the folder
-  the user picked, so moving that folder breaks the addon. Options: copy the
-  package into the data directory at install; keep it in place. Tied to the
-  package format.
+- Where a folder-imported package lives: today the core loads it from the
+  folder the user picked, so moving that folder breaks the addon. Options:
+  copy the package into the data directory at install; keep it in place.
+  Packages from addon sources are copied (decided above).
 - A corrupt `state.json` makes the core forget every installed addon:
-  bundled ones need a new confirmation, imported ones a new import. Options:
+  bundled ones are disabled again, imported ones need a new import. Options:
   accept; keep a second copy of the install list.
 - Badge reason parameters reach the user as raw values (`macos`, `arm64`, a
   joined capability list). Options: host keys for OS names; a list
@@ -541,6 +720,22 @@ Reported in the findings of those steps, not decided, not re-checked since.
   shell can provide it.
 - The core logs to standard error. Option: a log sink in `Platform`, so each
   shell routes logs to the system log.
+
+### Addon sources, left open
+
+- Signature verification of index entries or packages, how keys are
+  managed, and where the official source's public key is pinned.
+- A signal for available updates outside the store page (badge, menu).
+- macOS: Pandore writes downloaded packages itself, so they carry no download
+  quarantine attribute. What Gatekeeper, code signing and notarization do
+  with a native binary installed this way is unverified. Options: leave it;
+  set the quarantine attribute on unpacked binaries; require a signed binary
+  for native addons from sources.
+- The official source is the repository `D1OSCUR3S/Pandore-Marketplace`
+  (owner, 2026-12-01), index `index.json` on its default branch. It is public
+  since 2026-12-01; a GitHub Action builds its index and Releases.
+- Caps (index 1 MiB, package 64 MiB, 256 MiB unpacked) are constants, not
+  host settings yet.
 
 ### Visual identity: accent color
 

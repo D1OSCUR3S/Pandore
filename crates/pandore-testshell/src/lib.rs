@@ -20,10 +20,12 @@ use pandore_core::capabilities::{Arch, Os};
 use pandore_core::lifecycle::AddonState;
 use pandore_core::manifest::Tier;
 use pandore_core::services::{
-    BinaryInspection, BinaryInspector, Clipboard, HttpRequest, HttpSink, HttpTransport, MetricKind,
-    MetricsSample, MetricsSource, SecretStore, ServiceError, Services, Signature,
+    BinaryInspection, BinaryInspector, Clipboard, FetchSink, Fetcher, HttpRequest, HttpSink,
+    HttpTransport, MetricKind, MetricsSample, MetricsSource, SecretStore, ServiceError, Services,
+    Signature,
 };
 use pandore_core::tree::ShellNode;
+use pandore_core::wings::ShownWings;
 use pandore_core::{Core, Platform, Settings, UserMessage};
 use pandore_native::{NativeRuntime, NativeSettings};
 use pandore_wasm::{WasmRuntime, WasmSettings};
@@ -135,6 +137,54 @@ impl HttpTransport for ScriptedHttp {
     }
 }
 
+/// Serves store downloads from a map of URL to (status, body). A URL not in
+/// the map fails as a network error, like a machine offline. Records every
+/// URL asked for.
+#[derive(Default)]
+pub struct ScriptedFetch {
+    pub responses: Mutex<BTreeMap<String, (u16, Vec<u8>)>>,
+    pub asked: Mutex<Vec<String>>,
+}
+
+impl ScriptedFetch {
+    pub fn serve(&self, url: &str, status: u16, body: Vec<u8>) {
+        self.responses
+            .lock()
+            .unwrap()
+            .insert(url.to_string(), (status, body));
+    }
+
+    pub fn offline(&self) {
+        self.responses.lock().unwrap().clear();
+    }
+}
+
+impl Fetcher for ScriptedFetch {
+    fn fetch(&self, url: &str, sink: FetchSink) {
+        self.asked.lock().unwrap().push(url.to_string());
+        let response = self.responses.lock().unwrap().get(url).cloned();
+        std::thread::spawn(move || match response {
+            Some((status, body)) => {
+                for part in body.chunks(4096) {
+                    if !sink.chunk(part) {
+                        return;
+                    }
+                }
+                sink.end(status);
+            }
+            None => sink.fail(),
+        });
+    }
+}
+
+/// A `.tar.gz` holding every file under `package`, at the archive root.
+pub fn tar_gz(package: &Path) -> Vec<u8> {
+    let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut tar = tar::Builder::new(gz);
+    tar.append_dir_all(".", package).unwrap();
+    tar.into_inner().unwrap().finish().unwrap()
+}
+
 /// Inspects native binaries for tests. The "hash" is FNV-1a 64 in hex, not
 /// SHA-256: enough to see a changed file. The signature and sandbox flag are
 /// whatever the test sets.
@@ -212,6 +262,7 @@ pub struct Options {
     pub metrics: bool,
     pub http: bool,
     pub inspector: bool,
+    pub fetcher: bool,
     pub settings: Settings,
     pub wasm: WasmSettings,
     /// The native runtime, or none.
@@ -230,6 +281,7 @@ impl Default for Options {
             metrics: true,
             http: true,
             inspector: true,
+            fetcher: true,
             settings: Settings::default(),
             wasm: WasmSettings::DEFAULT,
             native: Some(NativeSettings::DEFAULT),
@@ -248,6 +300,7 @@ pub struct TestShell {
     pub metrics: Arc<ScriptedMetrics>,
     pub http: Arc<ScriptedHttp>,
     pub inspector: Arc<TestInspector>,
+    pub fetch: Arc<ScriptedFetch>,
     messages: Mutex<Vec<ShellMessage>>,
     arrived: Condvar,
 }
@@ -291,6 +344,7 @@ impl Platform for TestShell {
             inspector: o
                 .inspector
                 .then(|| self.inspector.clone() as Arc<dyn BinaryInspector>),
+            fetcher: o.fetcher.then(|| self.fetch.clone() as Arc<dyn Fetcher>),
         }
     }
 }
@@ -361,6 +415,7 @@ impl Harness {
             metrics: Arc::default(),
             http: Arc::default(),
             inspector: Arc::default(),
+            fetch: Arc::default(),
             messages: Mutex::new(vec![]),
             arrived: Condvar::new(),
             options: options.clone(),
@@ -409,6 +464,38 @@ impl Harness {
         })
     }
 
+    /// The first shown wings whose text (`render_wings`) `f` accepts.
+    pub fn wings_where(&self, f: impl Fn(&str) -> bool) -> String {
+        self.shell.wait("wings", |m| match m {
+            ShellMessage::Wings(w) => {
+                let text = render_wings(w);
+                f(&text).then_some(text)
+            }
+            _ => None,
+        })
+    }
+
+    pub fn set_wing_place(&self, id: &str, wing: &str, place: Option<&str>) {
+        self.core.send(ShellInput::SetWingPlace {
+            id: id.into(),
+            wing: wing.into(),
+            place: place.map(|p| p.parse().unwrap()),
+        });
+    }
+
+    /// Wing priority, first highest, as `(addon, wing)` pairs.
+    pub fn set_wing_order(&self, order: &[(&str, &str)]) {
+        self.core.send(ShellInput::SetWingOrder {
+            order: order
+                .iter()
+                .map(|(id, wing)| pandore_core::bus::WingRef {
+                    id: id.to_string(),
+                    wing: wing.to_string(),
+                })
+                .collect(),
+        });
+    }
+
     pub fn notice(&self, id: &str, key: &str) -> UserMessage {
         self.shell.wait(key, |m| match m {
             ShellMessage::Notice {
@@ -447,6 +534,34 @@ impl Harness {
 
     pub fn submit(&self, id: &str, node: &str, value: &str) {
         self.widget(id, node, WidgetEventKind::Submit, Some(value));
+    }
+
+    /// Keys typed in a `terminal` node.
+    pub fn input(&self, id: &str, node: &str, keys: &str) {
+        self.widget(id, node, WidgetEventKind::Input, Some(keys));
+    }
+
+    pub fn resize(&self, id: &str, node: &str, cols: u16, rows: u16) {
+        self.widget(
+            id,
+            node,
+            WidgetEventKind::Resize,
+            Some(&format!("{cols}x{rows}")),
+        );
+    }
+
+    /// Waits until the output streamed to a `terminal` node, joined, holds
+    /// `wanted`, and returns what was joined.
+    pub fn terminal_output(&self, id: &str, wanted: &str) -> String {
+        let mut joined = String::new();
+        self.shell
+            .wait(&format!("{id} terminal output {wanted:?}"), |m| match m {
+                ShellMessage::Terminal { id: i, data, .. } if i == id => {
+                    joined.push_str(data);
+                    joined.contains(wanted).then(|| joined.clone())
+                }
+                _ => None,
+            })
     }
 
     pub fn set_setting(&self, id: &str, setting: &str, value: serde_json::Value) {
@@ -507,6 +622,7 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
             "{pad}text {text:?}{}\n",
             style(&["size", "weight", "monospace", "color", "marquee"])
         )),
+        ShellNode::Terminal { id } => out.push_str(&format!("{pad}terminal #{id}\n")),
         ShellNode::Button { id, label, icon } => out.push_str(&format!(
             "{pad}button #{id} {label:?}{}\n",
             icon.map(|i| format!(" icon {i:?}")).unwrap_or_default()
@@ -538,18 +654,32 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
             if *active { " active" } else { "" }
         )),
         ShellNode::Meter { value } => out.push_str(&format!("{pad}meter {value}\n")),
+        ShellNode::Icon { name } => out.push_str(&format!("{pad}icon {name:?}\n")),
         ShellNode::Wave { level } => out.push_str(&format!("{pad}wave {level}\n")),
         ShellNode::Spacer => out.push_str(&format!("{pad}spacer\n")),
-        ShellNode::Header { leading, trailing } => {
-            out.push_str(&format!("{pad}header\n"));
-            for (side, list) in [("leading", leading), ("trailing", trailing)] {
-                out.push_str(&format!("{pad}  {side}\n"));
-                for c in list {
-                    line(c, depth + 2, out);
-                }
+        ShellNode::Wing { id, children } => {
+            out.push_str(&format!("{pad}wing {id}\n"));
+            for c in children {
+                line(c, depth + 1, out);
             }
         }
     }
+}
+
+/// The shown wings, one side per line from the notch outward: `left`, then
+/// `addon/wing size n` and its nodes, then `right` and the same.
+pub fn render_wings(wings: &ShownWings) -> String {
+    let mut out = String::new();
+    for (side, list) in [("left", &wings.left), ("right", &wings.right)] {
+        out.push_str(&format!("{side}\n"));
+        for w in list {
+            out.push_str(&format!("  {}/{} size {}\n", w.id, w.wing, w.size));
+            for c in &w.children {
+                line(c, 2, &mut out);
+            }
+        }
+    }
+    out
 }
 
 // ---- packages ----

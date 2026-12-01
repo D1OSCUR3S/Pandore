@@ -101,6 +101,21 @@ pub enum Report {
     /// Start handled and the first tree sent.
     Started,
     Tree(Node),
+    /// Output for a `terminal` node (`terminal_write`).
+    Terminal {
+        node: String,
+        data: String,
+    },
+    /// A `terminal` node's screen is no longer needed (`terminal_close`).
+    TerminalClosed {
+        node: String,
+    },
+    /// Nodes for the closed notch wings (`transient_show`), not yet checked.
+    Transient {
+        leading: Vec<Node>,
+        trailing: Vec<Node>,
+        duration_ms: u32,
+    },
     Log(String),
     /// The instance ended on its own and will send nothing more.
     Failed(Failure),

@@ -56,6 +56,11 @@ The core owns logic that does not depend on the OS:
 - **Permissions.** Checks what an addon declared against what the user allowed.
 - **Lifecycle.** Tracks the state of each addon.
 - **Crash guard.** Keeps an addon that failed from taking the app down again.
+- **Addon sources.** The user's sources, index fetching and caching, and the
+  store install pipeline (hash, unpack, check, then the import confirmation),
+  and updates of addons installed from a source (periodic checks, automatic
+  or confirmed install), in `sources.rs` and `shell/store.rs`. The download itself is a shell
+  callback. See [specs/SOURCES.md](specs/SOURCES.md).
 
 The core does not draw anything and does not call OS windowing APIs.
 
@@ -100,12 +105,11 @@ Built in Step 4. Unstable 0.x ABI.
 - The tree is replaced whole on each render, limited in size, nodes, depth
   and string length. A bad tree fails the addon.
 - `addons/` is a separate Cargo workspace built for `wasm32-unknown-unknown`:
-  a small helper library and three reference addons (notes, metrics, AI chat).
+  a small helper library and two reference addons (notes, metrics).
 
 ### macOS shell
 
-Built in Step 5. Unverified by a person until
-[checks/SHELL-MANUAL-CHECKS.md](checks/SHELL-MANUAL-CHECKS.md) has results.
+Built in Step 5. Its on-screen behaviour is not verified by a person.
 Its look is the reference for [design/IDENTITY.md](design/IDENTITY.md).
 
 - `shells/macos`: a SwiftPM package (SwiftUI and AppKit), built into
@@ -116,17 +120,20 @@ Its look is the reference for [design/IDENTITY.md](design/IDENTITY.md).
   hover or click, grows to fit its content, shows circles around it (settings,
   addon list, and addons the user assigns), and hides on sleep, user switching and
   full screen on a screen without a notch. Documented APIs only.
-- It renders the resolved widget tree in SwiftUI, with an addon's `header`
-  node beside the camera housing, sends widget events back by
+- It renders the resolved widget tree in SwiftUI under the notch and the
+  wings the core places beside the camera housing, sends widget events back by
   node `id`, and provides `ui.text-input`, `clipboard.write`, `storage.secret`
   (keychain), `net.http` (`URLSession`, no redirects) and `system.metrics`
   (`cpu` and `memory` from Mach host statistics).
-- A settings window (the Notch page with circle assignments and what opens,
-  the addon list with import and quit, and one page per addon with its
-  description, badges per OS, settings and uninstall) and the import
-  confirmation window.
+- A settings window (the Notch page with circle assignments and what opens, the Wings page,
+  the addon list with import and quit, the Store page with listed addons
+  and sources, and one page per addon with its description,
+  badges per OS, settings and uninstall) and the import confirmation window.
+- Store downloads go through `fetch_start` (`URLSession`, redirects to
+  `https` only). The confirmation shows the source of a store install.
 - Uninstall applies to imported addons of both tiers: the addon is stopped,
   its data and keychain items are deleted, its import folder is never touched.
+  The package of an addon installed from a source is deleted.
   Bundled addons can only be disabled.
 - Host strings come from a String Catalog in English and French.
 
@@ -206,7 +213,7 @@ specification ([specs/MANIFEST.md](specs/MANIFEST.md), sections 2 to 7 decided):
 
 See the open questions in [DECISIONS.md](DECISIONS.md). They cover the widget
 vocabulary details for WASM addons, the Linux and Windows shells, what is left
-of the build entry point for the shells, license enforcement, addon update, the
+of the build entry point for the shells, license enforcement, the
 long-term WASM runtime, keyboard access to the
 panel, HTTP headers and blocking services, package format and trust, and a few
 limits.
