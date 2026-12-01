@@ -54,6 +54,10 @@ impl HostLimits {
     };
 }
 
+/// How long a `transient_show` stays, in milliseconds.
+pub const TRANSIENT_MIN_MS: i32 = 500;
+pub const TRANSIENT_MAX_MS: i32 = 5000;
+
 impl Default for HostLimits {
     fn default() -> Self {
         Self::DEFAULT
@@ -348,6 +352,18 @@ impl AddonHost {
             return Err(CallError::Invalid);
         }
         self.terminals.remove(node);
+        Ok(())
+    }
+
+    // ---- ui.transient ----
+
+    /// Checks one `transient_show`; the tier forwards the nodes, which the
+    /// core checks as a header's.
+    pub fn transient_show(&mut self, duration_ms: i32) -> Result<(), CallError> {
+        self.capability("ui.transient")?;
+        if !(TRANSIENT_MIN_MS..=TRANSIENT_MAX_MS).contains(&duration_ms) {
+            return Err(CallError::Invalid);
+        }
         Ok(())
     }
 

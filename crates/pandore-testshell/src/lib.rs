@@ -567,6 +567,7 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
             if *active { " active" } else { "" }
         )),
         ShellNode::Meter { value } => out.push_str(&format!("{pad}meter {value}\n")),
+        ShellNode::Icon { name } => out.push_str(&format!("{pad}icon {name:?}\n")),
         ShellNode::Wave { level } => out.push_str(&format!("{pad}wave {level}\n")),
         ShellNode::Spacer => out.push_str(&format!("{pad}spacer\n")),
         ShellNode::Header {

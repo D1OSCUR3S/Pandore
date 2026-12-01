@@ -110,6 +110,12 @@ pub enum Report {
     TerminalClosed {
         node: String,
     },
+    /// Nodes for the closed notch wings (`transient_show`), not yet checked.
+    Transient {
+        leading: Vec<Node>,
+        trailing: Vec<Node>,
+        duration_ms: u32,
+    },
     Log(String),
     /// The instance ended on its own and will send nothing more.
     Failed(Failure),

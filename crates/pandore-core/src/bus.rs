@@ -359,6 +359,14 @@ pub enum ShellMessage {
         id: String,
         node: String,
     },
+    /// Nodes of addon `id` for the closed notch wings, shown for
+    /// `duration_ms` in place of the selected addon's header.
+    Transient {
+        id: String,
+        leading: Vec<ShellNode>,
+        trailing: Vec<ShellNode>,
+        duration_ms: u32,
+    },
     /// `id` is set when the notice is about one addon; the shell shows it in
     /// place of that addon's UI.
     Notice {

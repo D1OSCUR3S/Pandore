@@ -630,6 +630,22 @@ fn dispatch(
             });
             Ok(Value::Null)
         }
+        "transient_show" => {
+            let duration = int(args, "duration_ms")?;
+            host.transient_show(duration)?;
+            let nodes = |key: &str| {
+                serde_json::from_value::<Vec<pandore_core::tree::Node>>(
+                    args.get(key).cloned().unwrap_or(Value::Array(vec![])),
+                )
+                .map_err(|_| CallError::BadInput)
+            };
+            sink.send(Report::Transient {
+                leading: nodes("leading")?,
+                trailing: nodes("trailing")?,
+                duration_ms: duration as u32,
+            });
+            Ok(Value::Null)
+        }
         "secret_get" => host.secret_get(text(args, "key")?).map(Value::String),
         "secret_set" => unit(host.secret_set(text(args, "key")?, text(args, "value")?)),
         "secret_delete" => unit(host.secret_delete(text(args, "key")?)),

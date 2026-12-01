@@ -65,6 +65,11 @@ pub enum ButtonIcon {
     Restart,
     /// The way ahead, the opposite of `back` (a next page or tab).
     Forward,
+    /// Output volume, and its muted state.
+    Volume,
+    VolumeMute,
+    /// Display brightness.
+    Brightness,
 }
 
 /// Limits on one tree, host settings (W10). Exceeding one is a bad tree. The
@@ -151,6 +156,10 @@ pub enum Node {
     Meter {
         value: f64,
     },
+    /// A named symbol, decoration only: the addon shows the value as text.
+    Icon {
+        name: ButtonIcon,
+    },
     /// A few bars the shell animates while `active` (playing music), still
     /// otherwise. They show no real audio level.
     Visualizer {
@@ -223,6 +232,9 @@ pub enum ShellNode {
     Meter {
         value: f64,
     },
+    Icon {
+        name: ButtonIcon,
+    },
     Wave {
         level: f64,
     },
@@ -257,6 +269,30 @@ pub fn resolve(node: &Node, cx: &TreeContext) -> Result<ShellNode, UserMessage> 
         header: false,
     };
     resolve_node(node, cx, &mut walk, 1)
+}
+
+/// Checks the nodes of a `transient_show` as a header's and resolves them.
+pub fn resolve_transient(
+    leading: Vec<Node>,
+    trailing: Vec<Node>,
+    cx: &TreeContext,
+) -> Result<(Vec<ShellNode>, Vec<ShellNode>), UserMessage> {
+    let root = Node::Column {
+        children: vec![Node::Header {
+            leading,
+            trailing,
+            open_only: false,
+        }],
+    };
+    match resolve(&root, cx)? {
+        ShellNode::Column { mut children } => match children.pop() {
+            Some(ShellNode::Header {
+                leading, trailing, ..
+            }) => Ok((leading, trailing)),
+            _ => unreachable!("a root column with one header"),
+        },
+        _ => unreachable!("a root column"),
+    }
 }
 
 struct Walk {
@@ -423,6 +459,7 @@ fn resolve_node(
             }
             ShellNode::Meter { value: *value }
         }
+        Node::Icon { name } => ShellNode::Icon { name: *name },
         Node::Spacer {} => ShellNode::Spacer,
         Node::Header { .. } => unreachable!("refused above"),
     })
@@ -501,6 +538,31 @@ mod tests {
         )
         .unwrap();
         AddonStrings::load(&dir).unwrap()
+    }
+
+    #[test]
+    fn a_transient_is_checked_as_a_header() {
+        let s = strings();
+        let nodes = |json: &str| serde_json::from_str::<Vec<Node>>(json).unwrap();
+        let (leading, trailing) = resolve_transient(
+            nodes(r#"[{"type":"icon","name":"volume"},{"type":"text","text":{"value":"81%"}}]"#),
+            nodes(r#"[{"type":"meter","value":0.81}]"#),
+            &cx(&s, true),
+        )
+        .unwrap();
+        assert_eq!(serde_json::to_value(&leading[0]).unwrap()["name"], "volume");
+        assert_eq!(trailing, vec![ShellNode::Meter { value: 0.81 }]);
+        // No header inside it, and the usual node rules hold.
+        assert!(resolve_transient(nodes(r#"[{"type":"header"}]"#), vec![], &cx(&s, true)).is_err());
+        assert!(
+            resolve_transient(
+                nodes(r#"[{"type":"meter","value":2}]"#),
+                vec![],
+                &cx(&s, true)
+            )
+            .is_err()
+        );
+        assert!(serde_json::from_str::<Node>(r#"{"type":"icon","name":"unknown"}"#).is_err());
     }
 
     #[test]

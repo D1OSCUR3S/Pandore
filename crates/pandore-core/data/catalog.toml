@@ -32,6 +32,16 @@ provider = "shell"
 silent = false
 
 [[capability]]
+name = "ui.transient"
+provider = "shell"
+silent = false
+
+[[capability]]
+name = "input.media-keys"
+provider = "os"
+silent = false
+
+[[capability]]
 name = "system.metrics"
 provider = "open"
 silent = false
@@ -54,5 +64,15 @@ silent = false
 
 [[capability]]
 name = "media.control"
+provider = "os"
+silent = false
+
+[[capability]]
+name = "audio.volume"
+provider = "os"
+silent = false
+
+[[capability]]
+name = "display.brightness"
 provider = "os"
 silent = false

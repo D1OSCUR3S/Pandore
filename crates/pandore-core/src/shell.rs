@@ -26,7 +26,7 @@ use crate::manifest::{self, Manifest, Tier, Validated, host_api};
 use crate::runtime::{AddonContext, AddonInstance, AddonRuntime, Failure, Report, ReportSink};
 use crate::services::Services;
 use crate::storage::{CoreState, InstalledAddon, PinnedBinary, StorageError, Store};
-use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve};
+use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve, resolve_transient};
 
 /// What the core needs from the platform. Implemented by each shell, and by a
 /// fake in tests.
@@ -1016,6 +1016,30 @@ impl Engine {
                     id: id.to_string(),
                     node,
                 })
+            }
+            // The host checked the capability and the duration. The nodes
+            // are checked as a header's; no text input in the wings.
+            Report::Transient {
+                leading,
+                trailing,
+                duration_ms,
+            } => {
+                let e = &self.addons[id];
+                let cx = TreeContext {
+                    strings: &e.validated.strings,
+                    chain: &self.chain_for(e),
+                    text_input_available: false,
+                    limits: self.settings.tree,
+                };
+                match resolve_transient(leading, trailing, &cx) {
+                    Ok((leading, trailing)) => self.platform.deliver(ShellMessage::Transient {
+                        id: id.to_string(),
+                        leading,
+                        trailing,
+                        duration_ms,
+                    }),
+                    Err(reason) => self.fail(id, Failure::BadTree(reason)),
+                }
             }
             Report::Log(line) => eprintln!("[{id}] {line}"),
             Report::Failed(failure) => self.fail(id, failure),

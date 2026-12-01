@@ -311,7 +311,7 @@ mod tests {
     #[test]
     fn builtin_catalog_has_the_spec_entries() {
         let c = Catalog::builtin();
-        assert_eq!(c.names().count(), 10);
+        assert_eq!(c.names().count(), 14);
         assert!(c.names().all(is_valid_name));
         assert!(c.get("storage.kv").unwrap().silent);
         assert!(c.get("ui.text-input").unwrap().silent);
