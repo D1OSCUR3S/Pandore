@@ -25,22 +25,32 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $page) {
-                Section {
-                    Label { Text(verbatim: L.text("shell.settings.page.notch")) } icon: { Image(systemName: "rectangle.topthird.inset.filled") }
-                        .tag(Page.notch)
-                    Label { Text(verbatim: L.text("shell.settings.page.wings")) } icon: { Image(systemName: "rectangle.split.3x1") }
-                        .tag(Page.wings)
-                    Label { Text(verbatim: L.text("shell.addons.title")) } icon: { Image(systemName: "square.grid.2x2") }
-                        .tag(Page.addons)
-                    Label { Text(verbatim: L.text("shell.store.title")) } icon: { Image(systemName: "shippingbox") }
-                        .tag(Page.store)
+            // Drawn rows, not a List: a sidebar List draws its selection and
+            // icons in the system accent, which `.tint` does not override.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    SidebarRow(page: .notch, current: $page) {
+                        Label { Text(verbatim: L.text("shell.settings.page.notch")) } icon: { Image(systemName: "rectangle.topthird.inset.filled") }
+                    }
+                    SidebarRow(page: .wings, current: $page) {
+                        Label { Text(verbatim: L.text("shell.settings.page.wings")) } icon: { Image(systemName: "rectangle.split.3x1") }
+                    }
+                    SidebarRow(page: .addons, current: $page) {
+                        Label { Text(verbatim: L.text("shell.addons.title")) } icon: { Image(systemName: "square.grid.2x2") }
+                    }
+                    SidebarRow(page: .store, current: $page) {
+                        Label { Text(verbatim: L.text("shell.store.title")) } icon: { Image(systemName: "shippingbox") }
+                    }
+                    sidebarAddons("shell.addons.section.bundled", model.addons.filter(\.bundled))
+                    sidebarAddons("shell.addons.section.imported", model.addons.filter { !$0.bundled })
                 }
-                sidebarAddons("shell.addons.section.bundled", model.addons.filter(\.bundled))
-                sidebarAddons("shell.addons.section.imported", model.addons.filter { !$0.bundled })
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+                // Just under the window buttons, not under the whole toolbar band.
+                .padding(.top, 40)
             }
+            .ignoresSafeArea(edges: .top)
             // Pure black, not the grey sidebar material.
-            .scrollContentBackground(.hidden)
             .background(Color.black)
             .safeAreaInset(edge: .bottom) { QuitButton(action: quit).padding(10) }
             .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 260)
@@ -65,8 +75,15 @@ struct SettingsView: View {
     @ViewBuilder
     private func sidebarAddons(_ key: String, _ addons: [AddonSummary]) -> some View {
         if !addons.isEmpty {
-            Section {
-                ForEach(addons) { addon in
+            Text(verbatim: L.text(key))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.top, 14)
+                .padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(addons) { addon in
+                SidebarRow(page: .addon(addon.id), current: $page) {
                     HStack {
                         Label { Text(verbatim: addon.name) } icon: { AddonIcon(addon: addon, size: 14) }
                         Spacer()
@@ -74,10 +91,7 @@ struct SettingsView: View {
                             .frame(width: 7, height: 7)
                             .accessibilityLabel(Text(verbatim: L.text(addon.state.key)))
                     }
-                    .tag(Page.addon(addon.id))
                 }
-            } header: {
-                Text(verbatim: L.text(key))
             }
         }
     }
@@ -162,6 +176,33 @@ private struct OpenTabCard: View {
         case ..<60: L.text("shell.settings.open.seconds", [("count", String(Int(s)))])
         default: L.text("shell.settings.open.minutes", [("count", String(Int(s / 60)))])
         }
+    }
+}
+
+/// One sidebar entry: bone text, an Aegean fill when selected, a faint bone
+/// fill on hover.
+private struct SidebarRow<Content: View>: View {
+    let page: SettingsView.Page
+    @Binding var current: SettingsView.Page?
+    @ViewBuilder let content: Content
+    @State private var hovering = false
+
+    private var selected: Bool { (current ?? .notch) == page }
+
+    var body: some View {
+        Button { current = page } label: {
+            content
+                .foregroundStyle(Color.bone)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(selected ? Color.aegean : Color.bone.opacity(hovering ? 0.08 : 0),
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
