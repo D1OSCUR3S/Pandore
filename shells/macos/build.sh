@@ -13,8 +13,8 @@ APP="$SHELL_DIR/build/Pandore.app"
 BRAND="$ROOT/docs/assets/brand"
 # Addons shipped inside the app (docs/DECISIONS.md, "macOS shell from Step 5").
 BUNDLED="notes metrics"
-# Native addons shipped inside the app too (DECISIONS.md, music and terminal bundled).
-BUNDLED_NATIVE="music terminal"
+# Native addons shipped inside the app too (DECISIONS.md, music, terminal and hud bundled).
+BUNDLED_NATIVE="music terminal hud"
 
 core() {
     echo "== core bridge (static library)"
@@ -53,13 +53,13 @@ native() {
     echo "== native addons"
     (cd "$ROOT" && cargo build --release --locked -p pandore-native-sdk -p pandore-terminal)
     # N-T12: a Swift native addon links the SDK's C ABI only, never the shell.
-    if grep -nE '^import (PandoreShell|PandoreShellCore)' "$ROOT"/addons-native/music/*.swift; then
-        echo "the music addon imports a shell module" >&2
+    if grep -nE '^import (PandoreShell|PandoreShellCore)' "$ROOT"/addons-native/music/*.swift "$ROOT"/addons-native/hud/*.swift; then
+        echo "a Swift native addon imports a shell module" >&2
         exit 1
     fi
     mkdir -p "$SHELL_DIR/build/module-cache"
     rm -rf "$NATIVE"
-    for name in terminal music; do
+    for name in terminal music hud; do
         src="$ROOT/addons-native/$name"
         mkdir -p "$NATIVE/$name/bin"
         cp "$src/manifest.toml" "$src/icon.svg" "$NATIVE/$name/"
@@ -70,6 +70,9 @@ native() {
     xcrun swiftc -O -swift-version 6 -module-cache-path "$SHELL_DIR/build/module-cache" \
         -I "$ROOT/addons-native/music/CPandoreNative" -L "$ROOT/target/release" \
         "$ROOT/addons-native/music/main.swift" -o "$NATIVE/music/bin/pandore-music"
+    xcrun swiftc -O -swift-version 6 -module-cache-path "$SHELL_DIR/build/module-cache" \
+        -I "$ROOT/addons-native/hud/CPandoreNative" -L "$ROOT/target/release" \
+        "$ROOT/addons-native/hud/main.swift" -o "$NATIVE/hud/bin/pandore-hud"
     # Now Playing fallback (DECISIONS.md exception, 2026-11-29).
     mkdir -p "$NATIVE/music/lib"
     xcrun clang -O2 -dynamiclib -fblocks -framework CoreFoundation \
@@ -133,6 +136,8 @@ test)
     echo "== Swift native addon"
     (cd "$ROOT" && PANDORE_MUSIC_PACKAGE="$NATIVE/music" \
         cargo test --locked -p pandore-native-tests --test swift_music -- --ignored)
+    (cd "$ROOT" && PANDORE_HUD_PACKAGE="$NATIVE/hud" \
+        cargo test --locked -p pandore-native-tests --test swift_hud -- --ignored)
     ;;
 native-archive)
     build

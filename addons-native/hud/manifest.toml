@@ -1,0 +1,27 @@
+manifest_version = 1
+id = "org.pandore.hud"
+version = "0.1.0"
+name = "addon.name"
+icon = "icon.svg"
+description = "addon.description"
+license = "MIT"
+tier = "native"
+api = ">=0.1.0, <0.2.0"
+
+[capabilities]
+required = [
+    { name = "input.media-keys", reason = "reason.media-keys" },
+    { name = "ui.transient", reason = "reason.transient" },
+    { name = "audio.volume", reason = "reason.volume" },
+]
+optional = [{ name = "display.brightness", reason = "reason.brightness" }]
+
+[[binaries]]
+os = "macos"
+arch = "arm64"
+path = "bin/pandore-hud"
+entry = "pandore-process-1"
+
+[localization]
+default_locale = "en"
+resources = "locales"
