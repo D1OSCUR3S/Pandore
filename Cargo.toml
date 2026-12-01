@@ -37,6 +37,10 @@ wasmi = { version = "=2.0.3", default-features = false, features = ["std", "vali
 wat = "=1.263.0"
 # Native tier only: setrlimit, kill and pseudo-terminals (N13, validated 2026-11-26).
 libc = "=0.2.191"
+# Addon sources (DECISIONS.md, "Addon sources"): artifact hash and .tar.gz unpacking.
+sha2 = "=0.11.3"
+tar = { version = "=0.4.46", default-features = false }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 
 # Decided: builds that run addons use opt-level 3. At "s" the first spike's fuel
 # test overflowed the host stack and aborted the process.

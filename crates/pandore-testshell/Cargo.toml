@@ -12,3 +12,5 @@ pandore-wasm.workspace = true
 pandore-native.workspace = true
 serde_json.workspace = true
 wat.workspace = true
+tar.workspace = true
+flate2.workspace = true
