@@ -30,8 +30,8 @@ Each step ends with a pull request to `main`.
    `shells/linux/` or `shells/windows/` is allowed only after that entry
    exists (CLAUDE.md, "Rules").
 3. **Core changes** of PORTING.md section 4 that the OS needs, with tests,
-   run on that OS. The CI job `core-windows` shows what still fails on
-   Windows (see "CI and releases" below).
+   run on that OS. Add the Windows tests to what `core-windows` runs
+   (see "CI and releases" below).
 4. **The shell**, PORTING.md section 3, with its build script (contract below).
 5. **Badges**: the OS entry in `crates/pandore-core/data/platforms.toml`.
 6. **Manual checks** by the owner (PORTING.md section 6).
@@ -97,9 +97,10 @@ decide it with the owner, like the toolkit.
 
 - `.github/workflows/ci.yml`, on every pull request:
   - `rust`: the core checks on Linux. Must stay green.
-  - `core-windows`: builds and tests the core on Windows. It is allowed to
-    fail (`continue-on-error`) until the Windows core changes of PORTING.md
-    section 4 are done. When it passes, remove `continue-on-error`.
+  - `core-windows`: builds and tests the core on Windows, without
+    `pandore-terminal` and `pandore-native-tests`. Must stay green. It passes
+    today, but the Windows core changes of PORTING.md section 4 are not done:
+    they have no Windows tests yet.
   - `shell-linux`, `shell-windows`: run `<script> test` once the script
     exists.
 - `.github/workflows/release.yml`, on a `vX.Y.Z` tag: builds macOS, Linux and

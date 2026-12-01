@@ -325,8 +325,8 @@ no longer exists.
   script each, `shells/linux/build.sh` and `shells/windows/build.ps1`, with the
   commands `build`, `test` and `package` (contract in `shells/README.md`).
   Their jobs are skipped until the script exists. A `core-windows` job builds
-  and tests the core on `windows-latest` and may fail until the Windows core
-  changes of `docs/PORTING.md` section 4 are done. The release publishes only
+  and tests the core on `windows-latest`, without `pandore-terminal` and
+  `pandore-native-tests`, and must pass. The release publishes only
   if every OS that has a script built. Decided by the owner on 2026-12-01.
 
 ### First spike code

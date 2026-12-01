@@ -15,9 +15,9 @@ Not started (Step 7). Start with [../README.md](../README.md), then
 
 ## Core and addons on Windows
 
-The core has never been built on Windows. The CI job `core-windows` builds and
-tests it there and is allowed to fail until this list is done
-(PORTING.md section 4):
+The CI job `core-windows` builds and tests the core on `windows-latest` and
+passes, without the terminal addon and `pandore-native-tests`. That does not
+cover this list, which is still to do (PORTING.md section 4):
 
 - `crates/pandore-native`: process group, kill, exit report and `setrlimit`
   are `cfg(unix)`. Windows needs a job object, and its own environment allow
@@ -28,8 +28,8 @@ tests it there and is allowed to fail until this list is done
 - `addons-native/terminal` depends on `libc` and a POSIX pseudo-terminal: port
   it to ConPTY, or ship no Windows binary. The CI job excludes it for now.
 
-When `core-windows` passes, remove its `continue-on-error` and its
-`--exclude pandore-terminal` in `.github/workflows/ci.yml`.
+When the terminal addon builds on Windows, remove `--exclude pandore-terminal`
+from `core-windows` in `.github/workflows/ci.yml`.
 
 ## Files to add
 
