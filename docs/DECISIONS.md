@@ -118,8 +118,13 @@ Decided by the owner on 2026-11-30.
   reference implementation. A change to a value is made in IDENTITY.md and in
   the macOS shell in the same change.
 - The notch surface is identical on every OS. The settings and confirmation
-  windows use each OS's native controls, fonts and accent color, with the
-  structure IDENTITY.md gives.
+  windows use each OS's native controls and fonts, with the structure
+  IDENTITY.md gives.
+- Colors come from the D1OSCUR3S palette everywhere (owner, 2026-12-01).
+  Backgrounds are pure black `#000000`, on the notch and in the windows. No
+  shell uses the OS accent color or the OS system colors. Pandore's accent is Aegean blue `#1E4A5F`.
+  The settings and confirmation windows are always dark, whatever the OS
+  appearance.
 
 ### Technology
 

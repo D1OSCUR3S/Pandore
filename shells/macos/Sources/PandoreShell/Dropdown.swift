@@ -43,7 +43,7 @@ struct Dropdown<Value: Hashable>: View {
         } label: {
             HStack(spacing: 7) {
                 if let icon = current?.icon {
-                    icon.foregroundStyle(Color.accentColor)
+                    icon.foregroundStyle(Color.bone)
                 }
                 Text(verbatim: current?.title ?? placeholder)
                     .lineLimit(1)
@@ -55,10 +55,10 @@ struct Dropdown<Value: Hashable>: View {
             .padding(.leading, 10)
             .padding(.trailing, 8)
             .padding(.vertical, 5)
-            .background(Color.primary.opacity(hovering ? 0.11 : 0.06),
+            .background(Color.bone.opacity(hovering ? 0.11 : 0.06),
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+                .strokeBorder(Color.bone.opacity(0.1), lineWidth: 0.5))
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .menuStyle(.button)

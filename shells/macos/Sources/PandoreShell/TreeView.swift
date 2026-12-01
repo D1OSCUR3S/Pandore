@@ -26,6 +26,8 @@ struct NodeView: View {
                 .accessibilityElement(children: .contain)
         case let .scroll(child):
             ScrollView(.vertical) { NodeView(node: child, cx: cx).frame(maxWidth: .infinity, alignment: .leading) }
+        case let .text(text, style) where style.color == .error:
+            Flagged(text: text).font(font(style)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         case let .text(text, style) where style.marquee:
             MarqueeText(text: text, font: font(style), color: color(style.color))
         case let .text(text, style):
@@ -81,9 +83,9 @@ struct NodeView: View {
 
     private func color(_ c: Node.TextColor) -> Color {
         switch c {
-        case .default: .primary
-        case .secondary: .secondary
-        case .error: Color(nsColor: .systemRed)
+        case .default: .bone
+        case .secondary: .warmGrey
+        case .error: .bone // the red mark is drawn by `Flagged`
         }
     }
 }
@@ -130,7 +132,7 @@ private struct TextInputView: View {
                 .overlay(alignment: .topLeading) {
                     if text.isEmpty {
                         // Lined up with the editor's own text inset.
-                        Text(verbatim: label).foregroundStyle(.white.opacity(0.35)).padding(.leading, 5)
+                        Text(verbatim: label).foregroundStyle(Color.bone.opacity(0.35)).padding(.leading, 5)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
@@ -164,8 +166,8 @@ private struct FieldBackground: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         content
-            .background(shape.fill(.white.opacity(0.08)))
-            .overlay(shape.strokeBorder(.white.opacity(focused ? 0.3 : 0.08), lineWidth: 1))
+            .background(shape.fill(Color.bone.opacity(0.08)))
+            .overlay(shape.strokeBorder(Color.bone.opacity(focused ? 0.3 : 0.08), lineWidth: 1))
             .animation(.easeOut(duration: 0.15), value: focused)
     }
 }
@@ -332,7 +334,7 @@ private struct IconButton: View {
                 .font(.system(size: prominent ? 16 : 12, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: side, height: side)
-                .background(Circle().fill(.white.opacity(prominent ? (hovering ? 0.28 : 0.2) : (hovering ? 0.14 : 0))))
+                .background(Circle().fill(Color.bone.opacity(prominent ? (hovering ? 0.28 : 0.2) : (hovering ? 0.14 : 0))))
                 .contentShape(Circle())
         }
         .buttonStyle(PressScale())
@@ -362,7 +364,7 @@ private struct TextButton: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .frame(maxWidth: inColumn ? .infinity : nil, alignment: .leading)
-                .background(shape.fill(.white.opacity(hovering ? 0.16 : 0.08)))
+                .background(shape.fill(Color.bone.opacity(hovering ? 0.16 : 0.08)))
                 .contentShape(shape)
         }
         .buttonStyle(PressScale(scale: inColumn ? 0.98 : 0.94))

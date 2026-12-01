@@ -67,7 +67,7 @@ struct WingsPage: View {
                     WingsPreview(chosen: $chosen, here: here)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
-                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(Color.bone.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Text(verbatim: L.text("shell.wings.hint")).font(.callout).foregroundStyle(.secondary)
                 }
                 .card()
@@ -204,7 +204,7 @@ private struct WingsPreview: View {
         HStack(spacing: gap) {
             ForEach([3, 2, 1], id: \.self) { slot(WingsPage.Slot(side: "left", n: $0)) }
             // The camera housing.
-            Capsule().fill(Color.white.opacity(0.12))
+            Capsule().fill(Color.bone.opacity(0.12))
                 .frame(width: 70, height: 6)
                 .padding(.horizontal, 10)
                 .accessibilityHidden(true)
@@ -224,25 +224,25 @@ private struct WingsPreview: View {
         return Button { chosen = s } label: {
             ZStack(alignment: .topTrailing) {
                 if let first = wings.first {
-                    shape.fill(Color.white.opacity(0.1))
+                    shape.fill(Color.bone.opacity(0.1))
                     AddonIcon(addon: first.addon, size: 14)
-                        .foregroundStyle(.white.opacity(first.wing.conditional ? 0.55 : 1))
+                        .foregroundStyle(Color.bone.opacity(first.wing.conditional ? 0.55 : 1))
                         .frame(width: d, height: d)
                     if wings.count > 1 {
                         Text(verbatim: "\(wings.count)")
                             .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.bone)
                             .padding(.horizontal, 3)
-                            .background(Capsule().fill(Color.accentColor))
+                            .background(Capsule().fill(Color.aegean))
                             .offset(x: 3, y: -3)
                     }
                 } else {
-                    shape.strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    shape.strokeBorder(Color.warmGrey, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                     Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.warmGrey)
                         .frame(width: d, height: d)
                 }
-                shape.strokeBorder(Color.accentColor, lineWidth: selected ? 2 : 0)
+                shape.strokeBorder(Color.bone, lineWidth: selected ? 2 : 0)
             }
             .frame(width: d, height: d)
             .contentShape(shape)

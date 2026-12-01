@@ -109,7 +109,7 @@ private struct SymbolTile: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: size * 0.42, weight: .medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.bone)
             .frame(width: size, height: size)
             .background(Color.black, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             .accessibilityHidden(true)
@@ -123,7 +123,7 @@ private struct OfficialTag: View {
             .font(.caption)
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
-            .background(Color.accentColor.opacity(0.15), in: Capsule())
+            .background(Color.aegean, in: Capsule())
     }
 }
 
@@ -180,7 +180,7 @@ private struct EntryRow: View {
                 .font(.callout)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(Color.secondary.opacity(0.15), in: Capsule())
+                .background(Color.warmGrey.opacity(0.15), in: Capsule())
         } else if installing {
             ProgressView().controlSize(.small)
         } else if !entry.installableHere {
@@ -259,7 +259,7 @@ private struct SourceRow: View {
         if source.fetching {
             Text(verbatim: L.text("shell.store.fetching")).font(.caption).foregroundStyle(.secondary)
         } else if let error = source.error {
-            Text(verbatim: L.text(error)).font(.caption).foregroundStyle(Color(nsColor: .systemOrange))
+            Flagged(text: L.text(error), color: .burntOchre, symbol: "exclamationmark.triangle.fill").font(.caption)
         } else if !source.enabled {
             Text(verbatim: L.text("shell.store.disabled")).font(.caption).foregroundStyle(.secondary)
         } else if let at = source.fetchedAt {

@@ -68,7 +68,7 @@ final class Terminals {
             self.node = node
             view = TerminalView(frame: CGRect(x: 0, y: 0, width: 520, height: Self.maxHeight), font: Self.font)
             view.nativeBackgroundColor = .black
-            view.nativeForegroundColor = .white
+            view.nativeForegroundColor = NSColor(Color.bone)
             view.terminalDelegate = self
         }
 
