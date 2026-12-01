@@ -33,7 +33,12 @@ has a `.sha256` file next to it to check the download.
 
 The app is signed ad hoc, not with a Developer ID, and is not notarized
 ([docs/DECISIONS.md](docs/DECISIONS.md)). macOS blocks it on first launch: open
-System Settings, Privacy & Security, and click "Open Anyway" for Pandore.
+System Settings, Privacy & Security, and click "Open Anyway" for Pandore. Or
+remove the quarantine flag from a terminal, then open the app again:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Pandore.app
+```
 
 ## Releasing
 
