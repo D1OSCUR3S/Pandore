@@ -414,6 +414,7 @@ impl IndexAddon {
                 })
                 .collect(),
             settings: Vec::new(),
+            wings: Vec::new(),
             default_locale: String::new(),
             resources: String::new(),
         }

@@ -76,6 +76,9 @@ pub struct InstalledAddon {
     /// `packages/<id>` and is deleted on uninstall.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<crate::sources::Origin>,
+    /// The manifest's default wing places were applied once.
+    #[serde(default)]
+    pub wings_placed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +93,9 @@ pub struct PinnedBinary {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CoreState {
     pub addons: BTreeMap<String, InstalledAddon>,
+    /// Where the user put each wing (docs/DECISIONS.md, "Wings").
+    #[serde(default)]
+    pub wings: Vec<crate::wings::Placement>,
 }
 
 #[derive(Clone, Debug)]

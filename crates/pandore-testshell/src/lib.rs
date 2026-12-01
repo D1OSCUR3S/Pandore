@@ -25,6 +25,7 @@ use pandore_core::services::{
     Signature,
 };
 use pandore_core::tree::ShellNode;
+use pandore_core::wings::ShownWings;
 use pandore_core::{Core, Platform, Settings, UserMessage};
 use pandore_native::{NativeRuntime, NativeSettings};
 use pandore_wasm::{WasmRuntime, WasmSettings};
@@ -463,6 +464,38 @@ impl Harness {
         })
     }
 
+    /// The first shown wings whose text (`render_wings`) `f` accepts.
+    pub fn wings_where(&self, f: impl Fn(&str) -> bool) -> String {
+        self.shell.wait("wings", |m| match m {
+            ShellMessage::Wings(w) => {
+                let text = render_wings(w);
+                f(&text).then_some(text)
+            }
+            _ => None,
+        })
+    }
+
+    pub fn set_wing_place(&self, id: &str, wing: &str, place: Option<&str>) {
+        self.core.send(ShellInput::SetWingPlace {
+            id: id.into(),
+            wing: wing.into(),
+            place: place.map(|p| p.parse().unwrap()),
+        });
+    }
+
+    /// Wing priority, first highest, as `(addon, wing)` pairs.
+    pub fn set_wing_order(&self, order: &[(&str, &str)]) {
+        self.core.send(ShellInput::SetWingOrder {
+            order: order
+                .iter()
+                .map(|(id, wing)| pandore_core::bus::WingRef {
+                    id: id.to_string(),
+                    wing: wing.to_string(),
+                })
+                .collect(),
+        });
+    }
+
     pub fn notice(&self, id: &str, key: &str) -> UserMessage {
         self.shell.wait(key, |m| match m {
             ShellMessage::Notice {
@@ -624,23 +657,29 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
         ShellNode::Icon { name } => out.push_str(&format!("{pad}icon {name:?}\n")),
         ShellNode::Wave { level } => out.push_str(&format!("{pad}wave {level}\n")),
         ShellNode::Spacer => out.push_str(&format!("{pad}spacer\n")),
-        ShellNode::Header {
-            leading,
-            trailing,
-            open_only,
-        } => {
-            out.push_str(&format!(
-                "{pad}header{}\n",
-                if *open_only { " open-only" } else { "" }
-            ));
-            for (side, list) in [("leading", leading), ("trailing", trailing)] {
-                out.push_str(&format!("{pad}  {side}\n"));
-                for c in list {
-                    line(c, depth + 2, out);
-                }
+        ShellNode::Wing { id, children } => {
+            out.push_str(&format!("{pad}wing {id}\n"));
+            for c in children {
+                line(c, depth + 1, out);
             }
         }
     }
+}
+
+/// The shown wings, one side per line from the notch outward: `left`, then
+/// `addon/wing size n` and its nodes, then `right` and the same.
+pub fn render_wings(wings: &ShownWings) -> String {
+    let mut out = String::new();
+    for (side, list) in [("left", &wings.left), ("right", &wings.right)] {
+        out.push_str(&format!("{side}\n"));
+        for w in list {
+            out.push_str(&format!("  {}/{} size {}\n", w.id, w.wing, w.size));
+            for c in &w.children {
+                line(c, 2, &mut out);
+            }
+        }
+    }
+    out
 }
 
 // ---- packages ----

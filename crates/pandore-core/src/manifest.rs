@@ -17,6 +17,7 @@ use crate::addon_settings::{
 };
 use crate::capabilities::{Arch, CapabilityEntry, Catalog, Os, check_scope, is_valid_name};
 use crate::l10n::AddonStrings;
+use crate::wings::{MAX_WINGS, WingDecl, WingPlace};
 
 /// File name of the manifest inside a package (docs/DECISIONS.md, "Addon
 /// specification").
@@ -71,6 +72,8 @@ pub struct Manifest {
     pub binaries: Vec<NativeBinary>,
     /// Settings the user can change, each with its default.
     pub settings: Vec<SettingDecl>,
+    /// What the addon can show beside the notch.
+    pub wings: Vec<WingDecl>,
     pub default_locale: String,
     pub resources: String,
 }
@@ -225,6 +228,7 @@ pub fn validate(
     }
     let binaries = t.binaries(&mut c);
     let settings = t.settings(&mut c);
+    let wings = t.wings(&mut c);
 
     let mut default_locale = None;
     let mut resources = None;
@@ -410,6 +414,9 @@ pub fn validate(
                     }
                 }
             }
+            for (i, w) in wings.iter().enumerate() {
+                keys.push((format!("wings[{i}].name"), &w.name));
+            }
             for (field, key) in keys {
                 if !strings.has_key(locale, key) {
                     c.push(issue(&field, "manifest.error.missing-string").with_param("key", key));
@@ -439,6 +446,7 @@ pub fn validate(
         entry_module,
         binaries,
         settings,
+        wings,
         default_locale: default_locale.unwrap(),
         resources: resources.unwrap(),
     };
@@ -701,6 +709,79 @@ impl<'a> Fields<'a> {
                 continue;
             }
             out.push(decl);
+        }
+        out
+    }
+
+    /// The valid `[[wings]]` entries: an `id`, a `name` key, a `size` of 1 to
+    /// 3 slots, `conditional`, and a `place` the wing fits in.
+    fn wings(&mut self, c: &mut Checker) -> Vec<WingDecl> {
+        let tables = self.tables(c, "wings").unwrap_or_default();
+        if tables.len() > MAX_WINGS {
+            c.push(issue("wings", "manifest.error.too-many-wings"));
+        }
+        let mut out: Vec<WingDecl> = Vec::new();
+        for (path, t) in tables {
+            let mut f = Fields::new(t, &path);
+            let id = f.string(c, "id", true);
+            let name = f.string(c, "name", true);
+            let size = match f.take("size") {
+                Some(toml::Value::Integer(n @ 1..=3)) => Some(*n as u8),
+                Some(_) => c.none(issue(
+                    &format!("{path}.size"),
+                    "manifest.error.invalid-wing-size",
+                )),
+                None => c.none(issue(
+                    &format!("{path}.size"),
+                    "manifest.error.missing-field",
+                )),
+            };
+            let conditional = match f.take("conditional") {
+                Some(toml::Value::Boolean(b)) => *b,
+                Some(_) => {
+                    c.push(issue(
+                        &format!("{path}.conditional"),
+                        "manifest.error.wrong-type",
+                    ));
+                    false
+                }
+                None => false,
+            };
+            let place = f.string(c, "place", false);
+            f.finish(c);
+            if let Some(id) = &id {
+                if !is_valid_setting_id(id) {
+                    c.push(issue(
+                        &format!("{path}.id"),
+                        "manifest.error.invalid-wing-id",
+                    ));
+                } else if out.iter().any(|w| &w.id == id) {
+                    c.push(issue(
+                        &format!("{path}.id"),
+                        "manifest.error.duplicate-wing",
+                    ));
+                }
+            }
+            let place = match place.map(|p| p.parse::<WingPlace>()) {
+                Some(Ok(p)) if size.is_none_or(|n| p.fits(n)) => Some(p),
+                Some(_) => {
+                    c.push(issue(
+                        &format!("{path}.place"),
+                        "manifest.error.invalid-wing-place",
+                    ));
+                    None
+                }
+                None => None,
+            };
+            if let (Some(id), Some(name), Some(size)) = (id, name, size) {
+                out.push(WingDecl {
+                    id,
+                    name,
+                    size,
+                    conditional,
+                    place,
+                });
+            }
         }
         out
     }

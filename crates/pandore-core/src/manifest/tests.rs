@@ -794,3 +794,82 @@ fn bad_settings_are_reported() {
         );
     }
 }
+
+const WINGS: &str = r#"
+[[wings]]
+id = "cover"
+name = "addon.name"
+size = 1
+place = "left-1"
+
+[[wings]]
+id = "load"
+name = "addon.name"
+size = 3
+conditional = true
+"#;
+
+#[test]
+fn wings_are_read() {
+    let m = check(&format!("{NOTES}{WINGS}")).unwrap().manifest;
+    assert_eq!(m.wings.len(), 2);
+    assert_eq!(m.wings[0].place, Some("left-1".parse().unwrap()));
+    assert!(!m.wings[0].conditional && m.wings[1].conditional);
+    assert_eq!(m.wings[1].size, 3);
+}
+
+#[test]
+fn bad_wings_are_reported() {
+    for (from, to, field, key) in [
+        (
+            "size = 3",
+            "size = 4",
+            "wings[1].size",
+            "manifest.error.invalid-wing-size",
+        ),
+        (
+            "size = 3",
+            "",
+            "wings[1].size",
+            "manifest.error.missing-field",
+        ),
+        (
+            "id = \"load\"",
+            "id = \"cover\"",
+            "wings[1].id",
+            "manifest.error.duplicate-wing",
+        ),
+        (
+            "id = \"load\"",
+            "id = \"Load\"",
+            "wings[1].id",
+            "manifest.error.invalid-wing-id",
+        ),
+        (
+            "place = \"left-1\"",
+            "place = \"top-1\"",
+            "wings[0].place",
+            "manifest.error.invalid-wing-place",
+        ),
+        (
+            "size = 3",
+            "size = 3\nplace = \"right-2\"",
+            "wings[1].place",
+            "manifest.error.invalid-wing-place",
+        ),
+        (
+            "name = \"addon.name\"\nsize = 1",
+            "name = \"nope\"\nsize = 1",
+            "wings[0].name",
+            "manifest.error.missing-string",
+        ),
+    ] {
+        let text = format!("{NOTES}{}", WINGS.replacen(from, to, 1));
+        let issues = check(&text).unwrap_err();
+        assert_eq!(
+            keys(&issues),
+            [(field.to_string(), key.to_string())],
+            "{from} -> {to}"
+        );
+    }
+}

@@ -14,7 +14,7 @@ use crate::addon_settings::{SettingKind, SettingOption, SettingValues, effective
 use crate::bus::{
     AddonEvent, AddonSender, AddonSummary, BinaryLine, ConfirmationAnswer, ConfirmationRequest,
     Decision, PermissionLine, SendError, SettingView, ShellInput, ShellMessage, WidgetEvent,
-    addon_queue,
+    WingRef, WingView, addon_queue,
 };
 use crate::capabilities::{Arch, CapabilityEntry, Catalog, Grants, Os, ProvidedSet, StaticTable};
 use crate::compatibility::{Badge, Local, badges};
@@ -26,7 +26,8 @@ use crate::manifest::{self, Manifest, Tier, Validated, host_api};
 use crate::runtime::{AddonContext, AddonInstance, AddonRuntime, Failure, Report, ReportSink};
 use crate::services::Services;
 use crate::storage::{CoreState, InstalledAddon, PinnedBinary, StorageError, Store};
-use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve, resolve_transient};
+use crate::tree::{ShellNode, TreeContext, TreeLimits, resolve, resolve_transient, split_wings};
+use crate::wings::{Available, Placement, ShownWings, WingPlace};
 
 mod store;
 
@@ -164,8 +165,10 @@ struct Live {
     generation: u64,
     sender: AddonSender,
     instance: Box<dyn AddonInstance>,
-    /// The last tree sent to the shell.
+    /// The last page sent to the shell, without its wings.
     tree: Option<ShellNode>,
+    /// The wings in the last tree, by wing id.
+    wings: BTreeMap<String, Vec<ShellNode>>,
 }
 
 struct Entry {
@@ -202,6 +205,8 @@ struct Engine {
     next_token: u64,
     next_generation: u64,
     store_state: store::StoreState,
+    /// The wings last sent to the shell.
+    shown_wings: ShownWings,
 }
 
 impl Engine {
@@ -236,11 +241,13 @@ impl Engine {
             next_token: 1,
             next_generation: 1,
             store_state: store::StoreState::default(),
+            shown_wings: ShownWings::default(),
         }
     }
 
     fn run(mut self, rx: Receiver<CoreMsg>) {
         self.launch();
+        self.update_wings();
         let tx = self.tx.clone();
         let every = self.settings.update_check;
         // Ends at the first send after the core is gone.
@@ -263,6 +270,7 @@ impl Engine {
                 CoreMsg::UpdateCheck => self.check_updates(),
                 CoreMsg::Shutdown => break,
             }
+            self.update_wings();
         }
         let live: Vec<String> = self
             .addons
@@ -506,6 +514,8 @@ impl Engine {
             ShellInput::Uninstall { id } => self.uninstall(&id),
             ShellInput::SetSetting { id, setting, value } => self.set_setting(&id, &setting, value),
             ShellInput::Widget { id, event } => self.widget(&id, event),
+            ShellInput::SetWingPlace { id, wing, place } => self.set_wing_place(&id, &wing, place),
+            ShellInput::SetWingOrder { order } => self.set_wing_order(order),
             other => self.store_input(other),
         }
     }
@@ -767,6 +777,11 @@ impl Engine {
                 signature: i.signature,
             }),
             origin: e.origin.clone(),
+            wings_placed: self
+                .persisted
+                .addons
+                .get(&id)
+                .is_some_and(|i| i.wings_placed),
         };
         self.persisted.addons.insert(id.clone(), installed);
         if !self.persist() {
@@ -887,6 +902,7 @@ impl Engine {
             eprintln!("pandore-core: {id}: cannot delete {}: {err}", dir.display());
         }
         self.persisted.addons.remove(id);
+        self.persisted.wings.retain(|p| p.addon != id);
         self.persist();
         self.addons.remove(id);
         self.platform
@@ -1040,6 +1056,7 @@ impl Engine {
                     sender,
                     instance,
                     tree: None,
+                    wings: BTreeMap::new(),
                 });
             }
             Err(err) => self.fail(id, Failure::Load(err)),
@@ -1104,11 +1121,14 @@ impl Engine {
                     strings: &e.validated.strings,
                     chain: &self.chain_for(e),
                     text_input_available: text_input,
+                    wings: &e.manifest.wings,
                     limits: self.settings.tree,
                 };
                 match resolve(&node, &cx) {
                     Ok(tree) => {
+                        let (tree, wings) = split_wings(tree);
                         let live = self.addons.get_mut(id).unwrap().live.as_mut().unwrap();
+                        live.wings = wings;
                         if live.tree.as_ref() == Some(&tree) {
                             return;
                         }
@@ -1145,6 +1165,7 @@ impl Engine {
                     strings: &e.validated.strings,
                     chain: &self.chain_for(e),
                     text_input_available: false,
+                    wings: &[],
                     limits: self.settings.tree,
                 };
                 match resolve_transient(leading, trailing, &cx) {
@@ -1266,6 +1287,167 @@ impl Engine {
             .collect()
     }
 
+    fn wing_views(&self, id: &str, e: &Entry) -> Vec<WingView> {
+        e.manifest
+            .wings
+            .iter()
+            .map(|w| WingView {
+                id: w.id.clone(),
+                name: self.text(e, &w.name),
+                size: w.size,
+                conditional: w.conditional,
+                place: self
+                    .persisted
+                    .wings
+                    .iter()
+                    .find(|p| p.addon == id && p.wing == w.id)
+                    .map(|p| p.place),
+                priority: self
+                    .persisted
+                    .wings
+                    .iter()
+                    .position(|p| p.addon == id && p.wing == w.id),
+            })
+            .collect()
+    }
+
+    // ---- wings ----
+
+    fn wing_decl(&self, addon: &str, wing: &str) -> Option<crate::wings::WingDecl> {
+        let e = self.addons.get(addon)?;
+        e.manifest.wings.iter().find(|w| w.id == wing).cloned()
+    }
+
+    /// Puts a wing where the user chose, if it fits there.
+    fn set_wing_place(&mut self, id: &str, wing: &str, place: Option<WingPlace>) {
+        if !self.persisted.addons.contains_key(id) {
+            return;
+        }
+        let Some(decl) = self.wing_decl(id, wing) else {
+            return;
+        };
+        if let Some(place) = place {
+            let decls = |a: &str, w: &str| self.wing_decl(a, w);
+            if !crate::wings::can_place(&self.persisted.wings, &decls, id, &decl, place) {
+                return;
+            }
+        }
+        let before = self.persisted.wings.clone();
+        let at = self
+            .persisted
+            .wings
+            .iter()
+            .position(|p| p.addon == id && p.wing == wing);
+        match (at, place) {
+            // A moved wing keeps its priority; a new one comes last.
+            (Some(i), Some(place)) => self.persisted.wings[i].place = place,
+            (Some(i), None) => {
+                self.persisted.wings.remove(i);
+            }
+            (None, Some(place)) => self.persisted.wings.push(Placement {
+                addon: id.to_string(),
+                wing: wing.to_string(),
+                place,
+            }),
+            (None, None) => return,
+        }
+        if !self.persist() {
+            self.persisted.wings = before;
+        }
+        self.publish();
+    }
+
+    /// Sets the priority of the placed wings: first in `order` wins a shared
+    /// slot. Placed wings missing from `order` keep their order, after it.
+    fn set_wing_order(&mut self, order: Vec<WingRef>) {
+        let rank = |p: &Placement| {
+            order
+                .iter()
+                .position(|r| r.id == p.addon && r.wing == p.wing)
+                .unwrap_or(usize::MAX)
+        };
+        let before = self.persisted.wings.clone();
+        // A stable sort keeps the relative order of the unranked ones.
+        self.persisted.wings.sort_by_key(rank);
+        if self.persisted.wings == before {
+            return;
+        }
+        if !self.persist() {
+            self.persisted.wings = before;
+        }
+        self.publish();
+    }
+
+    /// Applies default places once per installed addon, forgets places of
+    /// addons and wings that are gone, then sends the shown wings if they
+    /// changed. Runs after every core message.
+    fn update_wings(&mut self) {
+        let mut changed = false;
+        let addons = &self.addons;
+        let installed = &self.persisted.addons;
+        let before = self.persisted.wings.len();
+        // An addon whose package is unreadable keeps its places.
+        self.persisted.wings.retain(|p| {
+            installed.contains_key(&p.addon)
+                && addons
+                    .get(&p.addon)
+                    .is_none_or(|e| e.manifest.wings.iter().any(|w| w.id == p.wing))
+        });
+        changed |= self.persisted.wings.len() != before;
+        let unplaced: Vec<String> = installed
+            .iter()
+            .filter(|(id, i)| !i.wings_placed && addons.contains_key(*id))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in unplaced {
+            let decls: Vec<_> = self.addons[&id].manifest.wings.clone();
+            for d in decls {
+                let Some(place) = d.place else { continue };
+                let lookup = |a: &str, w: &str| self.wing_decl(a, w);
+                let taken = self
+                    .persisted
+                    .wings
+                    .iter()
+                    .any(|p| p.addon == id && p.wing == d.id);
+                if !taken && crate::wings::can_place(&self.persisted.wings, &lookup, &id, &d, place)
+                {
+                    self.persisted.wings.push(Placement {
+                        addon: id.clone(),
+                        wing: d.id.clone(),
+                        place,
+                    });
+                }
+            }
+            self.persisted.addons.get_mut(&id).unwrap().wings_placed = true;
+            changed = true;
+        }
+        if changed {
+            self.persist();
+            self.publish();
+        }
+
+        // The stored order is the user's priority.
+        let placements = self.persisted.wings.clone();
+        let mut available = BTreeMap::new();
+        for (id, e) in &self.addons {
+            let live = e.live.as_ref();
+            for d in &e.manifest.wings {
+                available.insert(
+                    (id.clone(), d.id.clone()),
+                    Available {
+                        decl: d,
+                        nodes: live.and_then(|l| l.wings.get(&d.id)),
+                    },
+                );
+            }
+        }
+        let shown = crate::wings::layout(&placements, &available);
+        if shown != self.shown_wings {
+            self.shown_wings = shown.clone();
+            self.platform.deliver(ShellMessage::Wings(shown));
+        }
+    }
+
     fn notice(&self, id: Option<&str>, message: UserMessage) {
         self.platform.deliver(ShellMessage::Notice {
             id: id.map(str::to_string),
@@ -1290,6 +1472,11 @@ impl Engine {
                 badges: e.badges.clone(),
                 settings: if self.persisted.addons.contains_key(id) {
                     self.setting_views(e)
+                } else {
+                    Vec::new()
+                },
+                wings: if self.persisted.addons.contains_key(id) {
+                    self.wing_views(id, e)
                 } else {
                     Vec::new()
                 },

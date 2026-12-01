@@ -62,7 +62,7 @@ fn notes_edit_copy_and_survive_a_restart() {
 }
 
 #[test]
-fn notes_pin_shows_beside_the_housing_and_delete_asks_twice() {
+fn notes_pin_shows_in_a_wing_and_delete_asks_twice() {
     let h = Harness::start(Options::default());
     h.install(&addon_package("notes"));
     h.tree(NOTES);
@@ -72,12 +72,14 @@ fn notes_pin_shows_beside_the_housing_and_delete_asks_twice() {
     h.tree(NOTES);
     h.press(NOTES, "pin");
     let t = h.tree(NOTES);
-    assert!(
-        t.contains("header\n    leading\n      image \"pin.svg\""),
-        "{t}"
-    );
-    assert!(t.contains("text \"Call Sam\" marquee"), "{t}");
+    assert!(!t.contains("pin.svg"), "the page has no wing: {t}");
     assert!(t.contains("button #pin \"Unpin\" icon Unpin"), "{t}");
+    // The manifest places it on the right, from slot 2; alone, it moves to slot 1.
+    let w = h.wings_where(|w| w.contains("pinned"));
+    assert_eq!(
+        w,
+        "left\nright\n  org.pandore.notes/pinned size 2\n    image \"pin.svg\" size 14\n    text \"Call Sam\" marquee\n"
+    );
 
     // A newer note goes on top; the pinned one stays first in the list.
     h.press(NOTES, "back");
@@ -110,7 +112,7 @@ fn notes_pin_shows_beside_the_housing_and_delete_asks_twice() {
     assert!(t.contains("#editor"), "{t}");
     h.press(NOTES, "delete");
     let t = h.tree(NOTES);
-    assert!(!t.contains("header"), "{t}");
+    h.wings_where(|w| w == "left\nright\n");
     assert!(t.contains("button #note-0 \"Later\""), "{t}");
     assert!(t.contains("text \"1\" secondary"), "{t}");
 }
@@ -169,7 +171,7 @@ fn metrics_sample_on_a_timer() {
     );
     assert_eq!(
         h.tree(METRICS),
-        "column\n  header\n    leading\n      image data 760 bytes size 20\n    trailing\n      image data 744 bytes size 20\n  column\n    row\n      image data 376 bytes size 22\n      text \"25%\" large bold\n      spacer\n      text \"Processor\" small secondary\n    wave 0.25\n  column\n    row\n      image data 360 bytes size 22\n      text \"25%\" large bold\n      spacer\n      text \"Memory\" small secondary\n    wave 0.25\n"
+        "column\n  column\n    row\n      image data 376 bytes size 22\n      text \"25%\" large bold\n      spacer\n      text \"Processor\" small secondary\n    wave 0.25\n  column\n    row\n      image data 360 bytes size 22\n      text \"25%\" large bold\n      spacer\n      text \"Memory\" small secondary\n    wave 0.25\n"
     );
     assert_eq!(
         h.shell.metrics.asked.lock().unwrap()[0],
@@ -182,13 +184,40 @@ fn metrics_sample_on_a_timer() {
 }
 
 #[test]
-fn metrics_settings_hide_the_rings() {
+fn metrics_wings_show_above_the_threshold() {
     let h = Harness::start(Options::default());
-    *h.shell.metrics.sample.lock().unwrap() = sample(0.25, 4, 16);
+    *h.shell.metrics.sample.lock().unwrap() = sample(0.9, 4, 16);
     h.install(&addon_package("metrics"));
-    assert!(h.tree(METRICS).contains("header"));
-    h.set_setting(METRICS, "beside-notch", serde_json::json!(false));
-    h.tree_where(METRICS, |t| !t.contains("header"));
+    // Processor at 90 %, memory at 25 %: only the processor wing, placed at
+    // left-2 by the manifest, shown next to the notch.
+    h.wings_where(|w| {
+        w == "left\n  org.pandore.metrics/cpu size 1\n    image data 760 bytes size 20\nright\n"
+    });
+    // The user moves it.
+    h.set_wing_place(METRICS, "cpu", Some("right-3"));
+    h.wings_where(|w| w.starts_with("left\nright\n  org.pandore.metrics/cpu"));
+    // A higher threshold hides it.
+    h.set_setting(METRICS, "alert", serde_json::json!(95));
+    h.wings_where(|w| w == "left\nright\n");
+}
+
+#[test]
+fn the_user_orders_conditional_wings_on_a_shared_slot() {
+    let h = Harness::start(Options::default());
+    *h.shell.metrics.sample.lock().unwrap() = sample(0.9, 15, 16);
+    h.install(&addon_package("metrics"));
+    h.wings_where(|w| w.contains("metrics/cpu") && w.contains("metrics/memory"));
+    // Both on the same slot: the earlier one in the order shows.
+    h.set_wing_place(METRICS, "cpu", Some("right-1"));
+    h.set_wing_place(METRICS, "memory", Some("right-1"));
+    h.wings_where(|w| w.contains("metrics/cpu") && !w.contains("metrics/memory"));
+    h.set_wing_order(&[(METRICS, "memory"), (METRICS, "cpu")]);
+    h.wings_where(|w| w.contains("metrics/memory") && !w.contains("metrics/cpu"));
+    // A move keeps the priority: away, both show; back, memory still wins.
+    h.set_wing_place(METRICS, "cpu", Some("right-2"));
+    h.wings_where(|w| w.contains("metrics/memory") && w.contains("metrics/cpu"));
+    h.set_wing_place(METRICS, "cpu", Some("right-1"));
+    h.wings_where(|w| w.contains("metrics/memory") && !w.contains("metrics/cpu"));
 }
 
 #[test]

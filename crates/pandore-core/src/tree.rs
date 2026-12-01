@@ -2,13 +2,14 @@
 //! resolved form for the shell. The addon sends the whole tree on each render;
 //! every node that sends events has an `id`, unique in the tree (decided).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 
 use crate::UserMessage;
 use crate::l10n::AddonStrings;
+use crate::wings::WingDecl;
 
 /// A visible string: an addon string key, or text produced at runtime. Exactly
 /// one of the two (Q4).
@@ -173,17 +174,13 @@ pub enum Node {
     },
     /// A struct variant so that unknown fields are refused, like every other node.
     Spacer {},
-    /// What goes on either side of the camera housing, in the top band of the
-    /// panel: `leading` on the left, `trailing` on the right. At most one, and
-    /// only as a direct child of a root `column`. `open_only`: shown only in
-    /// the open panel, so the closed notch gets no wings for it.
-    Header {
+    /// One declared wing, shown beside the notch where the user placed it,
+    /// apart from the page. Only as a direct child of a root `column`, each
+    /// `id` once. Its children are laid out as a row and send no events.
+    Wing {
+        id: String,
         #[serde(default)]
-        leading: Vec<Node>,
-        #[serde(default)]
-        trailing: Vec<Node>,
-        #[serde(default)]
-        open_only: bool,
+        children: Vec<Node>,
     },
 }
 
@@ -242,10 +239,10 @@ pub enum ShellNode {
         active: bool,
     },
     Spacer,
-    Header {
-        leading: Vec<ShellNode>,
-        trailing: Vec<ShellNode>,
-        open_only: bool,
+    /// Split from the page by the core before the tree reaches the shell.
+    Wing {
+        id: String,
+        children: Vec<ShellNode>,
     },
 }
 
@@ -258,48 +255,65 @@ pub struct TreeContext<'a> {
     pub chain: &'a [String],
     /// Whether `ui.text-input` is declared, granted and provided.
     pub text_input_available: bool,
+    /// The wings the manifest declares.
+    pub wings: &'a [WingDecl],
     pub limits: TreeLimits,
 }
 
 /// Checks the tree and resolves its labels. A bad tree is the addon's failure.
 pub fn resolve(node: &Node, cx: &TreeContext) -> Result<ShellNode, UserMessage> {
-    let mut walk = Walk {
-        ids: BTreeSet::new(),
-        nodes: 0,
-        header: false,
-    };
+    let mut walk = Walk::default();
     resolve_node(node, cx, &mut walk, 1)
 }
 
-/// Checks the nodes of a `transient_show` as a header's and resolves them.
+/// Checks the nodes of a `transient_show` as a wing's and resolves them.
 pub fn resolve_transient(
     leading: Vec<Node>,
     trailing: Vec<Node>,
     cx: &TreeContext,
 ) -> Result<(Vec<ShellNode>, Vec<ShellNode>), UserMessage> {
-    let root = Node::Column {
-        children: vec![Node::Header {
-            leading,
-            trailing,
-            open_only: false,
-        }],
+    let mut walk = Walk {
+        in_wing: true,
+        ..Walk::default()
     };
-    match resolve(&root, cx)? {
-        ShellNode::Column { mut children } => match children.pop() {
-            Some(ShellNode::Header {
-                leading, trailing, ..
-            }) => Ok((leading, trailing)),
-            _ => unreachable!("a root column with one header"),
-        },
-        _ => unreachable!("a root column"),
-    }
+    let mut side = |list: &[Node]| {
+        list.iter()
+            .map(|c| resolve_node(c, cx, &mut walk, 2))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    Ok((side(&leading)?, side(&trailing)?))
 }
 
+/// Takes the `wing` nodes out of a resolved root column: the page, and each
+/// wing's children by wing id.
+pub fn split_wings(tree: ShellNode) -> (ShellNode, BTreeMap<String, Vec<ShellNode>>) {
+    let mut wings = BTreeMap::new();
+    let page = match tree {
+        ShellNode::Column { children } => ShellNode::Column {
+            children: children
+                .into_iter()
+                .filter_map(|c| match c {
+                    ShellNode::Wing { id, children } => {
+                        wings.insert(id, children);
+                        None
+                    }
+                    other => Some(other),
+                })
+                .collect(),
+        },
+        other => other,
+    };
+    (page, wings)
+}
+
+#[derive(Default)]
 struct Walk {
     ids: BTreeSet<String>,
     nodes: usize,
-    /// A header was seen.
-    header: bool,
+    /// The wing ids seen.
+    wings: BTreeSet<String>,
+    /// Inside a wing, where nodes send no events.
+    in_wing: bool,
 }
 
 fn resolve_node(
@@ -333,35 +347,43 @@ fn resolve_node(
             .map(|c| resolve_node(c, cx, walk, depth + 1))
             .collect::<Result<Vec<_>, _>>()
     };
-    // A header is resolved where it is allowed, among the root column's
+    // A wing is resolved where it is allowed, among the root column's
     // children, below; anywhere else it is refused.
-    if matches!(node, Node::Header { .. }) {
-        return Err(UserMessage::new("tree.error.header-misplaced"));
+    if matches!(node, Node::Wing { .. }) {
+        return Err(UserMessage::new("tree.error.wing-misplaced"));
+    }
+    if walk.in_wing
+        && matches!(
+            node,
+            Node::Button { .. } | Node::TextInput { .. } | Node::Terminal { .. }
+        )
+    {
+        return Err(UserMessage::new("tree.error.events-in-wing"));
     }
     Ok(match node {
         Node::Column { children: c } if depth == 1 => ShellNode::Column {
             children: c
                 .iter()
                 .map(|child| match child {
-                    Node::Header {
-                        leading,
-                        trailing,
-                        open_only,
-                    } => {
-                        if std::mem::replace(&mut walk.header, true) {
-                            return Err(UserMessage::new("tree.error.header-misplaced"));
+                    Node::Wing { id, children: wc } => {
+                        if !cx.wings.iter().any(|w| &w.id == id) {
+                            return Err(UserMessage::new("tree.error.unknown-wing").with("id", id));
+                        }
+                        if !walk.wings.insert(id.clone()) {
+                            return Err(
+                                UserMessage::new("tree.error.duplicate-wing").with("id", id)
+                            );
                         }
                         walk.nodes += 1;
-                        // The header is one level, its children the next.
-                        let side = |list: &[Node], walk: &mut Walk| {
-                            list.iter()
-                                .map(|c| resolve_node(c, cx, walk, depth + 2))
-                                .collect::<Result<Vec<_>, _>>()
-                        };
-                        Ok(ShellNode::Header {
-                            leading: side(leading, walk)?,
-                            trailing: side(trailing, walk)?,
-                            open_only: *open_only,
+                        walk.in_wing = true;
+                        let children = wc
+                            .iter()
+                            .map(|c| resolve_node(c, cx, walk, depth + 2))
+                            .collect::<Result<Vec<_>, _>>();
+                        walk.in_wing = false;
+                        Ok(ShellNode::Wing {
+                            id: id.clone(),
+                            children: children?,
                         })
                     }
                     other => resolve_node(other, cx, walk, depth + 1),
@@ -461,7 +483,7 @@ fn resolve_node(
         }
         Node::Icon { name } => ShellNode::Icon { name: *name },
         Node::Spacer {} => ShellNode::Spacer,
-        Node::Header { .. } => unreachable!("refused above"),
+        Node::Wing { .. } => unreachable!("refused above"),
     })
 }
 
@@ -496,9 +518,6 @@ impl ShellNode {
                 children.iter().any(|c| c.has_id(wanted))
             }
             ShellNode::Scroll { child } => child.has_id(wanted),
-            ShellNode::Header {
-                leading, trailing, ..
-            } => leading.iter().chain(trailing).any(|c| c.has_id(wanted)),
             ShellNode::Button { id, .. }
             | ShellNode::TextInput { id, .. }
             | ShellNode::Terminal { id } => id == wanted,
@@ -521,6 +540,7 @@ mod tests {
             strings,
             chain: CHAIN.get_or_init(|| vec!["en".into()]),
             text_input_available: text_input,
+            wings: &[],
             limits: TreeLimits {
                 max_encoded_bytes: 0,
                 max_nodes: 6,
@@ -541,7 +561,7 @@ mod tests {
     }
 
     #[test]
-    fn a_transient_is_checked_as_a_header() {
+    fn a_transient_is_checked_as_a_wing() {
         let s = strings();
         let nodes = |json: &str| serde_json::from_str::<Vec<Node>>(json).unwrap();
         let (leading, trailing) = resolve_transient(
@@ -552,8 +572,23 @@ mod tests {
         .unwrap();
         assert_eq!(serde_json::to_value(&leading[0]).unwrap()["name"], "volume");
         assert_eq!(trailing, vec![ShellNode::Meter { value: 0.81 }]);
-        // No header inside it, and the usual node rules hold.
-        assert!(resolve_transient(nodes(r#"[{"type":"header"}]"#), vec![], &cx(&s, true)).is_err());
+        // No wing or button inside it, and the usual node rules hold.
+        assert!(
+            resolve_transient(
+                nodes(r#"[{"type":"wing","id":"w"}]"#),
+                vec![],
+                &cx(&s, true)
+            )
+            .is_err()
+        );
+        assert!(
+            resolve_transient(
+                nodes(r#"[{"type":"button","id":"b","label":{"value":"x"}}]"#),
+                vec![],
+                &cx(&s, true)
+            )
+            .is_err()
+        );
         assert!(
             resolve_transient(
                 nodes(r#"[{"type":"meter","value":2}]"#),
@@ -767,52 +802,46 @@ mod tests {
     }
 
     #[test]
-    fn a_header_is_allowed_once_at_the_top_of_the_root_column() {
+    fn wings_are_declared_once_at_the_top_of_the_root_column() {
         let s = strings();
         let mut c = cx(&s, true);
         c.limits.max_nodes = 20;
-        let header = r#"{"type":"header","leading":[{"type":"text","text":{"key":"title"}}],"trailing":[{"type":"button","id":"inc","label":{"key":"add"}}]}"#;
+        let decls = [crate::wings::WingDecl {
+            id: "w".into(),
+            name: "title".into(),
+            size: 1,
+            conditional: false,
+            place: None,
+        }];
+        c.wings = &decls;
+        let wing =
+            r#"{"type":"wing","id":"w","children":[{"type":"text","text":{"key":"title"}}]}"#;
         let ok = parse(&format!(
-            r#"{{"type":"column","children":[{header},{{"type":"spacer"}}]}}"#
+            r#"{{"type":"column","children":[{wing},{{"type":"spacer"}}]}}"#
         ));
-        let out = resolve(&ok, &c).unwrap();
+        let (page, wings) = split_wings(resolve(&ok, &c).unwrap());
         assert_eq!(
-            serde_json::to_value(&out).unwrap()["children"][0],
-            serde_json::json!({"type":"header",
-                "leading":[{"type":"text","text":"Counter","size":"normal","weight":"normal","monospace":false,"color":"default","marquee":false}],
-                "trailing":[{"type":"button","id":"inc","label":"Add one"}],
-                "open_only":false})
+            page,
+            ShellNode::Column {
+                children: vec![ShellNode::Spacer]
+            }
         );
-        assert!(out.has_id("inc"));
-        let empty = parse(r#"{"type":"column","children":[{"type":"header"}]}"#);
-        assert!(resolve(&empty, &c).is_ok(), "both sides are optional");
-        let open = parse(r#"{"type":"column","children":[{"type":"header","open_only":true}]}"#);
         assert_eq!(
-            serde_json::to_value(resolve(&open, &c).unwrap()).unwrap()["children"][0]["open_only"],
-            true
+            serde_json::to_value(&wings["w"]).unwrap(),
+            serde_json::json!([{"type":"text","text":"Counter","size":"normal","weight":"normal","monospace":false,"color":"default","marquee":false}])
         );
-        for bad in [
-            header.to_string(),
-            format!(r#"{{"type":"row","children":[{header}]}}"#),
-            format!(
-                r#"{{"type":"column","children":[{{"type":"column","children":[{header}]}}]}}"#
+        for (bad, key) in [
+            (wing.to_string(), "tree.error.wing-misplaced"),
+            (format!(r#"{{"type":"row","children":[{wing}]}}"#), "tree.error.wing-misplaced"),
+            (format!(r#"{{"type":"column","children":[{wing},{wing}]}}"#), "tree.error.duplicate-wing"),
+            (r#"{"type":"column","children":[{"type":"wing","id":"x"}]}"#.into(), "tree.error.unknown-wing"),
+            (
+                r#"{"type":"column","children":[{"type":"wing","id":"w","children":[{"type":"button","id":"b","label":{"value":"x"}}]}]}"#.into(),
+                "tree.error.events-in-wing",
             ),
-            format!(r#"{{"type":"column","children":[{header},{header}]}}"#),
-            format!(r#"{{"type":"column","children":[{{"type":"header","leading":[{header}]}}]}}"#),
         ] {
-            assert_eq!(
-                resolve(&parse(&bad), &c).unwrap_err().key,
-                "tree.error.header-misplaced",
-                "{bad}"
-            );
+            assert_eq!(resolve(&parse(&bad), &c).unwrap_err().key, key, "{bad}");
         }
-        let dup = format!(
-            r#"{{"type":"column","children":[{header},{{"type":"button","id":"inc","label":{{"value":"x"}}}}]}}"#
-        );
-        assert_eq!(
-            resolve(&parse(&dup), &c).unwrap_err().key,
-            "tree.error.duplicate-id"
-        );
     }
 
     #[test]

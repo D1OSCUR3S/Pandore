@@ -272,6 +272,25 @@ pub enum ShellInput {
         check: bool,
         auto_update: bool,
     },
+    /// Puts wing `wing` of addon `id` at `place` (`left-1` to `right-3`), or
+    /// nowhere.
+    SetWingPlace {
+        id: String,
+        wing: String,
+        place: Option<crate::wings::WingPlace>,
+    },
+    /// The priority of the placed wings, first highest: it decides which
+    /// conditional wing shows when two share a slot.
+    SetWingOrder {
+        order: Vec<WingRef>,
+    },
+}
+
+/// Wing `wing` of addon `id`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct WingRef {
+    pub id: String,
+    pub wing: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -437,6 +456,20 @@ pub struct AddonSummary {
     pub badges: BTreeMap<Os, Badge>,
     /// Installed addons: their declared settings with current values.
     pub settings: Vec<SettingView>,
+    /// Installed addons: their declared wings, where the user put them.
+    pub wings: Vec<WingView>,
+}
+
+/// One declared wing on the Wings settings page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct WingView {
+    pub id: String,
+    pub name: String,
+    pub size: u8,
+    pub conditional: bool,
+    pub place: Option<crate::wings::WingPlace>,
+    /// Placed wings only: rank among all placed wings, 0 first.
+    pub priority: Option<usize>,
 }
 
 /// One setting as the shell draws it: titles resolved, `kind` flattened.
@@ -474,8 +507,10 @@ pub enum ShellMessage {
         id: String,
         node: String,
     },
-    /// Nodes of addon `id` for the closed notch wings, shown for
-    /// `duration_ms` in place of the selected addon's header.
+    /// The wings to draw beside the notch, sent when they change.
+    Wings(crate::wings::ShownWings),
+    /// Nodes of addon `id` shown beside the closed notch for `duration_ms`,
+    /// in place of every wing.
     Transient {
         id: String,
         leading: Vec<ShellNode>,
