@@ -259,6 +259,19 @@ pub enum ShellInput {
         source: String,
         id: String,
     },
+    /// Updates an addon installed from a source to the newer version that
+    /// source lists. Applied at once when it asks for nothing new, else
+    /// through the confirmation.
+    StoreUpdate {
+        id: String,
+    },
+    /// `check`: fetch the sources of installed addons at launch and every
+    /// few hours. `auto_update`: install updates that ask for nothing new
+    /// without asking.
+    StoreSetUpdates {
+        check: bool,
+        auto_update: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -335,6 +348,8 @@ pub struct ConfirmationRequest {
     pub quarantine_notice: Option<UserMessage>,
     /// Installed from an addon source: which one. `None` for a folder import.
     pub origin: Option<OriginView>,
+    /// An update of an installed addon: the version installed now.
+    pub update_from: Option<String>,
 }
 
 /// The source an addon comes from, for the confirmation and the addon page.
@@ -359,6 +374,8 @@ pub struct StoreView {
     pub entries: Vec<StoreEntry>,
     /// Downloads in progress: `(source, id)`.
     pub installing: Vec<(String, String)>,
+    pub check_updates: bool,
+    pub auto_update: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -394,6 +411,13 @@ pub struct StoreEntry {
     /// cannot install over it.
     pub installed: bool,
     pub installed_from: Option<String>,
+    /// The installed version, when installed.
+    pub installed_version: Option<String>,
+    /// This entry is a newer version of the addon installed from this source.
+    pub update: bool,
+    /// That update adds or widens a capability, or changes the tier: it
+    /// needs the user's confirmation.
+    pub update_asks: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

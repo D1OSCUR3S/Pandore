@@ -113,18 +113,57 @@ impl Source {
     }
 }
 
-/// `sources.json`: the user's sources.
+/// `sources.json`: the user's sources and update choices.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourcesState {
     pub sources: Vec<Source>,
+    /// Fetch the sources of installed addons at launch and every few hours,
+    /// to find updates. On by default.
+    #[serde(default = "default_true")]
+    pub check_updates: bool,
+    /// Install an update without asking when it asks for nothing new. Off by
+    /// default.
+    #[serde(default)]
+    pub auto_update: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for SourcesState {
     fn default() -> Self {
         SourcesState {
             sources: vec![Source::official()],
+            check_updates: true,
+            auto_update: false,
         }
     }
+}
+
+/// Capability names with their sorted scope.
+pub type CapabilitySet = BTreeSet<(String, Option<Vec<String>>)>;
+
+/// What an addon may do: its tier and every capability with its scope,
+/// required and optional apart. An update that keeps all of it asks for
+/// nothing new.
+pub fn permissions(
+    tier: Tier,
+    required: &[CapabilityEntry],
+    optional: &[CapabilityEntry],
+) -> (Tier, CapabilitySet, CapabilitySet) {
+    let set = |l: &[CapabilityEntry]| {
+        l.iter()
+            .map(|c| {
+                let mut scope = c.scope.clone();
+                if let Some(s) = &mut scope {
+                    s.sort();
+                }
+                (c.name.clone(), scope)
+            })
+            .collect()
+    };
+    (tier, set(required), set(optional))
 }
 
 /// Where an installed addon came from (`state.json`). Absent for bundled and
@@ -378,6 +417,13 @@ impl IndexAddon {
             default_locale: String::new(),
             resources: String::new(),
         }
+    }
+
+    /// The update this entry offers asks for nothing `installed` does not
+    /// already have: same tier, same capabilities and scopes.
+    pub fn asks_nothing_new(&self, installed: &Manifest) -> bool {
+        permissions(self.tier, &self.required, &self.optional)
+            == permissions(installed.tier, &installed.required, &installed.optional)
     }
 
     /// The downloaded package must be what the index announced: same id,

@@ -58,6 +58,9 @@ pub struct Settings {
     pub quarantine: QuarantinePolicy,
     pub tree: TreeLimits,
     pub host: HostLimits,
+    /// How often the sources of installed addons are checked for updates,
+    /// when the user keeps that on (DECISIONS.md, "Addon update").
+    pub update_check: std::time::Duration,
 }
 
 impl Settings {
@@ -69,6 +72,7 @@ impl Settings {
             quarantine: QuarantinePolicy::default(),
             tree: TreeLimits::DEFAULT,
             host: HostLimits::DEFAULT,
+            update_check: std::time::Duration::from_secs(6 * 3600),
         }
     }
 }
@@ -91,6 +95,8 @@ pub(crate) enum CoreMsg {
         job: store::Job,
         result: Result<Vec<u8>, crate::services::FetchFailure>,
     },
+    /// Time to look for updates: at launch, then every `update_check`.
+    UpdateCheck,
     Shutdown,
 }
 
@@ -235,6 +241,16 @@ impl Engine {
 
     fn run(mut self, rx: Receiver<CoreMsg>) {
         self.launch();
+        let tx = self.tx.clone();
+        let every = self.settings.update_check;
+        // Ends at the first send after the core is gone.
+        let _ = std::thread::Builder::new()
+            .name("pandore-updates".into())
+            .spawn(move || {
+                while tx.send(CoreMsg::UpdateCheck).is_ok() {
+                    std::thread::sleep(every);
+                }
+            });
         for msg in rx {
             match msg {
                 CoreMsg::Shell(input) => self.handle(input),
@@ -244,6 +260,7 @@ impl Engine {
                     report,
                 } => self.on_report(&id, generation, report),
                 CoreMsg::Fetched { job, result } => self.on_fetched(job, result),
+                CoreMsg::UpdateCheck => self.check_updates(),
                 CoreMsg::Shutdown => break,
             }
         }
@@ -417,6 +434,18 @@ impl Engine {
         bundled: bool,
         state: AddonState,
     ) {
+        let entry = self.make_entry(validated, package, source, bundled, state);
+        self.addons.insert(entry.manifest.id.clone(), entry);
+    }
+
+    fn make_entry(
+        &self,
+        validated: Validated,
+        package: PathBuf,
+        source: String,
+        bundled: bool,
+        state: AddonState,
+    ) -> Entry {
         let manifest = Arc::new(validated.manifest.clone());
         let mut badges = badges(&manifest, &self.local, &self.table, Catalog::builtin());
         // A local binary that cannot run here is "does not work", never spawned.
@@ -447,23 +476,20 @@ impl Engine {
             }
         };
         let settings = Arc::new(effective(&manifest.settings, &stored));
-        self.addons.insert(
-            id,
-            Entry {
-                validated,
-                manifest,
-                package,
-                source,
-                bundled,
-                state,
-                badges,
-                token: None,
-                live: None,
-                inspection: None,
-                settings,
-                origin: None,
-            },
-        );
+        Entry {
+            validated,
+            manifest,
+            package,
+            source,
+            bundled,
+            state,
+            badges,
+            token: None,
+            live: None,
+            inspection: None,
+            settings,
+            origin: None,
+        }
     }
 
     // ---- shell inputs ----
@@ -525,7 +551,14 @@ impl Engine {
     /// Inspects the local native binary. `Err` when its signature is
     /// present but broken: such a binary is never confirmed or run.
     fn inspect(&mut self, id: &str) -> Result<(), ()> {
-        let e = &self.addons[id];
+        let mut e = self.addons.remove(id).unwrap();
+        let result = self.inspect_entry(&mut e);
+        self.addons.insert(id.to_string(), e);
+        result
+    }
+
+    fn inspect_entry(&self, e: &mut Entry) -> Result<(), ()> {
+        let id = e.manifest.id.clone();
         let (Some(inspector), Some(path)) = (
             self.services.inspector.clone(),
             local_binary(&e.manifest, &e.package, &self.local),
@@ -542,7 +575,7 @@ impl Engine {
         let invalid = inspection
             .as_ref()
             .is_some_and(|i| i.signature == crate::services::Signature::Invalid);
-        self.addons.get_mut(id).unwrap().inspection = inspection;
+        e.inspection = inspection;
         if invalid { Err(()) } else { Ok(()) }
     }
 
@@ -583,14 +616,18 @@ impl Engine {
                 native_acknowledged: true,
             });
         }
-        let request = self.confirmation_request(id, token);
+        let request = self.confirmation_request(&self.addons[id], token, None);
         self.platform
             .deliver(ShellMessage::ConfirmationRequest(Box::new(request)));
         self.publish();
     }
 
-    fn confirmation_request(&self, id: &str, token: u64) -> ConfirmationRequest {
-        let e = &self.addons[id];
+    fn confirmation_request(
+        &self,
+        e: &Entry,
+        token: u64,
+        update_from: Option<String>,
+    ) -> ConfirmationRequest {
         let m = &e.manifest;
         let native = m.tier == Tier::Native;
         let lines = |entries: &[CapabilityEntry]| {
@@ -645,10 +682,14 @@ impl Engine {
                 source_url: o.source_url.clone(),
                 official: o.source_id == crate::sources::OFFICIAL_SOURCE_ID,
             }),
+            update_from,
         }
     }
 
     fn answer(&mut self, a: ConfirmationAnswer) {
+        if self.store_state.has_update(a.token) {
+            return self.answer_update(a);
+        }
         let Some(id) = self
             .addons
             .iter()

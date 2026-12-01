@@ -1,6 +1,7 @@
 //! Addon sources end to end: the store lists what enabled sources index,
 //! installs through the usual confirmation, records where an addon came
-//! from, and fails closed on a bad download.
+//! from, fails closed on a bad download, and updates an addon from the
+//! source it came from.
 
 use pandore_core::bus::{
     ConfirmationAnswer, ConfirmationRequest, Decision, ShellInput, ShellMessage, StoreView,
@@ -14,10 +15,20 @@ const ARTIFACT: &str = "https://example.org/releases/notes-0.1.0.tar.gz";
 const OTHER_INDEX: &str = "https://example.com/pandore/index.json";
 
 fn notes_entry(url: &str, sha: &str) -> String {
+    notes_entry_at("0.1.0", url, sha, false)
+}
+
+/// `battery`: the version also declares the optional `power.battery`.
+fn notes_entry_at(version: &str, url: &str, sha: &str, battery: bool) -> String {
+    let extra = if battery {
+        r#", {"name": "power.battery"}"#
+    } else {
+        ""
+    };
     format!(
-        r#"{{"id": "{ID}", "version": "0.1.0", "tier": "wasm", "api": ">=0.1.0, <0.2.0",
+        r#"{{"id": "{ID}", "version": "{version}", "tier": "wasm", "api": ">=0.1.0, <0.2.0",
             "capabilities": {{"required": [{{"name": "storage.kv"}}, {{"name": "ui.text-input"}}],
-                              "optional": [{{"name": "clipboard.write"}}]}},
+                              "optional": [{{"name": "clipboard.write"}}{extra}]}},
             "artifacts": [{{"platform": "any", "url": "{url}", "sha256": "{sha}"}}],
             "origin": "https://example.org/notes"}}"#
     )
@@ -329,4 +340,207 @@ fn the_official_source_can_be_removed_and_restored() {
         url: "http://example.com/index.json".into(),
     });
     assert_eq!(store_error(&h), "store.error.bad-url");
+}
+
+// ---- updates ----
+
+/// The notes package at another version, optionally declaring the optional
+/// `power.battery` too.
+fn notes_package_at(version: &str, battery: bool) -> std::path::PathBuf {
+    let dir = addon_package("notes");
+    let path = dir.join("manifest.toml");
+    let mut m = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace(r#"version = "0.1.0""#, &format!(r#"version = "{version}""#));
+    if battery {
+        m = m.replace(
+            r#"reason = "reason.copy-note" }]"#,
+            r#"reason = "reason.copy-note" }, { name = "power.battery" }]"#,
+        );
+    }
+    std::fs::write(&path, m).unwrap();
+    dir
+}
+
+/// Serves an official index listing `version` of notes, and its package.
+fn serve_notes_at(h: &Harness, version: &str, battery: bool) {
+    let url = format!("https://example.org/releases/notes-{version}.tar.gz");
+    let artifact = tar_gz(&notes_package_at(version, battery));
+    let sha = sha256_hex(&artifact);
+    h.shell.fetch.serve(&url, 200, artifact);
+    h.shell.fetch.serve(
+        OFFICIAL_SOURCE_URL,
+        200,
+        index(&[notes_entry_at(version, &url, &sha, battery)]),
+    );
+}
+
+/// Installs notes 0.1.0 from the official source and writes one note.
+fn install_notes(h: &Harness) {
+    serve_notes(h);
+    h.core.send(ShellInput::StoreOpen);
+    listed(h);
+    h.core.send(ShellInput::StoreInstall {
+        source: OFFICIAL_SOURCE_ID.into(),
+        id: ID.into(),
+    });
+    answer(h, confirmation(h).token, Decision::Confirm);
+    h.tree(ID);
+    h.state(ID, AddonState::Running);
+    h.press(ID, "new");
+    h.tree_where(ID, |t| t.contains("#editor"));
+    h.change(ID, "editor", "kept across updates");
+    h.tree(ID);
+    h.press(ID, "back");
+    h.tree_where(ID, |t| t.contains("kept across updates"));
+}
+
+/// The note written by `install_notes` is still there: a new empty note,
+/// dropped on the way back, makes the list render again.
+fn note_kept(h: &Harness) {
+    h.press(ID, "new");
+    h.tree_where(ID, |t| t.contains("#editor"));
+    h.press(ID, "back");
+    h.tree_where(ID, |t| t.contains("kept across updates"));
+}
+
+fn running_version(h: &Harness, version: &str) {
+    h.shell.wait(version, |m| match m {
+        ShellMessage::Addons(l) => l
+            .iter()
+            .any(|a| a.id == ID && a.version == version && a.state == AddonState::Running)
+            .then_some(()),
+        _ => None,
+    });
+}
+
+fn notice(h: &Harness, key: &str) {
+    h.shell.wait(key, |m| match m {
+        ShellMessage::Notice { message, .. } if message.key == key => Some(()),
+        _ => None,
+    });
+}
+
+#[test]
+fn an_update_from_the_same_source_keeps_the_data() {
+    let h = Harness::start(Options::default());
+    install_notes(&h);
+
+    serve_notes_at(&h, "0.2.0", false);
+    h.core.send(ShellInput::StoreRefresh);
+    // Automatic updates are off: the user is told, nothing is downloaded.
+    notice(&h, "addon.notice.update-available");
+    let v = store_where(&h, |v| v.entries.iter().any(|e| e.update));
+    let e = &v.entries[0];
+    assert_eq!(e.installed_version.as_deref(), Some("0.1.0"));
+    assert_eq!(e.version, "0.2.0");
+    assert!(!e.update_asks && v.check_updates && !v.auto_update);
+
+    h.core.send(ShellInput::StoreUpdate { id: ID.into() });
+    notice(&h, "addon.notice.updated");
+    let v = store_where(&h, |v| v.entries.iter().all(|e| !e.update));
+    assert_eq!(v.entries[0].installed_version.as_deref(), Some("0.2.0"));
+    running_version(&h, "0.2.0");
+    note_kept(&h);
+    let package = h.root.join("data/packages").join(ID);
+    let manifest = std::fs::read_to_string(package.join("manifest.toml")).unwrap();
+    assert!(manifest.contains(r#"version = "0.2.0""#));
+    let state = std::fs::read_to_string(h.root.join("data/state.json")).unwrap();
+    assert!(state.contains("notes-0.2.0.tar.gz"), "provenance updated");
+    wait_until("staging emptied", || staged_files(&h) == 0);
+
+    // Never down: an older version listed is no update.
+    serve_notes_at(&h, "0.1.5", false);
+    h.core.send(ShellInput::StoreRefresh);
+    store_where(&h, |v| v.entries.iter().any(|e| e.version == "0.1.5"));
+    h.core.send(ShellInput::StoreUpdate { id: ID.into() });
+    assert_eq!(store_error(&h), "store.error.no-update");
+}
+
+#[test]
+fn automatic_updates_are_checked_without_opening_the_store() {
+    let root = temp("sources-auto-update");
+    {
+        let h = Harness::start_at(root.clone(), Options::default());
+        install_notes(&h);
+        h.core.send(ShellInput::StoreSetUpdates {
+            check: true,
+            auto_update: true,
+        });
+        store_where(&h, |v| v.auto_update);
+    }
+    let mut options = Options::default();
+    options.settings.update_check = std::time::Duration::from_millis(100);
+    let h = Harness::start_at(root, options);
+    serve_notes_at(&h, "0.2.0", false);
+    // The store is never opened: the periodic check finds and applies it.
+    running_version(&h, "0.2.0");
+    note_kept(&h);
+    assert!(!h.shell.has(|m| matches!(m, ShellMessage::Store(_))));
+    assert!(
+        h.shell
+            .fetch
+            .asked
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|u| u == OFFICIAL_SOURCE_URL || u.ends_with("notes-0.2.0.tar.gz"))
+    );
+}
+
+#[test]
+fn an_update_that_asks_for_more_waits_for_the_confirmation() {
+    let h = Harness::start(Options::default());
+    install_notes(&h);
+    h.core.send(ShellInput::StoreSetUpdates {
+        check: true,
+        auto_update: true,
+    });
+    serve_notes_at(&h, "0.2.0", true);
+    h.core.send(ShellInput::StoreRefresh);
+    // Automatic updates never install it: the user is told instead.
+    notice(&h, "addon.notice.update-available");
+    let v = store_where(&h, |v| v.entries.iter().any(|e| e.update));
+    assert!(v.entries[0].update_asks);
+    assert!(
+        !h.shell
+            .fetch
+            .asked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|u| u.ends_with("notes-0.2.0.tar.gz"))
+    );
+
+    h.core.send(ShellInput::StoreUpdate { id: ID.into() });
+    let request = confirmation(&h);
+    assert_eq!(request.update_from.as_deref(), Some("0.1.0"));
+    assert_eq!(request.version, "0.2.0");
+    assert_eq!(request.optional.len(), 2);
+    answer(&h, request.token, Decision::Cancel);
+    wait_until("staging emptied", || staged_files(&h) == 0);
+    let v = store_where(&h, |v| v.entries.iter().any(|e| e.update));
+    assert_eq!(v.entries[0].installed_version.as_deref(), Some("0.1.0"));
+
+    h.core.send(ShellInput::StoreUpdate { id: ID.into() });
+    answer(&h, confirmation(&h).token, Decision::Confirm);
+    running_version(&h, "0.2.0");
+    let state = std::fs::read_to_string(h.root.join("data/state.json")).unwrap();
+    assert!(
+        state.contains("power.battery"),
+        "the new capability is granted"
+    );
+}
+
+#[test]
+fn an_addon_imported_from_a_folder_is_never_updated_by_a_source() {
+    let h = Harness::start(Options::default());
+    h.install(&addon_package("notes"));
+    h.state(ID, AddonState::Running);
+    serve_notes_at(&h, "0.2.0", false);
+    h.core.send(ShellInput::StoreOpen);
+    let v = listed(&h);
+    assert!(v.entries[0].installed && !v.entries[0].update);
+    h.core.send(ShellInput::StoreUpdate { id: ID.into() });
+    assert_eq!(store_error(&h), "store.error.no-update");
 }
