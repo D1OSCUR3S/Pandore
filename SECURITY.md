@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Pandore is not released yet. Only the latest commit of `dev` is supported.
+Pandore is not released yet. Only the latest commit of `main` is supported.
 
 ## Reporting a vulnerability
 
