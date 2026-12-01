@@ -30,6 +30,9 @@ From `addons/`:
 cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings
 ```
 
+Working on the Linux or Windows shell: start at
+[shells/README.md](shells/README.md).
+
 If you touch `shells/macos/`:
 
 ```bash

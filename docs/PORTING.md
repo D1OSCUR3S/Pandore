@@ -228,6 +228,9 @@ Found while building the native tier; none is done.
 
 ## 5. Build, signing, distribution
 
+The build script contract that CI and releases call is in
+[../shells/README.md](../shells/README.md).
+
 Open for Linux and Windows (DECISIONS.md, "Build entry point for the shells"):
 build script, CI, packaging (AppImage, Flatpak, distribution packages; MSI or
 MSIX), signing, and how non-Rust dependencies are checked against the license

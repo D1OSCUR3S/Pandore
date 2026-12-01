@@ -60,7 +60,10 @@ Other documents (index: `docs/README.md`):
 - Code is allowed only where a decision allows it: today the core workspace
   (root `Cargo.toml`, `Cargo.lock`, `crates/`), `addons/`, `addons-native/`
   (DECISIONS.md "Native tier from Step 6"), and the macOS shell in
-  `shells/macos/` (DECISIONS.md "macOS shell from Step 5").
+  `shells/macos/` (DECISIONS.md "macOS shell from Step 5"). Code in
+  `shells/linux/` and `shells/windows/` is allowed once DECISIONS.md records
+  that shell's toolkit; until then only the READMEs exist there
+  (`shells/README.md`).
 - The macOS shell uses documented Apple APIs only, no private API, and no
   Swift package without the owner's validation.
 - Never claim that something was built, run or tested unless it was run in the

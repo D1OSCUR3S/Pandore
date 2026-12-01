@@ -9,7 +9,7 @@
 | [specs/ADDON-ABI.md](specs/ADDON-ABI.md) | How addons of both tiers talk to the host. |
 | [specs/SOURCES.md](specs/SOURCES.md) | Addon sources: index format, store install pipeline. |
 | [design/IDENTITY.md](design/IDENTITY.md) | The visual identity every shell follows. |
-| [PORTING.md](PORTING.md) | What a Linux or Windows shell must build. |
+| [PORTING.md](PORTING.md) | What a Linux or Windows shell must build. Start with [../shells/README.md](../shells/README.md). |
 | [DEPENDENCIES.md](DEPENDENCIES.md) | Every dependency and its license. |
 | [reference/vorssaint-notch.md](reference/vorssaint-notch.md) | How another project handles the notch, in prose. |
 | [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md) | How that project looks, in prose. Decides nothing for Pandore. |

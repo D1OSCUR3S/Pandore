@@ -321,6 +321,13 @@ no longer exists.
   `Pandore.app` with `shells/macos/build.sh build`, packs it in a `.dmg` with
   its SHA-256 and publishes a GitHub Release. The app keeps its ad hoc
   signature. Decided by the owner on 2026-12-01.
+- Linux and Windows shells plug into the same CI and release through one
+  script each, `shells/linux/build.sh` and `shells/windows/build.ps1`, with the
+  commands `build`, `test` and `package` (contract in `shells/README.md`).
+  Their jobs are skipped until the script exists. A `core-windows` job builds
+  and tests the core on `windows-latest` and may fail until the Windows core
+  changes of `docs/PORTING.md` section 4 are done. The release publishes only
+  if every OS that has a script built. Decided by the owner on 2026-12-01.
 
 ### First spike code
 
@@ -658,8 +665,11 @@ What a shell must build, and the per-OS options for each part, are in
 ### Build entry point for the shells
 
 The core's workspace, the macOS shell's build and continuous integration are
-decided above. Still open: universal binaries, distribution signing
-(Developer ID, notarization), and the builds of the Linux and Windows shells.
+decided above, with the build script contract of the Linux and Windows
+shells. Still open: universal binaries, distribution signing (Developer ID,
+notarization, Authenticode), the toolkits of the Linux and Windows shells, and
+their packaging formats (AppImage, distribution packages, Flatpak; zip, MSI,
+MSIX).
 
 ### Dependency licenses: enforcement
 
