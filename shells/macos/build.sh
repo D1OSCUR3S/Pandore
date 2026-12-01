@@ -3,6 +3,7 @@
 #   shells/macos/build.sh build   build the core, the addons and the shell, assemble build/Pandore.app
 #   shells/macos/build.sh run     build, then run the app in this terminal (logs stay visible)
 #   shells/macos/build.sh test    core bridge tests, shell tests, localization check, Swift native addon
+#   shells/macos/build.sh dmg OUT.dmg  pack build/Pandore.app in a styled drag-to-install disk image
 #   shells/macos/build.sh native-archive   build, then zip each native package for a browser download check
 # Stop a run with Ctrl-C.
 set -eu
@@ -117,6 +118,62 @@ build() {
     echo "built $APP"
 }
 
+# Drag-to-install disk image from an already built Pandore.app. The background
+# is docs/assets/brand/dmg-background.svg, rendered to Resources/dmg-background.tiff
+# (1x and 2x). Icon positions below match the background.
+dmg() {
+    out=$1
+    work="$SHELL_DIR/build/dmg"
+    rw="$work/rw.dmg"
+    rm -rf "$work" && mkdir -p "$work/root/.background" "$(dirname "$out")"
+    cp -R "$APP" "$work/root/"
+    ln -s /Applications "$work/root/Applications"
+    cp "$SHELL_DIR/Resources/dmg-background.tiff" "$work/root/.background/background.tiff"
+    hdiutil create -volname Pandore -srcfolder "$work/root" -fs HFS+ -format UDRW -ov "$rw"
+    # Mounted under /Volumes so Finder sees it; the name can get a suffix if a Pandore volume is already mounted.
+    dev=$(hdiutil attach "$rw" -readwrite -noverify -noautoopen | awk '/Apple_HFS/ {print $1}')
+    vol=$(diskutil info "$dev" | sed -n 's/^ *Volume Name: *//p')
+    # Finder stores the layout in the volume's .DS_Store. On a fresh volume it
+    # often drops the view options on the first pass, so try up to 3 times.
+    saved=
+    for attempt in 1 2 3; do
+    osascript <<EOF
+tell application "Finder"
+    set d to disk "$vol"
+    open d
+    -- Without this delay the view options apply to a window Finder then replaces.
+    delay 1
+    set w to container window of d
+    set current view of w to icon view
+    set toolbar visible of w to false
+    set statusbar visible of w to false
+    set bounds of w to {200, 120, 840, 548}
+    set opts to icon view options of w
+    set arrangement of opts to not arranged
+    set icon size of opts to 96
+    set text size of opts to 12
+    set background picture of opts to (POSIX file "/Volumes/$vol/.background/background.tiff" as alias)
+    set position of item "Pandore.app" of d to {200, 140}
+    set position of item "Applications" of d to {440, 140}
+    delay 1
+    close w
+end tell
+EOF
+    # Finder writes .DS_Store a few seconds after the window closes: wait for
+    # the background entry before detaching, or the image ships without layout.
+    i=0
+    until LC_ALL=C grep -aq backgroundImageAlias "/Volumes/$vol/.DS_Store" 2>/dev/null || [ $i -ge 10 ]; do sleep 1; i=$((i + 1)); done
+    if LC_ALL=C grep -aq backgroundImageAlias "/Volumes/$vol/.DS_Store"; then saved=1; break; fi
+    echo "Finder did not save the window layout (attempt $attempt)" >&2
+    done
+    [ -n "$saved" ] || { hdiutil detach "$dev"; exit 1; }
+    sync
+    hdiutil detach "$dev"
+    hdiutil convert "$rw" -format UDZO -imagekey zlib-level=9 -ov -o "$out"
+    rm -rf "$work"
+    echo "disk image $out"
+}
+
 case "${1:-build}" in
 build) build ;;
 run)
@@ -139,6 +196,10 @@ test)
     (cd "$ROOT" && PANDORE_HUD_PACKAGE="$NATIVE/hud" \
         cargo test --locked -p pandore-native-tests --test swift_hud -- --ignored)
     ;;
+dmg)
+    # Usage: build.sh dmg OUT.dmg (needs build/Pandore.app)
+    dmg "${2:?usage: $0 dmg OUT.dmg}"
+    ;;
 native-archive)
     build
     for name in terminal; do
@@ -148,7 +209,7 @@ native-archive)
     done
     ;;
 *)
-    echo "usage: $0 build|run|test|native-archive" >&2
+    echo "usage: $0 build|run|test|dmg OUT.dmg|native-archive" >&2
     exit 2
     ;;
 esac
