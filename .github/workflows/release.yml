@@ -19,7 +19,7 @@ jobs:
     # Arm64 runner: the shell is arm64 only (docs/DECISIONS.md).
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
