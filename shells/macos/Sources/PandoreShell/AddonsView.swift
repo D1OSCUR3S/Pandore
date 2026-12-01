@@ -17,7 +17,7 @@ struct AddonsView: View {
                     Text(verbatim: L.text("shell.addons.notices")).font(.headline)
                     ForEach(model.notices.indices, id: \.self) { i in
                         Label { Text(verbatim: L.text(model.notices[i])) } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.burntOchre)
                         }
                     }
                 }
@@ -92,7 +92,7 @@ struct AddonDetail: View {
                 }
                 if let notice {
                     Label { Text(verbatim: L.text(notice)) } icon: {
-                        Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red)
+                        Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(Color.pompeianRed)
                     }
                     .card()
                 }
@@ -255,22 +255,22 @@ struct AddonTile: View {
 
     var body: some View {
         AddonIcon(addon: addon, size: size * 0.5)
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.bone)
             .frame(width: size, height: size)
             .background(Color.black, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
     }
 }
 
-/// Colour of a state: green runs, yellow is on its way, orange waits for the
-/// user, red is broken, grey is off.
+/// Colour of a state: verdigris runs, yellow ochre is on its way, burnt ochre waits for the
+/// user, Pompeian red is broken, warm grey is off.
 func statusColor(_ state: AddonState, failed: Bool = false) -> Color {
-    if failed { return .red }
+    if failed { return .pompeianRed }
     switch state {
-    case .running: return .green
-    case .starting: return .yellow
-    case .awaitingConfirmation: return .orange
-    case .failed, .rejected, .quarantined: return .red
-    case .disabled, .discovered, .validated: return .secondary
+    case .running: return .verdigris
+    case .starting: return .yellowOchre
+    case .awaitingConfirmation: return .burntOchre
+    case .failed, .rejected, .quarantined: return .pompeianRed
+    case .disabled, .discovered, .validated: return .warmGrey
     }
 }
 
@@ -326,10 +326,10 @@ private struct BadgeView: View {
 
     private var color: Color {
         switch badge.state {
-        case .works: .green
-        case .partial: .orange
-        case .doesNotWork: .red
-        case .noBinary, .unknown: .secondary
+        case .works: .verdigris
+        case .partial: .burntOchre
+        case .doesNotWork: .pompeianRed
+        case .noBinary, .unknown: .warmGrey
         }
     }
 
@@ -352,6 +352,6 @@ extension View {
     func card(padding: CGFloat = 16) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color.bone.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

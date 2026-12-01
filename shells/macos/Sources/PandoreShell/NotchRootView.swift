@@ -127,7 +127,7 @@ struct NotchRootView: View {
             .frame(width: right, alignment: .leading)
         }
         .lineLimit(1)
-        .foregroundStyle(.white)
+        .brandText()
         .accessibilityElement(children: .contain)
     }
 
@@ -177,7 +177,7 @@ struct NotchRootView: View {
         .onPreferenceChange(ContentHeight.self) { h in
             MainActor.assumeIsolated { layout.contentHeight = h }
         }
-        .foregroundStyle(.white)
+        .brandText()
     }
 
     private var moduleList: some View {
@@ -185,9 +185,9 @@ struct NotchRootView: View {
             Text(verbatim: L.text("shell.addons.title"))
                 .font(.system(size: 11, weight: .semibold))
                 .textCase(.uppercase)
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(Color.warmGrey)
             if model.pages.isEmpty {
-                Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(.white.opacity(0.6))
+                Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(Color.warmGrey)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 8)], spacing: 8) {
                     ForEach(model.pages) { addon in
@@ -204,7 +204,7 @@ struct NotchRootView: View {
     @ViewBuilder private var selected: some View {
         if let id = model.selected, model.addons.contains(where: { $0.id == id }) {
             if let notice = model.addonNotices[id] {
-                Text(verbatim: L.text(notice)).foregroundStyle(Color(nsColor: .systemRed))
+                Flagged(text: L.text(notice))
             } else if let body = model.shownTree, let cx = context {
                 NodeView(node: body, cx: cx).environment(\.morph, morph.map { ($0, .body) })
             }
@@ -273,11 +273,11 @@ private struct ModuleTile: View {
             VStack(spacing: 6) {
                 ZStack(alignment: .topTrailing) {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(.white.opacity(selected ? 0.22 : 0.1))
+                        .fill(Color.bone.opacity(selected ? 0.22 : 0.1))
                         .frame(width: 40, height: 40)
                         .overlay(AddonIcon(addon: addon, size: 20))
                     if failed {
-                        Circle().fill(Color(nsColor: .systemRed)).frame(width: 9, height: 9)
+                        Circle().fill(Color.pompeianRed).frame(width: 9, height: 9)
                             .overlay(Circle().stroke(.black, lineWidth: 1.5))
                             .offset(x: 3, y: -3)
                     }
@@ -286,18 +286,18 @@ private struct ModuleTile: View {
                     .font(.system(size: 11, weight: selected ? .semibold : .regular))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .foregroundStyle(.white.opacity(selected ? 1 : 0.8))
+                    .foregroundStyle(Color.bone.opacity(selected ? 1 : 0.8))
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(.white.opacity(selected ? 0.12 : hovering ? 0.07 : 0))
+                    .fill(Color.bone.opacity(selected ? 0.12 : hovering ? 0.07 : 0))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(.white.opacity(selected ? 0.25 : 0), lineWidth: 1)
+                    .strokeBorder(Color.bone.opacity(selected ? 0.25 : 0), lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .scaleEffect(hovering ? 1.03 : 1)
@@ -338,14 +338,14 @@ private struct CircleButton: View {
             ZStack {
                 Circle().fill(.black)
                 // Only the selected circle has a ring.
-                if selected { Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5) }
+                if selected { Circle().strokeBorder(Color.bone.opacity(0.9), lineWidth: 1.5) }
                 if let symbol {
                     Image(systemName: symbol).font(.system(size: 18, weight: .medium))
                 } else if let addon {
                     AddonIcon(addon: addon, size: 20)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.bone)
             .frame(width: NotchGeometry.circle, height: NotchGeometry.circle)
             .contentShape(Circle())
         }

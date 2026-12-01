@@ -59,6 +59,9 @@ final class NotchController {
         relayout()
     }
 
+    /// The camera housing in screen coordinates, where the settings drop leaves from.
+    var housing: CGRect? { screen.map { NotchGeometry.collapsed(on: $0) } }
+
     // MARK: open and close
 
     func open() {

@@ -126,9 +126,9 @@ Its look is the reference for [design/IDENTITY.md](design/IDENTITY.md).
   (keychain), `net.http` (`URLSession`, no redirects) and `system.metrics`
   (`cpu` and `memory` from Mach host statistics).
 - A settings window (the Notch page with circle assignments and what opens, the Wings page,
-  the addon list with import and quit, the Store page with listed addons
+  the addon list with import, the Store page with listed addons
   and sources, and one page per addon with its description,
-  badges per OS, settings and uninstall) and the import confirmation window.
+  badges per OS, settings and uninstall; quit at the bottom of the sidebar) and the import confirmation window.
 - Store downloads go through `fetch_start` (`URLSession`, redirects to
   `https` only). The confirmation shows the source of a store install.
 - Uninstall applies to imported addons of both tiers: the addon is stopped,

@@ -5,8 +5,9 @@ import SwiftUI
 /// notch page, the wings page, the addons page and one page per addon,
 /// bundled addons first.
 /// The notch page assigns modules to the circles on a small picture of the
-/// open panel; the addons page lists the addons with import and quit.
-/// Colours follow the system accent, states use a fixed colour code.
+/// open panel; the addons page lists the addons with import. Quit sits at
+/// the bottom of the sidebar.
+/// Colours come from the D1OSCUR3S palette (Brand.swift).
 struct SettingsView: View {
     let model: AppModel
     let send: (ShellInput) -> Void
@@ -38,6 +39,10 @@ struct SettingsView: View {
                 sidebarAddons("shell.addons.section.bundled", model.addons.filter(\.bundled))
                 sidebarAddons("shell.addons.section.imported", model.addons.filter { !$0.bundled })
             }
+            // Pure black, not the grey sidebar material.
+            .scrollContentBackground(.hidden)
+            .background(Color.black)
+            .safeAreaInset(edge: .bottom) { QuitButton(action: quit).padding(10) }
             .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 260)
         } detail: {
             switch page ?? .notch {
@@ -90,7 +95,7 @@ struct SettingsView: View {
                     CirclePreview(model: model, setSlot: setSlot)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
-                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(Color.bone.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Text(verbatim: L.text("shell.settings.circles.hint"))
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -109,12 +114,8 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 title("shell.addons.title")
                 AddonsView(model: model) { page = .addon($0) }
-                VStack(spacing: 0) {
-                    ActionRow(symbol: "square.and.arrow.down", key: "shell.menu.import", action: importAddon)
-                    Divider().padding(.leading, 48)
-                    ActionRow(symbol: "power", key: "shell.menu.quit", action: quit)
-                }
-                .card(padding: 6)
+                ActionRow(symbol: "square.and.arrow.down", key: "shell.menu.import", action: importAddon)
+                    .card(padding: 6)
             }
             .padding(28)
             .frame(maxWidth: 760, alignment: .leading)
@@ -164,6 +165,25 @@ private struct OpenTabCard: View {
     }
 }
 
+/// Quit, at the bottom of the sidebar on every page.
+private struct QuitButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Label { Text(verbatim: L.text("shell.menu.quit")) } icon: { Image(systemName: "power") }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color.bone.opacity(hovering ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
 /// A row that is a button: a tinted symbol tile and a label.
 struct ActionRow: View {
     let symbol: String
@@ -175,9 +195,9 @@ struct ActionRow: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.bone)
                     .frame(width: 26, height: 26)
-                    .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(Color.aegean, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 Text(verbatim: L.text(key))
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
@@ -229,7 +249,7 @@ struct CirclePreview: View {
             ForEach(fixed, id: \.0) { symbol, key in
                 Image(systemName: symbol)
                     .font(.system(size: 13 * scale, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(Color.bone.opacity(0.6))
                     .frame(width: d, height: d)
                     .background(Circle().fill(.black))
                     .accessibilityLabel(Text(verbatim: L.text(key)))
@@ -241,7 +261,7 @@ struct CirclePreview: View {
 }
 
 /// One assignable circle: the module's icon, or a dashed outline with a
-/// plus in the accent colour when empty. A click shows the choices; with a
+/// plus in warm grey when empty. A click shows the choices; with a
 /// `focus` addon it toggles that addon in this circle instead.
 private struct SlotCircle: View {
     let slot: CircleSlot
@@ -267,15 +287,15 @@ private struct SlotCircle: View {
         Button { setSlot(slot, holdsFocus ? nil : focus.id) } label: {
             ZStack {
                 if holdsFocus {
-                    Circle().fill(Color.accentColor)
-                    AddonIcon(addon: focus, size: d * 0.46).foregroundStyle(.white)
+                    Circle().fill(Color.aegean)
+                    AddonIcon(addon: focus, size: d * 0.46).foregroundStyle(Color.bone)
                 } else if let addon {
                     // Another module: a click replaces it.
                     Circle().fill(.black)
-                    AddonIcon(addon: addon, size: d * 0.46).foregroundStyle(.white.opacity(0.35))
+                    AddonIcon(addon: addon, size: d * 0.46).foregroundStyle(Color.bone.opacity(0.35))
                 } else {
-                    Circle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                    Image(systemName: "plus").font(.system(size: d * 0.38, weight: .semibold)).foregroundStyle(Color.accentColor)
+                    Circle().strokeBorder(Color.warmGrey, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    Image(systemName: "plus").font(.system(size: d * 0.38, weight: .semibold)).foregroundStyle(Color.warmGrey)
                 }
             }
             .frame(width: d, height: d)
@@ -294,11 +314,11 @@ private struct SlotCircle: View {
             ZStack {
                 if let addon {
                     Circle().fill(.black)
-                    Circle().strokeBorder(Color.accentColor, lineWidth: choosing ? 2 : 0)
-                    AddonIcon(addon: addon, size: 14).foregroundStyle(.white)
+                    Circle().strokeBorder(Color.bone, lineWidth: choosing ? 2 : 0)
+                    AddonIcon(addon: addon, size: 14).foregroundStyle(Color.bone)
                 } else {
-                    Circle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.accentColor)
+                    Circle().strokeBorder(Color.warmGrey, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.warmGrey)
                 }
             }
             .frame(width: d, height: d)
@@ -355,20 +375,20 @@ private struct ChoiceRow: View {
                     if let addon { AddonIcon(addon: addon, size: 13) } else { Image(systemName: "circle.dashed") }
                 }
                 .frame(width: 16)
-                .foregroundStyle(hovering ? Color.white : Color.secondary)
+                .foregroundStyle(hovering ? Color.bone : Color.warmGrey)
                 Text(verbatim: name)
                 Spacer(minLength: 12)
                 if let note { Text(verbatim: note).font(.caption).foregroundStyle(.secondary) }
                 if selected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(hovering ? Color.white : Color.accentColor)
+                        .foregroundStyle(Color.bone)
                 }
             }
-            .foregroundStyle(hovering ? Color.white : Color.primary)
+            .foregroundStyle(Color.bone)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .background(hovering ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(hovering ? Color.aegean : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

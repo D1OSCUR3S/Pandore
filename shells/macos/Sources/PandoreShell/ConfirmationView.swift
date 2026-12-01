@@ -14,13 +14,13 @@ struct ConfirmationView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(verbatim: L.text("shell.confirm.title", [("name", request.name)])).font(.title2.bold())
             if let warning = request.nativeWarning {
-                Text(verbatim: L.text(warning)).foregroundStyle(Color(nsColor: .systemRed)).fontWeight(.semibold)
+                Flagged(text: L.text(warning)).fontWeight(.semibold)
             }
             if let warning = request.unsandboxedWarning {
-                Text(verbatim: L.text(warning)).foregroundStyle(Color(nsColor: .systemRed))
+                Flagged(text: L.text(warning))
             }
             if let notice = request.quarantineNotice {
-                Text(verbatim: L.text(notice)).foregroundStyle(Color(nsColor: .systemOrange))
+                Flagged(text: L.text(notice), color: .burntOchre, symbol: "exclamationmark.triangle.fill")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -135,8 +135,7 @@ private struct PermissionView: View {
                 Text(verbatim: L.text("shell.confirm.scope", [("scope", scope.joined(separator: ", "))])).font(.callout)
             }
             if line.disclosedOnly {
-                Text(verbatim: L.text("permission.disclosed-only")).font(.callout)
-                    .foregroundStyle(Color(nsColor: .systemOrange))
+                Flagged(text: L.text("permission.disclosed-only"), color: .burntOchre, symbol: "exclamationmark.triangle.fill").font(.callout)
             }
             if let reason = line.addonReason {
                 Text(verbatim: reason).font(.callout).foregroundStyle(.secondary)
