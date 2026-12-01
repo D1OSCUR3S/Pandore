@@ -315,7 +315,8 @@ no longer exists.
   and `cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings`.
 - Continuous integration runs on GitHub Actions. The core checks
   (`.github/workflows/ci.yml`) run on `ubuntu-latest` for every pull request
-  and push to `main`; tests pinned to macOS run locally only. A `vX.Y.Z` tag
+  and push to `main`, without `pandore-native-tests`, which needs a macOS host
+  and runs locally only. A `vX.Y.Z` tag
   runs `.github/workflows/release.yml` on `macos-latest`: it builds
   `Pandore.app` with `shells/macos/build.sh build`, packs it in a `.dmg` with
   its SHA-256 and publishes a GitHub Release. The app keeps its ad hoc
