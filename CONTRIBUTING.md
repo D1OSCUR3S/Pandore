@@ -38,7 +38,7 @@ shells/macos/build.sh test
 
 ## Pull requests
 
-- Target the `dev` branch.
+- Target the `main` branch.
 - One topic per pull request.
 - Update the documents your change affects, in the same pull request.
 
