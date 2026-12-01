@@ -160,3 +160,42 @@ in the first spike and the macOS shell (Steps 2 and 5 of
 [../ROADMAP.md](../ROADMAP.md)); what stays out of reach is listed in
 [../PORTING.md](../PORTING.md) and the open questions of
 [../DECISIONS.md](../DECISIONS.md).
+
+## 9. Volume and brightness keys
+
+Read on 2026-12-01 from the upstream source at its state of 2026-11-25, under
+"Reading upstream source" in [../DECISIONS.md](../DECISIONS.md). What the
+running app shows is in
+[vorssaint-visual-notes.md](vorssaint-visual-notes.md).
+
+- **Catching the keys.** The media keys reach applications as system-defined
+  events. Upstream installs an active event tap at the head of the session
+  stream that listens to that event type only. One tap serves the volume keys
+  and mute, a separate one the brightness keys. An active tap needs the
+  Accessibility permission, which matches what System Settings shows.
+- **Who owns a press.** The choice is made once, at key-down. If the notch
+  feedback is on and the press has no command or control key, the app takes
+  it: it returns nothing from the tap for the key-down, its repeats and the
+  matching key-up, so macOS never sees the press and never draws its popup.
+  Otherwise the whole press goes to the system. A press is never split, half
+  to the app and half to the system. Option with shift asks for fine steps, as
+  macOS does, and shift flips the volume feedback sound.
+- **The tap can be switched off by macOS** after a timeout or by user input.
+  Upstream re-enables it when the session is active and the app is still
+  trusted, and otherwise rebuilds it later.
+- **Setting the volume.** Through Core Audio on the default output device:
+  the virtual main volume and mute properties. These are public. The notch
+  then shows the new value with the device's own icon.
+- **Setting the brightness.** Through DisplayServices, a private framework,
+  loaded at runtime, for reading and writing the built-in panel brightness.
+  Core Display is used to read display information. The keyboard light goes
+  through CoreBrightness, also private. Each feature turns itself off where a
+  symbol is missing.
+- **Fine steps left to the system.** When a press should stay with the system
+  but at a finer step, upstream drops it and posts its own quarter steps back,
+  marked so its tap lets them through.
+
+For Pandore: the volume half is reachable with documented APIs (an event tap,
+Core Audio). The brightness half is not: hiding the brightness popup means
+setting the brightness, and the only route seen is DisplayServices, allowed for
+a native addon by an exception in [../DECISIONS.md](../DECISIONS.md).

@@ -380,6 +380,8 @@ them well is to validate by spike.
 |---|---|---|---|---|---|---|---|
 | `ui.text-input` | Take keyboard focus for text entry in the notch panel. | notes, terminal | shell | yes | plausible, focus rules to validate by spike | unknown (overlay focus on Wayland unknown) | unknown |
 | `clipboard.write` | Put text on the system clipboard. | notes (optional) | shell | no | plausible | unknown (Wayland clipboard rules) | plausible |
+| `ui.transient` | Show a few nodes in the closed notch wings for a few seconds, without a click (`transient_show`). | hud | shell | no | yes | unknown | unknown |
+| `input.media-keys` | Catch the volume, mute and brightness keys before the system sees them. | hud | os (native addons) | no | plausible (event tap, Accessibility permission) | unknown | unknown |
 
 `ui.text-input` is silent but still a capability, because a platform may not
 provide it (focus in an overlay), and the badge must show that.
@@ -402,6 +404,8 @@ badge.
 |---|---|---|---|---|---|---|---|
 | `media.now-playing` | Read what another app is playing: title, artist, artwork, position. | music | os (native addons) | no | doubtful with public APIs only, unverified | plausible (common desktop media interface, depends on the player) | plausible (system media session interface) |
 | `media.control` | Send play, pause, next, previous to the app that is playing. | music | os (native addons) | no | doubtful with public APIs only, unverified | plausible | plausible |
+| `audio.volume` | Read and set the output volume and mute. | hud | os (native addons) | no | plausible (Core Audio) | plausible | plausible |
+| `display.brightness` | Read and set the built-in display brightness. | hud | os (native addons) | no | private API only (DisplayServices exception in DECISIONS.md) | unknown | unknown |
 
 Reading and controlling are split because their risk differs: one exposes what
 the user listens to, the other acts on another app. If macOS turns out to need
@@ -553,18 +557,21 @@ the level the first spike needs.
 | `column`, `row` | Stack children vertically or horizontally, with spacing. | none |
 | `scroll` | A scrollable region around one child. | none |
 | `text` | A run of text. Style limited to: size step (small, normal, large), weight (normal, bold), monospace or not, color from a small named palette. `marquee`: one line that scrolls sideways when too long. | none |
-| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`, `restart`, `forward`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
+| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`, `restart`, `forward`, `volume`, `volume-mute`, `brightness`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
 | `text-input` | Single or multi-line text entry. Attribute `secure` hides the text (for an API key). Requires `ui.text-input`. | `change`, `submit`, `focus`, `blur` |
 | `terminal` | A full terminal the shell draws (colors, cursor, scrollback, selection). The addon streams its program's output with `terminal_write` and writes the keys to the program. Requires `ui.text-input`. | `input` (keys as text), `resize` (`<columns>x<rows>`) |
 | `image` | An image: `path`, a file of the addon package, or `data`, encoded bytes in base64 provided by the addon (artwork), exactly one of the two. Optional `size` (1 to 400 points) makes it a square with rounded corners. | none |
 | `visualizer` | A few bars the shell animates while `active` is true (music playing). Decoration, not an audio level. | none |
 | `meter` | A value between 0 and 1 (progress, load). | none |
 | `wave` | A line the shell shakes, wider and faster as `level` (0 to 1) rises, coloured green under 0.5, orange under 0.8, red above. Still with reduce motion. Decoration, hidden from accessibility: the addon shows the value as text. | none |
+| `icon` | A named symbol from the button icon set (`name`). Decoration, hidden from accessibility: the addon shows the value as text. | none |
 | `spacer` | Flexible empty space. | none |
 | `header` | What goes on either side of the notch: `leading` nodes on the left, `trailing` nodes on the right, both optional. `open_only`: shown only in the open panel, so the closed notch gets no wings for it. At most one, only as a direct child of the root `column`; anywhere else the tree is refused. | none (its children send theirs) |
 
 A shell shows the header beside the notch, or at the top of the panel where
-there is none. A later compact mode may show only the header.
+there is none. A tree that is a root `column` with no children means the addon
+has no page: the shell gives it no tab, circle or entry in the module list, and
+it only shows transients (`ui.transient`). A later compact mode may show only the header.
 
 Every visible string in the tree is either an addon string key or text the addon
 produced at runtime (user content). Labels that are part of the addon's UI are

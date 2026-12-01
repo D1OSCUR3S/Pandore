@@ -49,7 +49,9 @@ Other documents (index: `docs/README.md`):
 - Never paste upstream code into this repository or into prompts.
 - Implement from Apple documentation and the reference notes.
 - Write any exception in `docs/DECISIONS.md` before it happens.
-- Do not fetch or read the upstream source code.
+- The upstream source code may be read to understand a feature
+  (`docs/DECISIONS.md`, "Reading upstream source"). Nothing from it is copied;
+  what is learned goes into the reference notes in prose.
 - The reference notes stay in prose: no code, no file paths, no quotes.
 
 ## Rules

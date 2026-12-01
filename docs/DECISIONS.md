@@ -61,6 +61,13 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
 - Clean-room policy: upstream code is never pasted into this repository or into
   prompts. Implementation starts from Apple documentation and the reference notes.
   Any exception is written here first.
+- Reading upstream source, decided by the owner on 2026-12-01: the agent may
+  read the vorssaint-utils source code (GPL-3.0-or-later) to understand how a
+  feature works. Nothing is taken from it: no code, constant set, view
+  structure, name or string. What is learned is written in prose in the
+  reference notes, and Pandore code is written from those notes and Apple
+  documentation. A private API found this way still needs its own exception
+  here before Pandore uses it.
 - Exception, decided by the owner on 2026-11-29: the Music reference native
   addon (`addons-native/music`) may read the system Now Playing through the
   private framework MediaRemote, loaded by Apple's `/usr/bin/perl` (a process
@@ -73,12 +80,24 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   close the route in any update. The route borrows the access of an
   Apple-signed tool, which weakens a macOS restriction; the owner accepted that
   cost (evidence in git: NATIVE-FINDINGS.md of Step 6).
+- Exception, decided by the owner on 2026-12-01: a native addon that replaces
+  the system volume and brightness popup may read and set the built-in display
+  brightness through the private framework DisplayServices, loaded at runtime,
+  so that it can take the brightness keys from macOS. It stops handling those
+  keys where the framework or its symbols are missing, and leaves them to the
+  system. The code is written for Pandore, nothing is taken from another
+  project. The core and the shells stay on documented APIs. Apple can remove
+  or change the framework in any update. The keyboard light (CoreBrightness)
+  is not covered.
 - Exception, decided by the owner on 2026-11-29 and extended to the settings
   window on 2026-11-30: to redo the look of the Pandore notch and of its
   settings window, the agent may observe how the vorssaint-utils notch looks and
   behaves, from public screenshots, README images, release media and the
-  running app. It does not read the upstream source code or the contents of
-  the app bundle. What it sees is written in prose in
+  running app. Extended by the owner on 2026-12-01 to the volume and
+  brightness HUD: from the running app, the agent may observe whether the
+  system popup still shows, which permissions the app asks for, and how its HUD
+  looks and moves. It does not read the contents of the app bundle. What it
+  sees is written in prose in
   [reference/vorssaint-visual-notes.md](reference/vorssaint-visual-notes.md),
   with approximate measurements taken by eye. The licensing constraint is
   unchanged: no code, constant set, view structure, name, asset or string is
@@ -368,7 +387,8 @@ is unverified until the owner checks it on a real Mac.
 - Screen lock, screen saver and Mission Control get no handling: no documented
   notification exists.
 - Bundled addons: notes, metrics, music and terminal (both native, decided by
-  the owner on 2026-11-30). Every addon is disabled until the user enables it.
+  the owner on 2026-11-30), and hud (native, decided by the owner on
+  2026-12-01). Every addon is disabled until the user enables it.
   A bundled addon shows no confirmation: enabling it grants what it declares,
   and a changed binary or package after an app update is accepted the same
   way. A broken signature is still refused. Decided by the owner on
@@ -444,6 +464,28 @@ NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
   also build the Swift music addon and the native packages; `build` copies
   music and terminal into the app, and `shells/macos/build.sh native-archive`
   zips the terminal package.
+
+### Volume and brightness HUD
+
+Decided by the owner on 2026-12-01.
+
+- `ui.transient`, provider shell: the host call `transient_show` takes
+  `leading` and `trailing` nodes, checked as a `header`'s, and `duration_ms`
+  (500 to 5000). The shell shows them in the closed notch wings in place of
+  the selected addon's header for that time; a new call replaces the shown
+  one. Nothing is shown while the panel is open. Native tier only today.
+- An `icon` node draws a named symbol from the button icon set, which gains
+  `volume`, `volume-mute` and `brightness`.
+- `input.media-keys` (catch the volume, mute and brightness keys, which needs
+  the Accessibility permission), `audio.volume` (read and set the output
+  volume and mute) and `display.brightness` (read and set the built-in display
+  brightness, through the DisplayServices exception above): provider os,
+  taken by a native addon and disclosed.
+- The HUD reference addon is `addons-native/hud`, in Swift, bundled and off
+  until the user enables it. It has no page while the keys work: an addon
+  whose tree is an empty root `column` gets no tab, circle or module list
+  entry (specs/MANIFEST.md section 5). It shows a page only to ask for the
+  Accessibility permission.
 
 ### Addon removal
 

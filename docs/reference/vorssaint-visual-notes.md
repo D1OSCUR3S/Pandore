@@ -5,7 +5,7 @@ Upstream: https://github.com/vorssaint/vorssaint-utils (GPL-3.0-or-later)
 
 These notes describe, in our own words, what the upstream notch looks like,
 how it moves, and what its settings window looks like. They were written under
-the exception of 2026-11-29, extended on 2026-11-30, in
+the exception of 2026-11-29, extended on 2026-11-30 and 2026-12-01, in
 [../DECISIONS.md](../DECISIONS.md): observation of the visual result only. They
 contain no code, no file paths, no quotes and no upstream strings. Every
 measurement is approximate, taken by eye from screenshots, not from code. They
@@ -156,6 +156,39 @@ pages were looked at: the page about the notch and a general page.
   the circles can be clicked, dragged and added. Further down, a card of size
   choices and sliders with tick marks.
 
+## Volume and brightness HUD
+
+Observed on 2026-12-01, same machine, macOS 27.0.1. A helper written for this
+session sent the volume up and down keys and the brightness up and down keys
+as system media key events, and the screen was captured 0.4 seconds after each
+press. The same presses were then repeated with the upstream app quit, as a
+control.
+
+- With the app quit, macOS shows its own popup for both keys: a rounded dark
+  card just under the menu bar, left of center, with the output device or
+  display name and a slider.
+- With the app running, that system popup does not appear, for volume or for
+  brightness. The volume still changes (read back from the system, then put
+  back). The brightness value shown by the app moves with the keys; the panel
+  brightness itself was not measured.
+- In its place, the closed notch widens sideways and stays at its closed
+  height, about 16 points of content in the black strip. The left wing holds
+  an icon and a percentage in white, semibold, about 13 points. The right wing
+  holds a horizontal bar, about 60 by 5 points, fully rounded, white fill on
+  a dark gray track. The whole shape spans about 300 points, centered on the
+  notch.
+- The icon follows the source: for volume it was the icon of the connected
+  headphones, not a speaker; for brightness, a sun.
+- Permissions: in System Settings, the app is listed and enabled under
+  Accessibility (shown as device control on macOS 27). It is not listed under
+  Input Monitoring.
+
+What this suggests, not verified: the keys are caught before the system sees
+them, which fits an event tap allowed by Accessibility, and the app then sets
+volume and brightness itself. Hiding the brightness popup this way means the
+app must set the panel brightness, for which no documented API is known on
+Apple Silicon.
+
 ## Not observed
 
 - A Mac without a notch, and an external display: none was connected.
@@ -166,3 +199,6 @@ pages were looked at: the page about the notch and a general page.
 - The exact outline at the top corners and at the wing ends, hidden by the black
   menu bar.
 - Notices or alerts shown in the notch.
+- How the volume and brightness HUD enters, leaves and how long it stays: only
+  still images were taken. Mute, keyboard backlight and an external display
+  were not tried.

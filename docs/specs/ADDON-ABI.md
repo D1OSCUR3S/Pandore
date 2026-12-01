@@ -103,7 +103,10 @@ work".
   A node is open from its first write until it is closed, at most 8 at once,
   and need not be in the current tree, so a terminal in another tab keeps
   its screen. Closing tells the shell to drop that screen; closing a node
-  never written to is not an error.
+  never written to is not an error. `transient_show` (`leading`, `trailing`:
+  nodes checked as a `header`'s; `duration_ms`, 500 to 5000) needs
+  `ui.transient`: the shell shows those nodes in the closed notch wings for
+  that time, and a new call replaces them. Native tier only today.
 - Frame limit 512 KiB (host setting).
 
 | Direction | `type` | Content |

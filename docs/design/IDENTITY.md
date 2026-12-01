@@ -75,11 +75,13 @@ Rules:
 | Top corners | Square, flush with the screen edge |
 | Wings, header with text | 72 added on each side |
 | Wings, header of images and visualizers only | 36 on each side |
+| Wings, transient (`ui.transient`) with text | 88 on each side |
 
-The wings exist only while the shown module has a `header` node. Their items
+The wings exist only while the shown module has a `header` node, or while an
+addon shows a transient. Their items
 are vertically centred in the top bar height, one line, cut when too long.
-Side padding inside a wing: 10 (6 for compact wings). Compact items hug the
-housing.
+Side padding inside a wing: 10 (6 for compact wings). Compact items and a
+transient's items hug the housing.
 
 ### Open
 
@@ -264,7 +266,7 @@ color. They keep this structure:
 
 On each new shell, compare side by side with the macOS shell:
 
-1. Closed shape on the top edge: black, no seam, radius 10, wings 72 and 36.
+1. Closed shape on the top edge: black, no seam, radius 10, wings 72, 36 and 88.
 2. Open shape: width 560, radius 28, grows from the same centre.
 3. Circles: 44, gap 12, ring only on the selected one.
 4. Fills and text opacities of section 4.
