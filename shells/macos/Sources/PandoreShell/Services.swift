@@ -12,6 +12,7 @@ import Security
 /// not read, so a request for them fails.
 final class Services: @unchecked Sendable {
     fileprivate let http = Http()
+    fileprivate let fetch = Fetch()
     fileprivate let metrics = Metrics()
 
     func install(into cb: inout PandoreCallbacks) {
@@ -79,6 +80,11 @@ final class Services: @unchecked Sendable {
             guard let ctx, let sink else { return }
             let services = Unmanaged<Bridge>.fromOpaque(ctx).takeUnretainedValue().services
             services.http.start(Data(bytes: ptr!, count: len), sink: sink)
+        }
+        cb.fetch_start = { ctx, ptr, len, sink in
+            guard let ctx, let sink else { return }
+            let services = Unmanaged<Bridge>.fromOpaque(ctx).takeUnretainedValue().services
+            services.fetch.start(string(ptr, len), sink: sink)
         }
     }
 }
@@ -177,6 +183,62 @@ private final class Http: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         default: pandore_http_error(sink, 0)
         }
         pandore_http_sink_free(sink)
+    }
+}
+
+/// Addon store downloads (an index or a package) as bytes. The core asks only
+/// after a user action in the store, and checks the package hash itself.
+/// Unlike `net.http`, redirects are followed, to `https` only: release assets
+/// redirect to another host.
+private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var sinks: [Int: OpaquePointer] = [:]
+    private lazy var session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: queue)
+    private let queue: OperationQueue = {
+        let q = OperationQueue()
+        q.maxConcurrentOperationCount = 1
+        return q
+    }()
+
+    func start(_ url: String, sink: OpaquePointer) {
+        guard let url = URL(string: url), url.scheme == "https" else {
+            pandore_fetch_error(sink)
+            pandore_fetch_sink_free(sink)
+            return
+        }
+        let task = session.dataTask(with: URLRequest(url: url))
+        lock.withLock { sinks[task.taskIdentifier] = sink }
+        task.resume()
+    }
+
+    private func sink(_ task: URLSessionTask) -> OpaquePointer? {
+        lock.withLock { sinks[task.taskIdentifier] }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(request.url?.scheme == "https" ? request : nil)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard let sink = sink(dataTask) else { return }
+        let open = data.withUnsafeBytes { raw in
+            pandore_fetch_chunk(sink, raw.bindMemory(to: UInt8.self).baseAddress, raw.count)
+        }
+        if !open { dataTask.cancel() }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let sink = lock.withLock({ sinks.removeValue(forKey: task.taskIdentifier) }) else { return }
+        // A refused redirect ends here without error: its 3xx status fails the fetch.
+        if error == nil, let http = task.response as? HTTPURLResponse {
+            pandore_fetch_end(sink, UInt16(clamping: http.statusCode))
+        } else {
+            pandore_fetch_error(sink)
+        }
+        pandore_fetch_sink_free(sink)
     }
 }
 

@@ -210,12 +210,86 @@ public struct ConfirmationRequest: Decodable, Equatable, Sendable {
     public let inspection: BinaryInspection?
     public let unsandboxedWarning: HostMessage?
     public let quarantineNotice: HostMessage?
+    /// Installed from an addon source: which one. Nil for a folder import.
+    public let origin: OriginView?
 
     enum CodingKeys: String, CodingKey {
         case token, id, version, tier, name, description, authors, homepage, source, badges
-        case required, optional, binaries, inspection
+        case required, optional, binaries, inspection, origin
         case nativeWarning = "native_warning", unsignedNotice = "unsigned_notice"
         case unsandboxedWarning = "unsandboxed_warning", quarantineNotice = "quarantine_notice"
+    }
+}
+
+/// The source an addon comes from. `official` is a label only.
+public struct OriginView: Decodable, Equatable, Sendable {
+    public let sourceId: String
+    /// `owner/repo`, or the URL for an index outside GitHub.
+    public let sourceName: String
+    public let sourceUrl: String
+    public let official: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case official, sourceId = "source_id", sourceName = "source_name", sourceUrl = "source_url"
+    }
+}
+
+/// The addon store (`StoreView` in the core): sources and what they list.
+public struct StoreState: Decodable, Equatable, Sendable {
+    public struct Source: Decodable, Equatable, Sendable, Identifiable {
+        public let id: String
+        /// What the user sees: `owner/repo`, or the URL outside GitHub.
+        public let name: String
+        public let url: String
+        public let official: Bool
+        public let enabled: Bool
+        public let fetching: Bool
+        public let fetchedAt: UInt64?
+        public let error: HostMessage?
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, url, official, enabled, fetching, error, fetchedAt = "fetched_at"
+        }
+    }
+
+    /// One addon of one source. The same id from two sources is two entries.
+    public struct Entry: Decodable, Equatable, Sendable, Identifiable {
+        public let source: String
+        public let sourceName: String
+        public let official: Bool
+        public let id: String
+        public let version: String
+        public let tier: Tier
+        public let origin: String
+        public let badges: [String: Badge]
+        public let installableHere: Bool
+        public let installed: Bool
+        public let installedFrom: String?
+
+        public var key: String { source + "/" + id }
+
+        public var orderedBadges: [(Os, Badge)] {
+            badges.compactMap { k, v in Os(rawValue: k).map { ($0, v) } }.sorted { $0.0 < $1.0 }
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case source, official, id, version, tier, origin, badges, installed
+            case installableHere = "installable_here", installedFrom = "installed_from"
+            case sourceName = "source_name"
+        }
+    }
+
+    public let officialPresent: Bool
+    public let sources: [Source]
+    public let entries: [Entry]
+    /// Downloads in progress, as `[source, id]`.
+    public let installing: [[String]]
+
+    public func isInstalling(_ e: Entry) -> Bool { installing.contains([e.source, e.id]) }
+
+    enum CodingKeys: String, CodingKey {
+        case sources, entries, installing
+        case officialPresent = "official_present"
     }
 }
 
@@ -233,12 +307,18 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
     case terminalClosed(id: String, node: String)
     /// Nodes of addon `id` for the closed notch wings, for `durationMs`.
     case transient(id: String, leading: [Node], trailing: [Node], durationMs: Int)
+    case store(StoreState)
+    /// Adding this source needs the user's yes, with `warning` shown. `name`
+    /// is what the user sees, `url` what is fetched.
+    case sourceConfirmation(token: UInt64, name: String, url: String, warning: HostMessage)
+    case storeError(HostMessage)
 
     enum Tag: String, CodingKey {
         case addons = "Addons", confirmationRequest = "ConfirmationRequest"
         case importRejected = "ImportRejected", tree = "Tree", notice = "Notice"
         case uninstalled = "Uninstalled", terminal = "Terminal", terminalClosed = "TerminalClosed"
-        case transient = "Transient"
+        case transient = "Transient", store = "Store", sourceConfirmation = "SourceConfirmation"
+        case storeError = "StoreError"
     }
 
     private struct Rejected: Decodable { let errors: [HostMessage] }
@@ -247,6 +327,10 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
     private struct UninstalledBody: Decodable { let id: String }
     private struct TerminalBody: Decodable { let id: String; let node: String; let data: String }
     private struct TerminalClosedBody: Decodable { let id: String; let node: String }
+    private struct SourceConfirmationBody: Decodable {
+        let token: UInt64; let name: String; let url: String; let warning: HostMessage
+    }
+    private struct StoreErrorBody: Decodable { let message: HostMessage }
     private struct TransientBody: Decodable {
         let id: String; let leading: [Node]; let trailing: [Node]; let duration_ms: Int
     }
@@ -279,6 +363,11 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
         case .transient:
             let b = try c.decode(TransientBody.self, forKey: tag)
             self = .transient(id: b.id, leading: b.leading, trailing: b.trailing, durationMs: b.duration_ms)
+        case .store: self = .store(try c.decode(StoreState.self, forKey: tag))
+        case .sourceConfirmation:
+            let b = try c.decode(SourceConfirmationBody.self, forKey: tag)
+            self = .sourceConfirmation(token: b.token, name: b.name, url: b.url, warning: b.warning)
+        case .storeError: self = .storeError(try c.decode(StoreErrorBody.self, forKey: tag).message)
         }
     }
 
@@ -312,6 +401,14 @@ public enum ShellInput: Equatable, Sendable {
     case uninstall(id: String)
     case setSetting(id: String, setting: String, value: SettingValue)
     case widget(id: String, event: WidgetEvent)
+    case storeOpen
+    case storeRefresh
+    case sourceAdd(url: String)
+    case sourceAnswer(token: UInt64, confirm: Bool)
+    case sourceRemove(source: String)
+    case sourceSetEnabled(source: String, enabled: Bool)
+    case sourceRestoreOfficial
+    case storeInstall(source: String, id: String)
 
     public func json() -> Data {
         let value: Any
@@ -334,8 +431,22 @@ public enum ShellInput: Equatable, Sendable {
             var e: [String: Any] = ["node": event.node, "kind": event.kind.rawValue]
             if let v = event.value { e["value"] = v }
             value = ["Widget": ["id": id, "event": e] as [String: Any]]
+        // A unit variant is a bare string in serde's externally tagged form.
+        case .storeOpen: value = "StoreOpen"
+        case .storeRefresh: value = "StoreRefresh"
+        case .sourceRestoreOfficial: value = "SourceRestoreOfficial"
+        case let .sourceAdd(url):
+            value = ["SourceAdd": ["url": url]]
+        case let .sourceAnswer(token, confirm):
+            value = ["SourceAnswer": ["token": token, "decision": confirm ? "Confirm" : "Cancel"] as [String: Any]]
+        case let .sourceRemove(source):
+            value = ["SourceRemove": ["source": source]]
+        case let .sourceSetEnabled(source, enabled):
+            value = ["SourceSetEnabled": ["source": source, "enabled": enabled] as [String: Any]]
+        case let .storeInstall(source, id):
+            value = ["StoreInstall": ["source": source, "id": id]]
         }
         // Only strings, numbers, booleans and arrays: serialization cannot fail.
-        return try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+        return try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
     }
 }

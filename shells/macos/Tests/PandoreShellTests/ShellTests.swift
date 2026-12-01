@@ -9,6 +9,45 @@ private func fixture(_ name: String) throws -> Data {
 }
 
 final class MessageTests: XCTestCase {
+    /// The store messages as serde writes them (`ShellMessage::Store`,
+    /// `SourceConfirmation`, `StoreError` in crates/pandore-core/src/bus.rs).
+    func testStoreMessagesDecode() throws {
+        let store = """
+        {"Store":{"official_present":true,
+         "sources":[{"id":"official","name":"o/r","url":"https://raw.githubusercontent.com/o/r/HEAD/index.json","official":true,"enabled":true,
+                     "fetching":false,"fetched_at":1000,"error":{"key":"store.error.network","params":[]}}],
+         "entries":[{"source":"official","source_name":"o/r","official":true,"id":"org.x.notes","version":"0.1.0","tier":"wasm",
+                     "origin":"https://example.org/notes","badges":{"macos":{"state":"works","reasons":[]}},
+                     "installable_here":true,"installed":true,"installed_from":"official"}],
+         "installing":[["official","org.x.other"]]}}
+        """
+        guard case let .store(s) = try ShellMessage.decode(Data(store.utf8)) else { return XCTFail("not a store") }
+        XCTAssertEqual(s.sources.first?.error?.key, "store.error.network")
+        XCTAssertEqual(s.sources.first?.name, "o/r")
+        XCTAssertEqual(s.entries.first?.sourceName, "o/r")
+        XCTAssertEqual(s.entries.first?.installedFrom, "official")
+        XCTAssertEqual(s.entries.first?.key, "official/org.x.notes")
+        XCTAssertFalse(s.isInstalling(s.entries[0]))
+        let confirm = #"{"SourceConfirmation":{"token":7,"name":"e.org/i.json","url":"https://e.org/i.json","warning":{"key":"store.warning.unreviewed","params":[]}}}"#
+        guard case .sourceConfirmation(7, "e.org/i.json", "https://e.org/i.json", let w) = try ShellMessage.decode(Data(confirm.utf8)) else {
+            return XCTFail("not a source confirmation")
+        }
+        XCTAssertEqual(w.key, "store.warning.unreviewed")
+        let error = #"{"StoreError":{"message":{"key":"store.error.hash-mismatch","params":[["id","org.x.y"]]}}}"#
+        guard case let .storeError(m) = try ShellMessage.decode(Data(error.utf8)) else { return XCTFail("not an error") }
+        XCTAssertEqual(m.params.first, .init(name: "id", value: "org.x.y"))
+    }
+
+    func testStoreInputsEncodeAsSerdeReadsThem() {
+        func text(_ i: ShellInput) -> String { String(decoding: i.json(), as: UTF8.self) }
+        XCTAssertEqual(text(.storeOpen), #""StoreOpen""#)
+        XCTAssertEqual(text(.sourceRestoreOfficial), #""SourceRestoreOfficial""#)
+        XCTAssertEqual(text(.storeInstall(source: "official", id: "org.x.y")),
+                       #"{"StoreInstall":{"id":"org.x.y","source":"official"}}"#)
+        XCTAssertEqual(text(.sourceAnswer(token: 3, confirm: false)),
+                       #"{"SourceAnswer":{"decision":"Cancel","token":3}}"#)
+    }
+
     func testNotesTreeDecodesEveryNode() throws {
         guard case let .tree(id, tree) = try ShellMessage.decode(fixture("notes-tree")) else {
             return XCTFail("not a tree")

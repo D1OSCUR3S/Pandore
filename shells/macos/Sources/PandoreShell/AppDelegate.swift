@@ -76,8 +76,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case let .confirmationRequest(r): showConfirmation(r)
         case let .importRejected(errors): showImportErrors(errors)
         case let .uninstalled(id): deleteSecrets(id: id)
+        case let .sourceConfirmation(token, name, _, warning): confirmSource(token: token, name: name, warning: warning)
+        case let .storeError(message): showStoreError(message)
         default: break
         }
+    }
+
+    /// Adding a source: its name and the warning that nobody reviews its addons.
+    private func confirmSource(token: UInt64, name: String, warning: HostMessage) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L.text("shell.store.add.title", [("name", name)])
+        alert.informativeText = L.text(warning)
+        alert.addButton(withTitle: L.text("shell.store.source.add"))
+        alert.addButton(withTitle: L.text("shell.common.cancel"))
+        NSApp.activate()
+        let confirm = alert.runModal() == .alertFirstButtonReturn
+        send(.sourceAnswer(token: token, confirm: confirm))
+    }
+
+    private func showStoreError(_ message: HostMessage) {
+        let alert = NSAlert()
+        alert.messageText = L.text("shell.store.error")
+        alert.informativeText = L.text(message)
+        alert.addButton(withTitle: L.text("shell.common.ok"))
+        NSApp.activate()
+        alert.runModal()
     }
 
     /// After the core forgot an imported addon: its keychain items go too.

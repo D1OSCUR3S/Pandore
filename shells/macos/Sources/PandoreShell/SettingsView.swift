@@ -17,7 +17,7 @@ struct SettingsView: View {
     @State private var page: Page? = .notch
 
     enum Page: Hashable {
-        case notch, addons
+        case notch, addons, store
         case addon(String)
     }
 
@@ -29,6 +29,8 @@ struct SettingsView: View {
                         .tag(Page.notch)
                     Label { Text(verbatim: L.text("shell.addons.title")) } icon: { Image(systemName: "square.grid.2x2") }
                         .tag(Page.addons)
+                    Label { Text(verbatim: L.text("shell.store.title")) } icon: { Image(systemName: "shippingbox") }
+                        .tag(Page.store)
                 }
                 sidebarAddons("shell.addons.section.bundled", model.addons.filter(\.bundled))
                 sidebarAddons("shell.addons.section.imported", model.addons.filter { !$0.bundled })
@@ -38,6 +40,7 @@ struct SettingsView: View {
             switch page ?? .notch {
             case .notch: notchPage
             case .addons: addonsPage
+            case .store: StorePage(model: model, send: send)
             case let .addon(id):
                 if let addon = model.addons.first(where: { $0.id == id }) {
                     AddonDetail(addon: addon, model: model, send: send, setSlot: setSlot).id(id)
@@ -158,7 +161,7 @@ private struct OpenTabCard: View {
 }
 
 /// A row that is a button: a tinted symbol tile and a label.
-private struct ActionRow: View {
+struct ActionRow: View {
     let symbol: String
     let key: String
     let action: () -> Void

@@ -13,6 +13,8 @@ public final class AppModel {
     public private(set) var notices: [HostMessage] = []
     public var confirmation: ConfirmationRequest?
     public var importErrors: [HostMessage]?
+    /// The addon store, once opened.
+    public private(set) var store: StoreState?
     public var selected: String?
     /// The panel shows the list of modules instead of the selected one.
     public var showingList = false
@@ -71,8 +73,9 @@ public final class AppModel {
             slots = slots.map { $0 == id ? nil : $0 }
         case let .transient(id, leading, trailing, _):
             transient = Transient(id: id, leading: leading, trailing: trailing, seq: (transient?.seq ?? 0) + 1)
-        case .terminal, .terminalClosed:
-            // Fed straight to the terminal view by the shell, not kept here.
+        case let .store(state): store = state
+        case .terminal, .terminalClosed, .sourceConfirmation, .storeError:
+            // Shown by the shell at once (terminal view, alerts), not kept here.
             break
         }
     }
