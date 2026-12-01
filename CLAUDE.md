@@ -36,6 +36,7 @@ Other documents (index: `docs/README.md`):
   status.
 - `docs/specs/MANIFEST.md`: addon specification.
 - `docs/specs/ADDON-ABI.md`: how addons of both tiers talk to the host.
+- `docs/specs/SOURCES.md`: addon sources, the index format and the store.
 - `docs/design/IDENTITY.md`: the visual identity. Every shell follows it; a
   change to a value is made there and in the macOS shell together.
 - `docs/PORTING.md`: what a Linux or Windows shell must build (Step 7).

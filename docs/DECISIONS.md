@@ -30,6 +30,8 @@ Other documents:
   capabilities, badges, widget vocabulary, import flow, crash guard).
 - [specs/ADDON-ABI.md](specs/ADDON-ABI.md): how addons of both tiers talk to
   the host.
+- [specs/SOURCES.md](specs/SOURCES.md): addon sources, the index format and
+  the store install pipeline.
 - [design/IDENTITY.md](design/IDENTITY.md): the visual identity every shell
   follows.
 - [PORTING.md](PORTING.md): what Linux and Windows shells must build.
@@ -374,6 +376,8 @@ is unverified until the owner checks it on a real Mac.
   identity follows the node `id`, and a focused text field is not overwritten
   by a new tree.
 - The HTTP transport refuses redirects; the addon receives the 3xx response.
+  The store download (`fetch_start`, "Addon sources") is a separate
+  transport that follows redirects to `https` only.
 - The panel opens on hover or on a click on the notch. There is no menu bar
   item. Circles around the open panel open the settings, the list of running
   addons, and the addons the user assigns to them. A circle shows the addon's
@@ -487,6 +491,51 @@ Decided by the owner on 2026-12-01.
   entry (specs/MANIFEST.md section 5). It shows a page only to ask for the
   Accessibility permission.
 
+### Addon sources
+
+Decided by the owner on 2026-12-01. Details in
+[specs/SOURCES.md](specs/SOURCES.md).
+
+- A source is a versioned JSON index (`index_version` 1), usually
+  `index.json` at the root of a GitHub repository, with packages as GitHub
+  Releases assets. The user types and sees a GitHub source as `owner/repo`
+  (owner, 2026-12-01); the core fetches it from
+  `raw.githubusercontent.com` on the default branch (`HEAD`). An index
+  elsewhere is added by its `https` URL. The
+  store lists what enabled sources index and installs one addon on a click,
+  through the existing import confirmation.
+- One built-in source: the official source of the Pandore team, a
+  compile-time URL. Its addons are optional, never bundled or installed by
+  default. Maintainers can keep personal addons in their own source.
+- The user adds, removes, enables and disables sources, the official one
+  included, and can restore it. Adding a source asks for a confirmation that
+  shows its name and says its addons are not reviewed by the Pandore team.
+- "Official" is a label only: every source goes through the same hash check,
+  archive checks, manifest validation, import confirmation and native
+  warning.
+- No network access at startup. Indexes are fetched when the user opens or
+  refreshes the store; a package when the user installs it. There is no
+  separate switch for network access: using the store means going online
+  (owner, 2026-12-01); disabling every source stops it. The last good index
+  of each source is cached and shown offline.
+- Package archive: `.tar.gz`, `manifest.toml` at its root. Folder import
+  stays as it is. Only regular files and directories are unpacked; a link,
+  an absolute path, a `..` segment or a duplicate file rejects it.
+- Install: download into memory, compare the SHA-256 with the index before
+  anything is written, unpack into `staging/`, validate the manifest and
+  check it matches the index entry (id, version, tier, capability names),
+  then the usual confirmation, which also shows the source. On confirm the
+  package moves to `packages/<id>` in the data directory; on cancel or any
+  failure it is deleted.
+- Provenance: an addon installed from a source records `source_id`,
+  `source_url` and `artifact_url` in `state.json`.
+- The same id from two sources is shown twice, each with its source; the
+  user chooses. A source never installs over an addon that is installed,
+  from any source, a folder or the bundle.
+- The index has a reserved `signature` field. Nothing verifies it yet.
+- Dependencies: `sha2` 0.11.3, `tar` 0.4.46 (defaults off) and `flate2`
+  1.1.11 (Rust backend), all `MIT OR Apache-2.0`, in the core.
+
 ### Addon removal
 
 Decided by the owner on 2026-11-28, for both tiers
@@ -495,7 +544,8 @@ Decided by the owner on 2026-11-28, for both tiers
 - An imported addon can be uninstalled: it is stopped, its grants, pins and
   failure history are forgotten, its `storage.kv` data is deleted, and the
   shell deletes its keychain items. The folder it was imported from is never
-  touched.
+  touched. An addon installed from a source also has its package in
+  `packages/<id>` deleted (owner, 2026-12-01).
 - A bundled addon cannot be uninstalled, only disabled.
 - Importing an addon whose `id` is installed is refused.
 
@@ -578,8 +628,9 @@ the gap for now.
 
 ### Package format and trust
 
-- Package format: a folder today. Options: a zip archive that Pandore extracts;
-  an installer package (spec section 8, N11).
+- Package format for a folder import: a folder. Packages from addon sources
+  are `.tar.gz` (decided above). Still open: whether folder import also
+  accepts an archive, or an installer package (spec section 8, N11).
 - Trust for WASM addons: no signing today; the confirmation says the package is
   not signed. Options are in spec section 8.
 
@@ -598,10 +649,10 @@ the gap for now.
 
 Reported in the findings of those steps, not decided, not re-checked since.
 
-- Where an imported package lives: today the core loads it from the folder
-  the user picked, so moving that folder breaks the addon. Options: copy the
-  package into the data directory at install; keep it in place. Tied to the
-  package format.
+- Where a folder-imported package lives: today the core loads it from the
+  folder the user picked, so moving that folder breaks the addon. Options:
+  copy the package into the data directory at install; keep it in place.
+  Packages from addon sources are copied (decided above).
 - A corrupt `state.json` makes the core forget every installed addon:
   bundled ones are disabled again, imported ones need a new import. Options:
   accept; keep a second copy of the install list.
@@ -614,6 +665,24 @@ Reported in the findings of those steps, not decided, not re-checked since.
   shell can provide it.
 - The core logs to standard error. Option: a log sink in `Platform`, so each
   shell routes logs to the system log.
+
+### Addon sources, left open
+
+- Signature verification of index entries or packages, how keys are
+  managed, and where the official source's public key is pinned.
+- Update of an installed addon from a source (tied to "Addon update").
+- macOS: Pandore writes downloaded packages itself, so they carry no download
+  quarantine attribute. What Gatekeeper, code signing and notarization do
+  with a native binary installed this way is unverified. Options: leave it;
+  set the quarantine attribute on unpacked binaries; require a signed binary
+  for native addons from sources.
+- The official source is the repository `D1OSCUR3S/Pandore-Marketplace`
+  (owner, 2026-12-01), index `index.json` on its default branch. On
+  2026-12-01 it is
+  private and empty: until it is public and holds an index, fetching the
+  official source fails and the store lists nothing from it.
+- Caps (index 1 MiB, package 64 MiB, 256 MiB unpacked) are constants, not
+  host settings yet.
 
 ### Visual identity: accent color
 

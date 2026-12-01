@@ -7,6 +7,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | What exists and how it fits. |
 | [specs/MANIFEST.md](specs/MANIFEST.md) | Addon specification: manifest, capabilities, badges, widgets, import, crash guard. |
 | [specs/ADDON-ABI.md](specs/ADDON-ABI.md) | How addons of both tiers talk to the host. |
+| [specs/SOURCES.md](specs/SOURCES.md) | Addon sources: index format, store install pipeline. |
 | [design/IDENTITY.md](design/IDENTITY.md) | The visual identity every shell follows. |
 | [PORTING.md](PORTING.md) | What a Linux or Windows shell must build. |
 | [DEPENDENCIES.md](DEPENDENCIES.md) | Every dependency and its license. |

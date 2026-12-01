@@ -63,7 +63,8 @@ addon declares, what the host offers, and how the two are matched, for both tier
 - Addon update (open, DECISIONS.md "Addon update"). Removal is decided
   (DECISIONS.md "Addon removal").
 - Trust and signing of imported addons (open, see section 8).
-- Distribution: catalogs, update feeds, stores.
+- Distribution: addon sources and the store are specified in
+  [SOURCES.md](SOURCES.md). Update feeds are open.
 
 ### Decided constraints this spec follows
 
@@ -615,7 +616,10 @@ All of this section is **proposed**, except where marked decided.
 
 ### Steps
 
-1. The user picks a package (a file, or a link the host downloads).
+1. The user picks a package folder, or installs an addon from a source
+   ([SOURCES.md](SOURCES.md)): the host downloads it, checks its hash and
+   unpacks it before this flow starts, and the confirmation also shows the
+   source it came from.
 2. The host reads and validates the manifest. If it is invalid, the user sees a
    localized error and nothing is installed. No addon code is loaded at any point
    before the user confirms.

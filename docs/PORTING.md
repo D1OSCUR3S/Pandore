@@ -86,9 +86,13 @@ is a working decoder to copy the logic from.
 
 - From the core (`ShellMessage`): `Addons` (the full list with states, badges,
   settings, icon path), `ConfirmationRequest`, `ImportRejected`, `Tree`,
-  `Notice`, `Uninstalled`.
+  `Notice`, `Uninstalled`, and for the store `Store`, `SourceConfirmation`,
+  `StoreError`.
 - To the core (`ShellInput`): `Import`, `Answer`, `Enable`, `Disable`,
-  `Uninstall`, `SetSetting`, `Widget`.
+  `Uninstall`, `SetSetting`, `Widget`, and for the store `StoreOpen`,
+  `StoreRefresh`, `SourceAdd`, `SourceAnswer`,
+  `SourceRemove`, `SourceSetEnabled`, `SourceRestoreOfficial`,
+  `StoreInstall`.
 
 ### 3.3 Platform services
 
@@ -102,6 +106,7 @@ with none, add them one by one.
 | `secret_get/set/delete` | `storage.secret` | Keychain, service `io.github.d1oscur3s.pandore.addon.<id>` | Secret Service (libsecret), not always running | Credential Manager |
 | `metrics_sample` | `system.metrics` | Mach host statistics, `cpu` and `memory` only | `/proc/stat`, `/proc/meminfo` | `GetSystemTimes`, `GlobalMemoryStatusEx` |
 | `http_start` | `net.http` | `URLSession`, no redirects | libcurl or toolkit HTTP, redirects off | WinHTTP, redirects off |
+| `fetch_start` | addon store downloads, no capability | `URLSession`, redirects to `https` only | libcurl or toolkit HTTP, redirects to `https` only | WinHTTP, redirects to `https` only |
 | `inspect_binary` | native confirmation and pins | code signature, Hardened Runtime, App Sandbox, download quarantine, SHA-256 | no common signature; SHA-256 only | Authenticode, Mark of the Web, SHA-256 |
 
 Rules that hold for every shell:
@@ -183,6 +188,12 @@ the spike (IDENTITY.md keeps 180 wide, radius 10).
   warning needs the extra acknowledgement. What the author declared is marked
   as declared.
 - Uninstall deletes the secret store items of that addon on `Uninstalled`.
+- Store page ([specs/SOURCES.md](specs/SOURCES.md) section 8): sends
+  `StoreOpen` when shown, draws `Store` (listed addons, one line per source
+  and addon with its source name and badges, then the sources), asks the user on `SourceConfirmation` with the source
+  name and the warning, and shows `StoreError`. Sources are shown by `name`
+  (`owner/repo`), never by URL. The confirmation shows `origin` when set. The logic is in the core: a
+  shell adds no check of its own and skips none.
 
 ## 4. Core changes Linux and Windows need
 

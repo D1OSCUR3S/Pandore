@@ -56,6 +56,10 @@ The core owns logic that does not depend on the OS:
 - **Permissions.** Checks what an addon declared against what the user allowed.
 - **Lifecycle.** Tracks the state of each addon.
 - **Crash guard.** Keeps an addon that failed from taking the app down again.
+- **Addon sources.** The user's sources, index fetching and caching, and the
+  store install pipeline (hash, unpack, check, then the import confirmation),
+  in `sources.rs` and `shell/store.rs`. The download itself is a shell
+  callback. See [specs/SOURCES.md](specs/SOURCES.md).
 
 The core does not draw anything and does not call OS windowing APIs.
 
@@ -121,11 +125,14 @@ Its look is the reference for [design/IDENTITY.md](design/IDENTITY.md).
   (keychain), `net.http` (`URLSession`, no redirects) and `system.metrics`
   (`cpu` and `memory` from Mach host statistics).
 - A settings window (the Notch page with circle assignments and what opens,
-  the addon list with import and quit, and one page per addon with its
-  description, badges per OS, settings and uninstall) and the import
-  confirmation window.
+  the addon list with import and quit, the Store page with listed addons
+  and sources, and one page per addon with its description,
+  badges per OS, settings and uninstall) and the import confirmation window.
+- Store downloads go through `fetch_start` (`URLSession`, redirects to
+  `https` only). The confirmation shows the source of a store install.
 - Uninstall applies to imported addons of both tiers: the addon is stopped,
   its data and keychain items are deleted, its import folder is never touched.
+  The package of an addon installed from a source is deleted.
   Bundled addons can only be disabled.
 - Host strings come from a String Catalog in English and French.
 
