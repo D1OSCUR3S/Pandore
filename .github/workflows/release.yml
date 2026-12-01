@@ -1,23 +1,48 @@
 name: release
 
-# Push a tag like v0.1.0 to build Pandore.app and publish a GitHub Release.
+# Push a tag like v0.1.0 to build every shell and publish one GitHub Release.
 # The tag must match the workspace version in Cargo.toml and
 # CFBundleShortVersionString in shells/macos/Resources/Info.plist.
+# Run by hand (workflow_dispatch) to build and upload the files as workflow
+# artifacts without publishing anything.
+# Linux and Windows build only once shells/linux/build.sh or
+# shells/windows/build.ps1 exists (contract in shells/README.md).
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        name: Check tag matches Cargo.toml
+        run: |
+          cargo_v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            echo "tag=$tag cargo=$cargo_v"
+            [ "$tag" = "$cargo_v" ] || { echo "::error::tag does not match Cargo.toml"; exit 1; }
+          fi
+          echo "version=$cargo_v" >> "$GITHUB_OUTPUT"
+
   macos:
+    needs: version
     # Arm64 runner: the shell is arm64 only (docs/DECISIONS.md).
     runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -25,13 +50,10 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
 
-      - name: Check tag matches versions
+      - name: Check Info.plist version
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          cargo_v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
           plist_v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' shells/macos/Resources/Info.plist)
-          echo "tag=$tag cargo=$cargo_v plist=$plist_v"
-          [ "$tag" = "$cargo_v" ] && [ "$tag" = "$plist_v" ] || { echo "::error::tag does not match Cargo.toml or Info.plist"; exit 1; }
+          [ "$VERSION" = "$plist_v" ] || { echo "::error::Info.plist is $plist_v, Cargo.toml is $VERSION"; exit 1; }
 
       - name: Build
         run: shells/macos/build.sh build
@@ -42,19 +64,95 @@ jobs:
       - name: Package
         run: |
           cd shells/macos/build
-          dmg="Pandore-${GITHUB_REF_NAME}-macos-arm64.dmg"
-          rm -rf dmg-root && mkdir dmg-root
+          rm -rf dmg-root dist && mkdir dmg-root dist
           cp -R Pandore.app dmg-root/
           ln -s /Applications dmg-root/Applications
-          hdiutil create -volname Pandore -srcfolder dmg-root -fs HFS+ -format UDZO -ov "$dmg"
-          shasum -a 256 "$dmg" > "$dmg.sha256"
+          hdiutil create -volname Pandore -srcfolder dmg-root -fs HFS+ -format UDZO -ov \
+            "dist/Pandore-v${VERSION}-macos-arm64.dmg"
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: shells/macos/build/dist/
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      PANDORE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: shell
+        run: |
+          if [ -f shells/linux/build.sh ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::shells/linux/build.sh does not exist yet: no Linux build"; fi
+      - if: steps.shell.outputs.ready
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - if: steps.shell.outputs.ready
+        uses: Swatinem/rust-cache@v2
+      - if: steps.shell.outputs.ready
+        run: sh shells/linux/build.sh package
+      - if: steps.shell.outputs.ready
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: shells/linux/build/dist/
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      PANDORE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: shell
+        shell: bash
+        run: |
+          if [ -f shells/windows/build.ps1 ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::shells/windows/build.ps1 does not exist yet: no Windows build"; fi
+      - if: steps.shell.outputs.ready
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - if: steps.shell.outputs.ready
+        uses: Swatinem/rust-cache@v2
+      - if: steps.shell.outputs.ready
+        shell: pwsh
+        run: ./shells/windows/build.ps1 package
+      - if: steps.shell.outputs.ready
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: shells/windows/build/dist/
+          if-no-files-found: error
+
+  publish:
+    # Runs only if every OS job succeeded (a skipped OS uploads nothing).
+    needs: [macos, linux, windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd dist
+          for f in *; do sha256sum "$f" > "$f.sha256"; done
+          ls -l
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           prerelease=""
           case "$GITHUB_REF_NAME" in v0.*|*-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes $prerelease \
-            shells/macos/build/Pandore-${GITHUB_REF_NAME}-macos-arm64.dmg \
-            shells/macos/build/Pandore-${GITHUB_REF_NAME}-macos-arm64.dmg.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes $prerelease dist/*

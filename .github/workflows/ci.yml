@@ -32,3 +32,56 @@ jobs:
       - run: >-
           cargo test --workspace --exclude pandore-native-tests --no-fail-fast
           -- --skip streams_shells_to_terminal_tabs
+
+  # The core builds and its tests pass on Windows, but the Windows core changes
+  # of docs/PORTING.md section 4 are not done: passing here does not mean the
+  # native tier works on Windows. The terminal addon is POSIX only for now
+  # (shells/windows/README.md).
+  core-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - run: >-
+          cargo test --workspace --exclude pandore-native-tests
+          --exclude pandore-terminal --no-fail-fast
+
+  # Shell tests run once the shell's build script exists (shells/README.md).
+  shell-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: shell
+        run: |
+          if [ -f shells/linux/build.sh ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::shells/linux/build.sh does not exist yet"; fi
+      - if: steps.shell.outputs.ready
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - if: steps.shell.outputs.ready
+        uses: Swatinem/rust-cache@v2
+      - if: steps.shell.outputs.ready
+        run: sh shells/linux/build.sh test
+
+  shell-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: shell
+        shell: bash
+        run: |
+          if [ -f shells/windows/build.ps1 ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::shells/windows/build.ps1 does not exist yet"; fi
+      - if: steps.shell.outputs.ready
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - if: steps.shell.outputs.ready
+        uses: Swatinem/rust-cache@v2
+      - if: steps.shell.outputs.ready
+        shell: pwsh
+        run: ./shells/windows/build.ps1 test

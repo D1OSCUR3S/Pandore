@@ -17,7 +17,8 @@ Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
   (terminal in Rust, music in Swift). Steps 3 and 4 and the findings of
   Step 5 are reviewed. Step 6 awaits review.
 - The shell and the native tier also await manual checks on a real Mac.
-- Step 7 (Linux and Windows) is not started. What it has to build is in
+- Step 7 (Linux and Windows) is not started. Contributors start at
+  [shells/README.md](shells/README.md). What it has to build is in
   [docs/PORTING.md](docs/PORTING.md), and the look every shell keeps is in
   [docs/design/IDENTITY.md](docs/design/IDENTITY.md).
 - The API and the addon ABI are unstable (0.x). Releases, when published, are
@@ -39,8 +40,11 @@ System Settings, Privacy & Security, and click "Open Anyway" for Pandore.
 Push a tag `vX.Y.Z`. The tag must match `version` in `[workspace.package]` of
 `Cargo.toml` and `CFBundleShortVersionString` in
 `shells/macos/Resources/Info.plist`. The
-[release workflow](.github/workflows/release.yml) builds `Pandore.app`, packs
-it in a `.dmg` and publishes a GitHub Release with generated notes. `v0.*` and
+[release workflow](.github/workflows/release.yml) builds `Pandore.app` in a
+`.dmg`, and the Linux and Windows shells once their build scripts exist
+([shells/README.md](shells/README.md)), then publishes one GitHub Release with
+every file, its SHA-256 and generated notes. If one OS fails, nothing is
+published. `v0.*` and
 `-` suffixed tags are marked as prereleases.
 
 ```bash
