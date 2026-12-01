@@ -20,7 +20,38 @@ Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 - Step 7 (Linux and Windows) is not started. What it has to build is in
   [docs/PORTING.md](docs/PORTING.md), and the look every shell keeps is in
   [docs/design/IDENTITY.md](docs/design/IDENTITY.md).
-- The API and the addon ABI are unstable (0.x). Nothing is released.
+- The API and the addon ABI are unstable (0.x). Releases, when published, are
+  prereleases.
+
+## Install (macOS)
+
+Download `Pandore-vX.Y.Z-macos-arm64.dmg` from
+[Releases](https://github.com/D1OSCUR3S/Pandore/releases), open it and drag
+Pandore to Applications. Apple silicon and macOS 14 or later only. Each `.dmg`
+has a `.sha256` file next to it to check the download.
+
+The app is signed ad hoc, not with a Developer ID, and is not notarized
+([docs/DECISIONS.md](docs/DECISIONS.md)). macOS blocks it on first launch: open
+System Settings, Privacy & Security, and click "Open Anyway" for Pandore.
+
+## Releasing
+
+Push a tag `vX.Y.Z`. The tag must match `version` in `[workspace.package]` of
+`Cargo.toml` and `CFBundleShortVersionString` in
+`shells/macos/Resources/Info.plist`. The
+[release workflow](.github/workflows/release.yml) builds `Pandore.app`, packs
+it in a `.dmg` and publishes a GitHub Release with generated notes. `v0.*` and
+`-` suffixed tags are marked as prereleases.
+
+```bash
+git tag v0.1.0
+```
+
+```bash
+git push origin v0.1.0
+```
+
+## Build from source
 
 The core builds and its tests pass on macOS 27.0.1,
 arm64, rustc 1.97.1, with the `wasm32-unknown-unknown` target installed.

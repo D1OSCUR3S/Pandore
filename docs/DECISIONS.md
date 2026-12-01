@@ -313,6 +313,14 @@ no longer exists.
   through the build script of `crates/pandore-testshell`. The `addons/`
   workspace has two more commands, run in `addons/`: `cargo fmt --all --check`
   and `cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings`.
+- Continuous integration runs on GitHub Actions. The core checks
+  (`.github/workflows/ci.yml`) run on `ubuntu-latest` for every pull request
+  and push to `main`, without `pandore-native-tests` and the terminal addon's
+  stream test, which need a macOS host and run locally only. A `vX.Y.Z` tag
+  runs `.github/workflows/release.yml` on `macos-latest`: it builds
+  `Pandore.app` with `shells/macos/build.sh build`, packs it in a `.dmg` with
+  its SHA-256 and publishes a GitHub Release. The app keeps its ad hoc
+  signature. Decided by the owner on 2026-12-01.
 
 ### First spike code
 
@@ -649,8 +657,8 @@ What a shell must build, and the per-OS options for each part, are in
 
 ### Build entry point for the shells
 
-The core's workspace and the macOS shell's build are decided above. Still open:
-where continuous integration runs, universal binaries, distribution signing
+The core's workspace, the macOS shell's build and continuous integration are
+decided above. Still open: universal binaries, distribution signing
 (Developer ID, notarization), and the builds of the Linux and Windows shells.
 
 ### Dependency licenses: enforcement

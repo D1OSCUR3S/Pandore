@@ -947,7 +947,8 @@ impl Engine {
         let Some(live) = self
             .addons
             .get(id)
-            .filter(|e| e.state == AddonState::Running)
+            // The first tree is shown before the addon reports `Started`.
+            .filter(|e| matches!(e.state, AddonState::Running | AddonState::Starting))
             .and_then(|e| e.live.as_ref())
         else {
             return;

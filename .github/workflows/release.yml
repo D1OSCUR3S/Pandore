@@ -1,0 +1,60 @@
+name: release
+
+# Push a tag like v0.1.0 to build Pandore.app and publish a GitHub Release.
+# The tag must match the workspace version in Cargo.toml and
+# CFBundleShortVersionString in shells/macos/Resources/Info.plist.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    # Arm64 runner: the shell is arm64 only (docs/DECISIONS.md).
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check tag matches versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          cargo_v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          plist_v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' shells/macos/Resources/Info.plist)
+          echo "tag=$tag cargo=$cargo_v plist=$plist_v"
+          [ "$tag" = "$cargo_v" ] && [ "$tag" = "$plist_v" ] || { echo "::error::tag does not match Cargo.toml or Info.plist"; exit 1; }
+
+      - name: Build
+        run: shells/macos/build.sh build
+
+      # Ad hoc signature only: distribution signing and notarization are still
+      # open in docs/DECISIONS.md, so Gatekeeper warns on first launch.
+      # Drag-to-install disk image: the app next to a link to /Applications.
+      - name: Package
+        run: |
+          cd shells/macos/build
+          dmg="Pandore-${GITHUB_REF_NAME}-macos-arm64.dmg"
+          rm -rf dmg-root && mkdir dmg-root
+          cp -R Pandore.app dmg-root/
+          ln -s /Applications dmg-root/Applications
+          hdiutil create -volname Pandore -srcfolder dmg-root -fs HFS+ -format UDZO -ov "$dmg"
+          shasum -a 256 "$dmg" > "$dmg.sha256"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in v0.*|*-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes $prerelease \
+            shells/macos/build/Pandore-${GITHUB_REF_NAME}-macos-arm64.dmg \
+            shells/macos/build/Pandore-${GITHUB_REF_NAME}-macos-arm64.dmg.sha256
