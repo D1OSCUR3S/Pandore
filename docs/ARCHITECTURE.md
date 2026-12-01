@@ -120,12 +120,12 @@ Its look is the reference for [design/IDENTITY.md](design/IDENTITY.md).
   hover or click, grows to fit its content, shows circles around it (settings,
   addon list, and addons the user assigns), and hides on sleep, user switching and
   full screen on a screen without a notch. Documented APIs only.
-- It renders the resolved widget tree in SwiftUI, with an addon's `header`
-  node beside the camera housing, sends widget events back by
+- It renders the resolved widget tree in SwiftUI under the notch and the
+  wings the core places beside the camera housing, sends widget events back by
   node `id`, and provides `ui.text-input`, `clipboard.write`, `storage.secret`
   (keychain), `net.http` (`URLSession`, no redirects) and `system.metrics`
   (`cpu` and `memory` from Mach host statistics).
-- A settings window (the Notch page with circle assignments and what opens,
+- A settings window (the Notch page with circle assignments and what opens, the Wings page,
   the addon list with import and quit, the Store page with listed addons
   and sources, and one page per addon with its description,
   badges per OS, settings and uninstall) and the import confirmation window.

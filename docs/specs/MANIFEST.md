@@ -140,6 +140,7 @@ All fields apply to both tiers unless the "Tier" column says otherwise.
 | `localization.default_locale` | yes | both | Locale used when the user's locale is missing. | A BCP 47 language tag. |
 | `localization.resources` | yes | both | Path of the directory holding the addon strings per locale. | Relative path inside the package. Must contain the default locale, with every key the manifest references. |
 | `settings` | no | both | Values the user can change in the addon's settings page, each with a default. | Array of setting entries, at most 32. Default empty. |
+| `wings` | no | both | What the addon can show beside the notch, separate from its page. | Array of wing entries, at most 8. Default empty. |
 
 A capability entry has these fields:
 
@@ -166,6 +167,18 @@ and checks every new value against the entry. The addon gets every value in a
 `settings` event, `{"type":"settings","values":{...}}`, right after `start` and
 again after each change. Settings need no capability: they hold only what the
 user typed or chose for this addon.
+
+A wing entry (`[[wings]]`) has these fields:
+
+| Field | Required | Meaning | Validation |
+|---|---|---|---|
+| `id` | yes | Name the `wing` node uses. | Lowercase letters, digits and `-`, 1 to 64 characters, unique in the list. |
+| `name` | yes | Localized string key shown in the Wings settings page. | The key must exist in the default locale. |
+| `size` | yes | Slots the wing takes beside the notch. | 1, 2 or 3. |
+| `conditional` | no | Shown only while the addon puts it in its tree, over the wings it covers. | A boolean. Default `false`. |
+| `place` | no | Where the core puts it the first time it sees the addon installed: a side and a first slot. | `left-1` to `left-3` or `right-1` to `right-3`, and the wing must fit (first slot + size - 1 at most 3). |
+
+The user moves wings in the app settings (docs/DECISIONS.md, "Wings").
 
 ### Validation rules (proposed)
 
@@ -385,7 +398,7 @@ them well is to validate by spike.
 |---|---|---|---|---|---|---|---|
 | `ui.text-input` | Take keyboard focus for text entry in the notch panel. | notes, terminal | shell | yes | plausible, focus rules to validate by spike | unknown (overlay focus on Wayland unknown) | unknown |
 | `clipboard.write` | Put text on the system clipboard. | notes (optional) | shell | no | plausible | unknown (Wayland clipboard rules) | plausible |
-| `ui.transient` | Show a few nodes in the closed notch wings for a few seconds, without a click (`transient_show`). | hud | shell | no | yes | unknown | unknown |
+| `ui.transient` | Show a few nodes beside the closed notch, in place of every wing, for a few seconds, without a click (`transient_show`). | hud | shell | no | yes | unknown | unknown |
 | `input.media-keys` | Catch the volume, mute and brightness keys before the system sees them. | hud | os (native addons) | no | plausible (event tap, Accessibility permission) | unknown | unknown |
 
 `ui.text-input` is silent but still a capability, because a platform may not
@@ -571,12 +584,13 @@ the level the first spike needs.
 | `wave` | A line the shell shakes, wider and faster as `level` (0 to 1) rises, coloured green under 0.5, orange under 0.8, red above. Still with reduce motion. Decoration, hidden from accessibility: the addon shows the value as text. | none |
 | `icon` | A named symbol from the button icon set (`name`). Decoration, hidden from accessibility: the addon shows the value as text. | none |
 | `spacer` | Flexible empty space. | none |
-| `header` | What goes on either side of the notch: `leading` nodes on the left, `trailing` nodes on the right, both optional. `open_only`: shown only in the open panel, so the closed notch gets no wings for it. At most one, only as a direct child of the root `column`; anywhere else the tree is refused. | none (its children send theirs) |
+| `wing` | One declared wing (`id`, from `[[wings]]`), drawn beside the notch where the user placed it; its `children` are laid out as a `row`. Only as a direct child of the root `column`, each `id` at most once; anywhere else, or with an undeclared `id`, the tree is refused. No `button`, `text-input` or `terminal` inside. | none: a click opens the addon's page |
 
-A shell shows the header beside the notch, or at the top of the panel where
-there is none. A tree that is a root `column` with no children means the addon
-has no page: the shell gives it no tab, circle or entry in the module list, and
-it only shows transients (`ui.transient`). A later compact mode may show only the header.
+A shell draws the root `column` without its `wing` nodes as the page, under
+the notch, and the wings the core places beside the notch. A tree whose root
+`column` has no children other than wings means the addon has no page: the
+shell gives it no tab, circle or entry in the module list, and it only shows
+wings and transients (`ui.transient`).
 
 Every visible string in the tree is either an addon string key or text the addon
 produced at runtime (user content). Labels that are part of the addon's UI are

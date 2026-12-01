@@ -73,15 +73,14 @@ Rules:
 | Shape on a screen without a notch | 180 wide, top bar height (menu bar on macOS), centred at the top |
 | Bottom corner radius | 10 |
 | Top corners | Square, flush with the screen edge |
-| Wings, header with text | 72 added on each side |
-| Wings, header of images and visualizers only | 36 on each side |
+| Wing slot | 36 wide; 3 per side; a wing of `size` n is n × 36 |
 | Wings, transient (`ui.transient`) with text | 88 on each side |
 
-The wings exist only while the shown module has a `header` node, or while an
-addon shows a transient. Their items
-are vertically centred in the top bar height, one line, cut when too long.
-Side padding inside a wing: 10 (6 for compact wings). Compact items and a
-transient's items hug the housing.
+Each side of the closed shape widens by the width of the wings shown on it,
+so the two sides can differ. The wings sit next to each other from the
+housing outward. Their items are vertically centred in the top bar height,
+one line, cut when too long. Side padding inside a wing: 6. A transient's
+items hug the housing.
 
 ### Open
 
@@ -92,7 +91,7 @@ transient's items hug the housing.
 | Bottom corner radius | 28 |
 | Content padding | 16 left and right, 6 under the top band, 14 at the bottom |
 | Spacing between nodes | 8 in a `column` or `row` |
-| Header band, open | The top band spans the whole width, padding 16 |
+| Wings, open | Beside the camera housing in the top band, as when closed |
 
 ### Circles
 
@@ -138,10 +137,10 @@ font; programs choose their own colors inside it. It is always 320 high for
 the program, but the panel shows only its top rows in use, at least 6: the
 panel opens at its usual size and grows only when there is more to show,
 then the terminal scrolls inside. A full-screen program shows all 320. The terminal
-module's header is open-only: on the left `back`, the shown terminal's
+module's tab row is at the top of its page: on the left `back`, the shown terminal's
 number out of the count (`2/3`) and `forward`, the arrows only with more than
-one terminal; on the right `add` and `delete` for the shown terminal. No
-wings beside the closed notch.
+one terminal; on the right `add` and `delete` for the shown terminal. It has
+no wing.
 
 State colors (settings and module list), always with a text label beside the
 dot, so color is never the only signal:
@@ -238,8 +237,8 @@ keeping the order small < normal < large.
   shape animates.
 - The content is laid out at its open size even while closed, so opening is
   closing played backwards.
-- A shared cover image moves between the header band and the body with the
-  shape.
+- A cover image in both a wing and the page of the shown addon moves
+  between them with the shape.
 - When the OS asks for reduced motion: no shape animation, no visualizer or
   wave motion, instant changes.
 - Widget tree changes are not animated.
@@ -266,7 +265,7 @@ color. They keep this structure:
 
 On each new shell, compare side by side with the macOS shell:
 
-1. Closed shape on the top edge: black, no seam, radius 10, wings 72, 36 and 88.
+1. Closed shape on the top edge: black, no seam, radius 10, wing slots 36, transient 88.
 2. Open shape: width 560, radius 28, grows from the same centre.
 3. Circles: 44, gap 12, ring only on the selected one.
 4. Fills and text opacities of section 4.

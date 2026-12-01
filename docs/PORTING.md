@@ -135,7 +135,8 @@ translated too, and no text says a native addon is sandboxed.
 
 Node types (`crates/pandore-core/src/tree.rs`, `ShellNode`): `column`, `row`,
 `scroll`, `text`, `button` (label or named icon), `text-input`, `image`,
-`meter`, `visualizer`, `wave`, `spacer`, `header`, `terminal`.
+`meter`, `visualizer`, `wave`, `spacer`, `terminal`, `icon`. Wings come apart
+from the tree, in the `Wings` message.
 
 - The tree is replaced whole; keep widget identity by node `id`, so a focused
   text field is not overwritten while the user types.
@@ -145,9 +146,11 @@ Node types (`crates/pandore-core/src/tree.rs`, `ShellNode`): `column`, `row`,
   `Terminal` messages in order, send what the user types as `input` and the
   size as `resize`, keep the view per addon and node while the addon runs,
   and refuse clipboard writes from programs.
-- `header` is drawn in the top band, beside the camera housing or the closed
-  shape, and in the wings while closed. Not clickable while closed: a click
-  opens the panel.
+- The `Wings` message lists the wings to draw on each side, from the housing
+  outward, with their `size` in slots. Draw them beside the housing, closed
+  and open; a click opens the page of the wing's addon. A transient hides
+  them while closed. The settings window has a Wings page that sends
+  `SetWingPlace` and `SetWingOrder` (docs/DECISIONS.md, "Wings").
 - `visualizer` and `wave` are animated by the shell, not the addon.
 - Sizes, colors and motion: [design/IDENTITY.md](design/IDENTITY.md).
 

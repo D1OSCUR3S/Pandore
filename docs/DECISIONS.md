@@ -215,12 +215,8 @@ These ideas are still valid. Their details are written in
   the tree. Events return by that `id`.
 - Events reach the addon one at a time, in order, on the thread that owns the
   addon instance, never on a shell thread.
-- An addon can put one `header` node, with `leading` and `trailing` children,
-  as a direct child of its root `column`. The shell shows it beside the notch
-  (specs/MANIFEST.md section 5). Decided by the owner on 2026-11-26. On macOS
-  the header of the shown module also shows while the panel is closed, in
-  black wings that widen the notch shape; there it is not clickable, a click
-  opens the panel. Decided by the owner on 2026-11-30.
+- A page has only the space under the notch. What shows beside the notch is a
+  wing, separate from the page ("Wings" below).
 - A visible string in a node is either `key` (an addon string key) or `value`
   (runtime text), exactly one. The core resolves keys and sends display text to
   the shell. A key missing in every locale is shown as the key itself.
@@ -240,11 +236,9 @@ These ideas are still valid. Their details are written in
   under 250 ms. Decided by the owner on 2026-11-30.
 - A `text-input` node in the tree of an addon without `ui.text-input` is a bad
   tree.
-- A `header` with `open_only` shows only in the open panel: the closed notch
-  gets no wings for it (decided by the owner on 2026-11-30, for the terminal).
-- Terminal addon: one tab per shell, at most 5, in an open-only header
-  (arrows and `2/3` on the left, to go to the terminal on either side, with
-  wrap-around; new terminal and closing the shown one on the right). A tab that is not shown and whose shell runs no command (its
+- Terminal addon: one tab per shell, at most 5, in a row at the top of its
+  page (arrows and `2/3` on the left, to go to the terminal on either side, with
+  wrap-around; new terminal and closing the shown one on the right). It has no wing. A tab that is not shown and whose shell runs no command (its
   foreground process group is the shell's) closes after the `idle-close`
   setting, in minutes from 0 (never) to 10, 1 by default. Closing the last tab opens a
   new one. Decided by the owner on 2026-11-30.
@@ -260,6 +254,43 @@ These ideas are still valid. Their details are written in
   (design/IDENTITY.md section 4), so it does not open at its largest. Like `text-input`, it needs
   `ui.text-input`. A program cannot set the clipboard through it (OSC 52 is
   refused).
+
+### Wings
+
+Decided by the owner on 2026-12-01. Wings replace the `header` node, which
+no longer exists.
+
+- An addon declares its wings in the manifest (`[[wings]]`: `id`, `name` key,
+  `size` 1 to 3 slots, `conditional`, optional default `place`,
+  specs/MANIFEST.md section 2). At runtime it sends a `wing` node per wing it
+  shows, as a direct child of its root `column`, separate from its page. A
+  declared wing missing from the tree is not shown.
+- There are 3 square slots on each side of the notch, slot 1 nearest to it.
+  A wing takes 1, 2 or 3 adjacent slots on one side.
+- In the app settings, the Wings page shows the 6 slots around the notch as
+  buttons. Under them, for the slot clicked, it lists the wings already
+  there, which the user removes or reorders by drag and drop, and the wings
+  available from that slot, which a click puts there. Two non-conditional wings cannot share a slot. The core
+  stores the places and their order in its state.
+- A conditional wing shows only while its addon puts it in the tree (music
+  playing, load above a threshold the addon reads from its settings). It may
+  share slots with other wings. While shown, it replaces in full every wing it
+  covers. When two shown conditional wings cover the same slot, the one the
+  user ordered first wins and the other waits. A moved wing keeps its rank; a
+  newly placed one comes last.
+- The shown wings close the gaps: on each side they sit next to each other
+  from the notch outward, in slot order.
+- An addon's default `place` is applied once, the first time the core sees
+  the addon installed, if it fits (for a non-conditional wing, without
+  sharing a slot with another non-conditional one).
+- Wings show while the panel is closed and while it is open, beside the
+  notch. A click on a wing opens the panel on the page of its addon (or just
+  the panel for an addon without a page). Nodes inside a wing send no events:
+  `button`, `text-input` and `terminal` are refused there.
+- A transient (`ui.transient`, "Volume and brightness HUD") hides every wing
+  for its duration.
+- The core computes the shown wings and sends them to the shell, which only
+  draws them (design/IDENTITY.md section 3).
 
 ### Dependency licenses
 
@@ -474,10 +505,11 @@ NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
 Decided by the owner on 2026-12-01.
 
 - `ui.transient`, provider shell: the host call `transient_show` takes
-  `leading` and `trailing` nodes, checked as a `header`'s, and `duration_ms`
-  (500 to 5000). The shell shows them in the closed notch wings in place of
-  the selected addon's header for that time; a new call replaces the shown
-  one. Nothing is shown while the panel is open. Native tier only today.
+  `leading` and `trailing` nodes, checked as a wing's, and `duration_ms`
+  (500 to 5000). The shell shows them beside the closed notch, on the left
+  and on the right, in place of every wing for that time; a new call replaces
+  the shown one. Nothing is shown while the panel is open. Native tier only
+  today.
 - An `icon` node draws a named symbol from the button icon set, which gains
   `volume`, `volume-mute` and `brightness`.
 - `input.media-keys` (catch the volume, mute and brightness keys, which needs
