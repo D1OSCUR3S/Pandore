@@ -18,3 +18,10 @@ module = "notes.wasm"
 [localization]
 default_locale = "en"
 resources = "locales"
+
+[[wings]]
+id = "pinned"
+name = "wing.pinned"
+size = 2
+conditional = true
+place = "right-2"

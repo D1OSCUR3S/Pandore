@@ -2,8 +2,8 @@
 //! input, copied with the optional `clipboard.write`.
 //!
 //! Two views: the list, newest first, and the editor of one note. One note
-//! can be pinned: its title then stays beside the camera housing, in the
-//! header, so it is visible while the panel is closed.
+//! can be pinned: its title then shows in the `pinned` wing, beside the
+//! notch, open or closed.
 
 use pandore_addon::*;
 use serde_json::Value;
@@ -209,11 +209,14 @@ impl Addon for Notes {
 
     fn render(&self) -> Node {
         let mut body = Vec::new();
-        // Beside the housing: a pin on the left, the pinned title on the right.
+        // Beside the notch: a pin and the pinned title.
         if let Some(p) = self.pinned {
-            body.push(header(
-                vec![image("pin.svg", 14.0)],
-                vec![text(title(&self.notes[p])).marquee()],
+            body.push(wing(
+                "pinned",
+                vec![
+                    image("pin.svg", 14.0),
+                    text(title(&self.notes[p])).marquee(),
+                ],
             ));
         }
         body.extend(match self.selected {

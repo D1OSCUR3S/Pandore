@@ -48,10 +48,10 @@ fn streams_shells_to_terminal_tabs() {
         .find(|l| l.capability == "process.pty")
         .unwrap();
     assert!(pty.disclosed_only, "Pandore cannot limit process.pty");
-    // The first tree comes before the running state. The header shows only
-    // in the open panel, so the notch gets no wings.
+    // The first tree comes before the running state. The tabs are a row of
+    // the page; the terminal has no wing.
     h.tree_where(ID, |t| {
-        t.contains("terminal #term-1") && t.contains("header open-only")
+        t.contains("terminal #term-1") && t.contains("button #close")
     });
     h.state(ID, AddonState::Running);
     h.resize(ID, "term-1", 100, 30);

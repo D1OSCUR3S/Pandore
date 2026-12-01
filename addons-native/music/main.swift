@@ -63,11 +63,11 @@ func render() {
     var children: [[String: Any]] = []
     if let title = now.title {
         let playing = now.status == .playing
-        // Closed, the wings show the cover and the bars; open, the top band does.
-        var leading: [[String: Any]] = []
-        if let art = artwork.data { leading.append(["type": "image", "data": art, "size": 24]) }
-        children.append(["type": "header", "leading": leading,
-                         "trailing": [["type": "visualizer", "active": playing]]])
+        // Beside the notch, where the user placed them: the cover and the bars.
+        if let art = artwork.data {
+            children.append(["type": "wing", "id": "cover", "children": [["type": "image", "data": art, "size": 24]]])
+        }
+        children.append(["type": "wing", "id": "bars", "children": [["type": "visualizer", "active": playing]]])
         var info: [[String: Any]] = [["type": "text", "text": value(title), "size": "large", "weight": "bold", "marquee": true]]
         if let artist = now.artist { info.append(["type": "text", "text": value(artist), "color": "secondary", "marquee": true]) }
         if !playing { info.append(["type": "text", "text": key("music.paused"), "size": "small", "color": "secondary"]) }
@@ -84,7 +84,7 @@ func render() {
         row.append(["type": "column", "children": info])
         children.append(["type": "row", "children": row])
     } else {
-        // Same layout as a track, without header, artist or buttons.
+        // Same layout as a track, without wings, artist or buttons.
         var info: [[String: Any]] = [["type": "text", "text": key("music.none"), "size": "large", "weight": "bold"]]
         if let problem = [Status.notAllowed: "music.not-allowed", .error: "music.error"][now.status] {
             info.append(["type": "text", "text": key(problem), "size": "small", "color": "secondary", "marquee": true])

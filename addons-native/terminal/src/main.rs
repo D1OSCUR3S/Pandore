@@ -5,8 +5,8 @@
 //! shell writes to a `terminal` node, which the shell draws as a full
 //! terminal. Keys come back as `input` events and the size as `resize`.
 //!
-//! Several terminals can stay open, one tab each, in a header shown only in
-//! the open panel. A terminal in a tab that is not shown, whose shell runs no
+//! Several terminals can stay open, one tab each, in a tab row at the top of
+//! its page. A terminal in a tab that is not shown, whose shell runs no
 //! command, is closed after the delay the user set (`idle-close`, minutes).
 
 use std::ffi::CStr;
@@ -27,7 +27,7 @@ const CHUNK: usize = 48 * 1024;
 const MAX_PENDING: usize = 1024 * 1024;
 /// Output is sent at most this often.
 const FLUSH: Duration = Duration::from_millis(16);
-/// Terminals open at once; the header has room for this many tabs.
+/// Terminals open at once; the tab row has room for this many.
 const MAX_SESSIONS: usize = 5;
 /// How often idle terminals are looked for.
 const IDLE_CHECK: Duration = Duration::from_secs(1);
@@ -111,7 +111,7 @@ fn key(k: &str) -> Value {
     json!({"key": k})
 }
 
-/// The header, shown only in the open panel (no wings): on the left arrows
+/// The tab row at the top of the page (no wing): on the left arrows
 /// to the terminal on either side and which one is shown (`2/3`); on the
 /// right a new terminal and closing the shown one. When the shown shell has
 /// stopped, a line above the terminal says why and offers a restart.
@@ -142,9 +142,10 @@ fn tree(state: &State) -> Value {
     trailing.push(
         json!({"type": "button", "id": "close", "icon": "delete", "label": key("terminal.close")}),
     );
-    let mut children = vec![
-        json!({"type": "header", "open_only": true, "leading": leading, "trailing": trailing}),
-    ];
+    let mut tabs = leading;
+    tabs.push(json!({"type": "spacer"}));
+    tabs.extend(trailing);
+    let mut children = vec![json!({"type": "row", "children": tabs})];
     if let Some(s) = state.sessions.iter().find(|s| s.id == state.current) {
         if s.ended || s.failed {
             let status = if s.failed {
