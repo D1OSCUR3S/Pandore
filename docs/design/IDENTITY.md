@@ -42,17 +42,26 @@ folder: `shells/macos/build.sh` reads it.
 | `pandore-logo-wordmark.*` | Mark and name, on the dark tile color (README, about window) |
 | `pandore-logo-wordmark-transparent.*` | Mark and name on a dark background |
 
-The mark is a notch seen from the front: a rounded bar with, from left to
-right, a square, the camera and a small visualizer. Canvas 512 x 512.
+Pandore follows the D1OSCUR3S group identity
+([D1OSCUR3S/.github, `brand/IDENTITY.md`](https://github.com/D1OSCUR3S/.github/blob/main/brand/IDENTITY.md)):
+palette, type and the repair motif come from there. This section covers only
+what is specific to Pandore.
+
+The mark is Pandora's jar in black figure on the marble disc of the group. The
+jar is broken in two places, the right shoulder and the lower left side. Each
+break is rebuilt as a black wireframe mesh, and the two incised bands run on
+through the mesh. The tile canvas is 512 x 512, and the disc is 400 wide in it.
 
 | Part | Color |
 |---|---|
-| Tile (rounded square, radius 112 of 512) | `#0B0F1A` |
-| Bar (pill) | `#7C8CFF` |
-| Square, camera ring | `#FFB454` |
-| Camera lens | `#D4731A` |
-| Visualizer bars (5, round caps) | `#FFC873` |
-| Wordmark text | `#F2F4FF` |
+| Tile (rounded square, radius 112 of 512) | `#120D0A` |
+| Disc, incised bands | `#E9E1D1` |
+| Jar, mesh, band continuation | `#120D0A` |
+| Wordmark text (IBM Plex Mono 500) | `#EFE6D6` |
+
+The wordmark SVG sets its text in IBM Plex Mono and falls back to a system
+monospace font where Plex Mono is not installed. Use the PNG wherever the
+font is not guaranteed, for example in a README.
 
 Rules:
 

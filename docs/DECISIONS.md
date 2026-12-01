@@ -759,5 +759,5 @@ Reported in the findings of those steps, not decided, not re-checked since.
 
 The settings windows use the OS accent color today; the brand colors
 ([design/IDENTITY.md](design/IDENTITY.md) section 2) appear only in the logo.
-Options: keep the OS accent; use the brand indigo (`#7C8CFF`) or amber
-(`#FFB454`) as the accent on every OS.
+Options: keep the OS accent; use Pandore's accent from the D1OSCUR3S accent
+palette on every OS, once that accent is chosen.
