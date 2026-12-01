@@ -127,6 +127,8 @@ struct Counters {
     joins: AtomicUsize,
     grant_changes: AtomicUsize,
     settings: std::sync::Mutex<Vec<serde_json::Value>>,
+    /// Milliseconds between the first tree and `Started`.
+    start_gap_ms: AtomicU64,
 }
 
 struct FakeRuntime(Arc<Counters>);
@@ -175,6 +177,8 @@ impl AddonRuntime for FakeRuntime {
                 match event {
                     AddonEvent::Start => {
                         sink.send(Report::Tree(tree(count)));
+                        let gap = counters.start_gap_ms.load(Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(gap));
                         sink.send(Report::Started);
                     }
                     AddonEvent::Widget(w) if w.node == "inc" => {
@@ -429,6 +433,25 @@ fn cancel_drops_an_import_and_invalid_or_duplicate_imports_are_rejected() {
         _ => None,
     });
     assert_eq!(errors[0].key, "import.error.already-installed");
+}
+
+#[test]
+fn a_press_on_the_first_tree_is_not_lost_before_started() {
+    let (s, root) = fresh();
+    s.counters.start_gap_ms.store(300, Ordering::SeqCst);
+    let p = package(&root, ID, Tier::Wasm);
+    s.core.send(ShellInput::Import {
+        package: p,
+        source: "file:///Downloads/counter".into(),
+    });
+    let r = s.shell.confirmation();
+    s.core.send(confirm(r.token));
+    // The tree is shown before the addon reports `Started`: a press then
+    // must still reach it.
+    assert!(s.shell.tree_text(ID).contains("\"0\""));
+    s.core.send(press(ID, "inc"));
+    let t = s.shell.tree_text(ID);
+    assert!(t.contains("\"1\""), "{t}");
 }
 
 #[test]
