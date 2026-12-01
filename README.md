@@ -14,15 +14,15 @@ Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
 
 - Steps 3 to 6 exist: the Rust core, the WASM tier with three reference
   addons, the macOS shell, and the native tier with two reference addons
-  (terminal in Rust, music in Swift). The owner reviewed Steps 3 and 4 and the
-  findings of Step 5 on 2026-11-29. Step 6 awaits review.
+  (terminal in Rust, music in Swift). Steps 3 and 4 and the findings of
+  Step 5 are reviewed. Step 6 awaits review.
 - The shell and the native tier also await manual checks on a real Mac.
 - Step 7 (Linux and Windows) is not started. What it has to build is in
   [docs/PORTING.md](docs/PORTING.md), and the look every shell keeps is in
   [docs/design/IDENTITY.md](docs/design/IDENTITY.md).
 - The API and the addon ABI are unstable (0.x). Nothing is released.
 
-The core builds and its tests pass when run by the agent on macOS 27.0.1,
+The core builds and its tests pass on macOS 27.0.1,
 arm64, rustc 1.97.1, with the `wasm32-unknown-unknown` target installed.
 Other systems are not verified.
 `cargo build` and `cargo test` also build the addons in `addons/`, the native
@@ -47,7 +47,7 @@ For the addons, from `addons/`:
 cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings
 ```
 
-The macOS shell, from the repository root (needs Xcode; run by the agent on
+The macOS shell, from the repository root (needs Xcode; tested on
 macOS 27.0.1, arm64, Xcode 27.2): build `shells/macos/build/Pandore.app`, run it in the
 terminal, or run its tests.
 
@@ -106,6 +106,11 @@ Pandore is an independent project. Notch handling was studied from
 
 Never paste upstream code into this repository or into prompts. Implement from
 Apple documentation and the reference notes. Write any exception in `docs/DECISIONS.md`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues as described
+in [SECURITY.md](SECURITY.md), not in public issues.
 
 ## License
 
