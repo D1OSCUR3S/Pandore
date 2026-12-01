@@ -375,6 +375,40 @@
         }
       }
     },
+    "addon.notice.update-available": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} {version} is available in the Store."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} {version} est disponible dans le Store."
+          }
+        }
+      }
+    },
+    "addon.notice.updated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} was updated to {version}."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} a été mis à jour en {version}."
+          }
+        }
+      }
+    },
     "addon.quarantined": {
       "extractionState": "manual",
       "localizations": {
@@ -2959,6 +2993,23 @@
         }
       }
     },
+    "shell.confirm.update-from": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates version"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met à jour la version"
+          }
+        }
+      }
+    },
     "shell.confirm.version": {
       "extractionState": "manual",
       "localizations": {
@@ -3639,6 +3690,125 @@
         }
       }
     },
+    "shell.store.update": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update to {version}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour en {version}"
+          }
+        }
+      }
+    },
+    "shell.store.update.asks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed: {version}. The update asks for new permissions."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installé : {version}. La mise à jour demande de nouvelles permissions."
+          }
+        }
+      }
+    },
+    "shell.store.update.from": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed: {version}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installé : {version}"
+          }
+        }
+      }
+    },
+    "shell.store.updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mises à jour"
+          }
+        }
+      }
+    },
+    "shell.store.updates.auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install updates automatically"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer les mises à jour automatiquement"
+          }
+        }
+      }
+    },
+    "shell.store.updates.check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for updates automatically"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher les mises à jour automatiquement"
+          }
+        }
+      }
+    },
+    "shell.store.updates.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only an addon installed from a source is updated, from that same source. An update that asks for new permissions always waits for your confirmation."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seul un addon installé depuis une source est mis à jour, depuis cette même source. Une mise à jour qui demande de nouvelles permissions attend toujours votre confirmation."
+          }
+        }
+      }
+    },
     "shell.text-input.label": {
       "extractionState": "manual",
       "localizations": {
@@ -3771,6 +3941,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pandore n'a pas pu enregistrer ses données."
+          }
+        }
+      }
+    },
+    "store.error.no-update": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no newer version of {id} to install from the source it came from."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a pas de version plus récente de {id} à installer depuis sa source."
           }
         }
       }

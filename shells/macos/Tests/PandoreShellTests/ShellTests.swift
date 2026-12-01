@@ -18,8 +18,9 @@ final class MessageTests: XCTestCase {
                      "fetching":false,"fetched_at":1000,"error":{"key":"store.error.network","params":[]}}],
          "entries":[{"source":"official","source_name":"o/r","official":true,"id":"org.x.notes","version":"0.1.0","tier":"wasm",
                      "origin":"https://example.org/notes","badges":{"macos":{"state":"works","reasons":[]}},
-                     "installable_here":true,"installed":true,"installed_from":"official"}],
-         "installing":[["official","org.x.other"]]}}
+                     "installable_here":true,"installed":true,"installed_from":"official",
+                     "installed_version":"0.0.9","update":true,"update_asks":false}],
+         "installing":[["official","org.x.other"]],"check_updates":true,"auto_update":false}}
         """
         guard case let .store(s) = try ShellMessage.decode(Data(store.utf8)) else { return XCTFail("not a store") }
         XCTAssertEqual(s.sources.first?.error?.key, "store.error.network")
@@ -28,6 +29,9 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(s.entries.first?.installedFrom, "official")
         XCTAssertEqual(s.entries.first?.key, "official/org.x.notes")
         XCTAssertFalse(s.isInstalling(s.entries[0]))
+        XCTAssertEqual(s.entries[0].installedVersion, "0.0.9")
+        XCTAssertTrue(s.entries[0].update && !s.entries[0].updateAsks)
+        XCTAssertTrue(s.checkUpdates && !s.autoUpdate)
         let confirm = #"{"SourceConfirmation":{"token":7,"name":"e.org/i.json","url":"https://e.org/i.json","warning":{"key":"store.warning.unreviewed","params":[]}}}"#
         guard case .sourceConfirmation(7, "e.org/i.json", "https://e.org/i.json", let w) = try ShellMessage.decode(Data(confirm.utf8)) else {
             return XCTFail("not a source confirmation")
@@ -46,6 +50,9 @@ final class MessageTests: XCTestCase {
                        #"{"StoreInstall":{"id":"org.x.y","source":"official"}}"#)
         XCTAssertEqual(text(.sourceAnswer(token: 3, confirm: false)),
                        #"{"SourceAnswer":{"decision":"Cancel","token":3}}"#)
+        XCTAssertEqual(text(.storeUpdate(id: "org.x.y")), #"{"StoreUpdate":{"id":"org.x.y"}}"#)
+        XCTAssertEqual(text(.storeSetUpdates(check: true, autoUpdate: false)),
+                       #"{"StoreSetUpdates":{"auto_update":false,"check":true}}"#)
     }
 
     func testNotesTreeDecodesEveryNode() throws {

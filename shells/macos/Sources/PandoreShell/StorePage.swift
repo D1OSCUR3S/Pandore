@@ -17,6 +17,7 @@ struct StorePage: View {
                 header
                 if let store = model.store {
                     group("shell.store.addons") { entries(store) }
+                    group("shell.store.updates", footer: "shell.store.updates.hint") { updates(store) }
                     group("shell.store.sources", footer: "shell.store.source.hint") { sources(store) }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
@@ -60,10 +61,30 @@ struct StorePage: View {
         }
         ForEach(Array(store.entries.enumerated()), id: \.element.key) { i, entry in
             if i > 0 { Divider().padding(.leading, 52) }
-            EntryRow(entry: entry, installing: store.isInstalling(entry)) {
-                send(.storeInstall(source: entry.source, id: entry.id))
-            }
+            EntryRow(entry: entry, installing: store.isInstalling(entry),
+                     install: { send(.storeInstall(source: entry.source, id: entry.id)) },
+                     update: { send(.storeUpdate(id: entry.id)) })
         }
+    }
+
+    /// The two update choices, sent together as the core keeps them.
+    @ViewBuilder
+    private func updates(_ store: StoreState) -> some View {
+        toggle("shell.store.updates.check", store.checkUpdates) {
+            send(.storeSetUpdates(check: $0, autoUpdate: store.autoUpdate))
+        }
+        Divider().padding(.leading, 10)
+        toggle("shell.store.updates.auto", store.autoUpdate) {
+            send(.storeSetUpdates(check: store.checkUpdates, autoUpdate: $0))
+        }
+    }
+
+    private func toggle(_ key: String, _ on: Bool, _ set: @escaping (Bool) -> Void) -> some View {
+        Toggle(isOn: Binding(get: { on }, set: set)) { Text(verbatim: L.text(key)) }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
     }
 
     @ViewBuilder
@@ -112,6 +133,7 @@ private struct EntryRow: View {
     let entry: StoreState.Entry
     let installing: Bool
     let install: () -> Void
+    let update: () -> Void
     @State private var showDetails = false
 
     var body: some View {
@@ -128,6 +150,11 @@ private struct EntryRow: View {
                     .font(.caption).foregroundStyle(.secondary)
                     if entry.official { OfficialTag() }
                 }
+                if entry.update, let installed = entry.installedVersion {
+                    Text(verbatim: L.text(entry.updateAsks ? "shell.store.update.asks" : "shell.store.update.from",
+                                          [("version", installed)]))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Button { showDetails = true } label: { Image(systemName: "info.circle") }
@@ -142,7 +169,13 @@ private struct EntryRow: View {
 
     @ViewBuilder
     private var action: some View {
-        if entry.installed {
+        if entry.update && installing {
+            ProgressView().controlSize(.small)
+        } else if entry.update {
+            Button(action: update) { Text(verbatim: L.text("shell.store.update", [("version", entry.version)])) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        } else if entry.installed {
             Text(verbatim: L.text(entry.installedFrom == entry.source ? "shell.store.installed" : "shell.store.installed-elsewhere"))
                 .font(.callout)
                 .padding(.horizontal, 8)

@@ -29,6 +29,9 @@ struct ConfirmationView: View {
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
                         row("shell.confirm.id", request.id)
                         row("shell.confirm.version", request.version)
+                        if let from = request.updateFrom {
+                            row("shell.confirm.update-from", from)
+                        }
                         row("shell.confirm.tier", L.text(request.tier == .wasm ? "shell.tier.wasm" : "shell.tier.native"))
                         if !request.authors.isEmpty {
                             row("shell.confirm.authors", request.authors.joined(separator: ", ") + " (\(L.text("shell.confirm.unverified")))")

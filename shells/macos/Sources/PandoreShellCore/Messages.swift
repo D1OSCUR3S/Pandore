@@ -212,10 +212,13 @@ public struct ConfirmationRequest: Decodable, Equatable, Sendable {
     public let quarantineNotice: HostMessage?
     /// Installed from an addon source: which one. Nil for a folder import.
     public let origin: OriginView?
+    /// An update of an installed addon: the version installed now.
+    public let updateFrom: String?
 
     enum CodingKeys: String, CodingKey {
         case token, id, version, tier, name, description, authors, homepage, source, badges
         case required, optional, binaries, inspection, origin
+        case updateFrom = "update_from"
         case nativeWarning = "native_warning", unsignedNotice = "unsigned_notice"
         case unsandboxedWarning = "unsandboxed_warning", quarantineNotice = "quarantine_notice"
     }
@@ -265,6 +268,11 @@ public struct StoreState: Decodable, Equatable, Sendable {
         public let installableHere: Bool
         public let installed: Bool
         public let installedFrom: String?
+        public let installedVersion: String?
+        /// A newer version of the addon installed from this source.
+        public let update: Bool
+        /// That update asks for more: it goes through the confirmation.
+        public let updateAsks: Bool
 
         public var key: String { source + "/" + id }
 
@@ -275,7 +283,8 @@ public struct StoreState: Decodable, Equatable, Sendable {
         enum CodingKeys: String, CodingKey {
             case source, official, id, version, tier, origin, badges, installed
             case installableHere = "installable_here", installedFrom = "installed_from"
-            case sourceName = "source_name"
+            case sourceName = "source_name", installedVersion = "installed_version"
+            case update, updateAsks = "update_asks"
         }
     }
 
@@ -284,12 +293,17 @@ public struct StoreState: Decodable, Equatable, Sendable {
     public let entries: [Entry]
     /// Downloads in progress, as `[source, id]`.
     public let installing: [[String]]
+    /// Look for updates at launch and every few hours.
+    public let checkUpdates: Bool
+    /// Install updates that ask for nothing new without asking.
+    public let autoUpdate: Bool
 
     public func isInstalling(_ e: Entry) -> Bool { installing.contains([e.source, e.id]) }
 
     enum CodingKeys: String, CodingKey {
         case sources, entries, installing
         case officialPresent = "official_present"
+        case checkUpdates = "check_updates", autoUpdate = "auto_update"
     }
 }
 
@@ -409,6 +423,8 @@ public enum ShellInput: Equatable, Sendable {
     case sourceSetEnabled(source: String, enabled: Bool)
     case sourceRestoreOfficial
     case storeInstall(source: String, id: String)
+    case storeUpdate(id: String)
+    case storeSetUpdates(check: Bool, autoUpdate: Bool)
 
     public func json() -> Data {
         let value: Any
@@ -445,6 +461,10 @@ public enum ShellInput: Equatable, Sendable {
             value = ["SourceSetEnabled": ["source": source, "enabled": enabled] as [String: Any]]
         case let .storeInstall(source, id):
             value = ["StoreInstall": ["source": source, "id": id]]
+        case let .storeUpdate(id):
+            value = ["StoreUpdate": ["id": id]]
+        case let .storeSetUpdates(check, autoUpdate):
+            value = ["StoreSetUpdates": ["check": check, "auto_update": autoUpdate]]
         }
         // Only strings, numbers, booleans and arrays: serialization cannot fail.
         return try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
