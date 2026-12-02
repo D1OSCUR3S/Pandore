@@ -45,6 +45,7 @@ struct NotchRootView: View {
             .blur(radius: layout.showsContent ? 0 : 6)
             .allowsHitTesting(layout.showsContent)
             .accessibilityHidden(!layout.showsContent)
+            .environment(\.onScreen, layout.showsContent)
             // The wings beside the housing, closed and open.
             band
                 .frame(width: shape.width, height: layout.collapsed.height)

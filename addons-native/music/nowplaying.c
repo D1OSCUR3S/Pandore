@@ -95,3 +95,45 @@ void pandore_now_playing(void) {
     fflush(stdout);
     CFRelease(d);
 }
+
+static void changed(CFNotificationCenterRef c, void *o, CFNotificationName n, const void *obj, CFDictionaryRef info) {
+    (void)c; (void)o; (void)n; (void)obj; (void)info;
+    // The addon reads again on each line; a closed pipe ends this process.
+    if (printf("changed\n") < 0 || fflush(stdout) != 0) exit(0);
+}
+
+// Called by perl like `pandore_now_playing`, for the life of the addon: prints
+// `changed` each time the system Now Playing changes (track, play state or
+// player), so the addon reads only then instead of every few seconds. Exits
+// when its input closes, that is when the addon is gone, and at once when the
+// route is not there (the addon then keeps reading on a timer).
+void pandore_now_playing_watch(void) {
+    void *h = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
+    void (*reg)(dispatch_queue_t) = h ? (void (*)(dispatch_queue_t))dlsym(h, "MRMediaRemoteRegisterForNowPlayingNotifications") : NULL;
+    if (!reg) return;
+    const char *names[] = {
+        "kMRMediaRemoteNowPlayingInfoDidChangeNotification",
+        "kMRMediaRemoteNowPlayingApplicationIsPlayingDidChangeNotification",
+        "kMRMediaRemoteNowPlayingApplicationDidChangeNotification",
+    };
+    int observed = 0;
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+        CFStringRef *name = (CFStringRef *)dlsym(h, names[i]);
+        if (!name || !*name) continue;
+        CFNotificationCenterAddObserver(CFNotificationCenterGetLocalCenter(), NULL, changed, *name, NULL,
+                                        CFNotificationSuspensionBehaviorDeliverImmediately);
+        observed++;
+    }
+    if (!observed) return;
+    reg(dispatch_get_main_queue());
+    printf("ready\n");
+    fflush(stdout);
+    // EOF on stdin: the addon closed its end or exited.
+    dispatch_source_t in = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, STDIN_FILENO, 0, dispatch_get_main_queue());
+    dispatch_source_set_event_handler(in, ^{
+        char buf[64];
+        if (read(STDIN_FILENO, buf, sizeof buf) <= 0) exit(0);
+    });
+    dispatch_resume(in);
+    CFRunLoopRun();
+}
