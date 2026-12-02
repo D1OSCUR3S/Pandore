@@ -58,11 +58,13 @@ public final class AppModel {
         case let .importRejected(errors): importErrors = errors
         case let .tree(id, tree):
             trees[id] = tree
-            addonNotices[id] = nil
+            // Written only on a change: any write tells every view that reads
+            // the property to update, and trees come often (metrics, each tick).
+            if addonNotices[id] != nil { addonNotices[id] = nil }
             if tree == .noPage {
-                pageless.insert(id)
+                if !pageless.contains(id) { pageless.insert(id) }
                 if selected == id { selected = pages.first?.id }
-            } else {
+            } else if pageless.contains(id) {
                 pageless.remove(id)
             }
         case let .notice(id?, message):
