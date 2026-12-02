@@ -11,6 +11,11 @@
 // Fallback (exception in docs/DECISIONS.md): when neither app has something
 // to show, it reads the system Now Playing (any player) and sends it play,
 // pause, next and previous through nowplaying.dylib loaded into /usr/bin/perl.
+//
+// It reads again only when something changes, not on a timer: the notifications
+// Music and Spotify post when their player changes, app launches and quits, and
+// a long-lived perl that watches the system Now Playing through the same
+// library. If that watcher cannot start or stops, it reads every 2 seconds.
 
 import AppKit
 import CPandoreNative
@@ -216,16 +221,30 @@ func read(_ app: String, bundle: String) -> Now {
     }
 }
 
+/// Set on the work queue once the host sent `start`: before it, nothing may be rendered.
+nonisolated(unsafe) var started = false
+/// A read is already waiting on the work queue.
+nonisolated(unsafe) var pending = false
+
+/// Reads and renders soon. Changes come in bursts (several notifications for
+/// one new track): they share one read.
 func refresh() {
     work.async {
-        // A playing app wins, then a paused one, then the system Now Playing.
-        let apps = [("Music", "com.apple.Music"), ("Spotify", "com.spotify.client")].map { read($0, bundle: $1) }
-        let found = apps.first { $0.status == .playing } ?? apps.first { $0.title != nil }
-        // Without a track, keep the Music app's status (not open, not allowed).
-        now = found ?? systemNowPlaying() ?? apps[0]
-        updateArtwork()
-        render()
+        guard started, !pending else { return }
+        pending = true
+        work.asyncAfter(deadline: .now() + 0.2) { pending = false; readAll() }
     }
+}
+
+/// Reads the players and renders. On the work queue.
+func readAll() {
+    // A playing app wins, then a paused one, then the system Now Playing.
+    let apps = [("Music", "com.apple.Music"), ("Spotify", "com.spotify.client")].map { read($0, bundle: $1) }
+    let found = apps.first { $0.status == .playing } ?? apps.first { $0.title != nil }
+    // Without a track, keep the Music app's status (not open, not allowed).
+    now = found ?? systemNowPlaying() ?? apps[0]
+    updateArtwork()
+    render()
 }
 
 /// The fallback of the DECISIONS.md exception: the system Now Playing, read
@@ -274,22 +293,82 @@ func control(_ script: String, system: Int) {
     refresh()
 }
 
-var addon = PandoreNativeAddon(ctx: nil, on_event: { _, ptr, len in
-    guard let ptr,
-          let event = try? JSONSerialization.jsonObject(with: Data(bytes: ptr, count: len)) as? [String: Any]
-    else { return }
-    switch (event["type"] as? String, event["node"] as? String) {
-    case ("start", _):
-        // Events return at once; Apple Events run on the work queue, so a
-        // consent prompt does not hold the event past its deadline.
-        work.sync { render() }
+/// The system Now Playing watcher; its input is held open, so it ends with the addon.
+nonisolated(unsafe) var watcher: Process?
+nonisolated(unsafe) var watcherInput: Pipe?
+
+/// Starts `pandore_now_playing_watch` in /usr/bin/perl (DECISIONS.md exception).
+/// Each `changed` line asks for a read. When it ends, or cannot start, the
+/// addon falls back to reading every 2 seconds.
+func watch() {
+    let lib = FileManager.default.currentDirectoryPath + "/lib/nowplaying.dylib"
+    let p = Process()
+    p.environment = [:]
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+    p.arguments = ["-e", """
+        use DynaLoader; my $l = DynaLoader::dl_load_file($ARGV[0], 0) or exit 1;
+        my $f = DynaLoader::dl_find_symbol($l, "pandore_now_playing_watch") or exit 1;
+        DynaLoader::dl_install_xsub("main::watch", $f); watch();
+        """, lib]
+    let input = Pipe(), out = Pipe()
+    p.standardInput = input
+    p.standardOutput = out
+    p.standardError = FileHandle.nullDevice
+    out.fileHandleForReading.readabilityHandler = { h in
+        if h.availableData.isEmpty { h.readabilityHandler = nil } else { refresh() }
+    }
+    p.terminationHandler = { _ in
         call("timer_set", ["id": 1, "interval_ms": 2000, "repeat": true])
         refresh()
-    case ("timer", _), ("grants-changed", _): refresh()
-    case ("widget", "previous"): control("previous track", system: 5)
-    case ("widget", "play-pause"): control("playpause", system: 2)
-    case ("widget", "next"): control("next track", system: 4)
-    default: break
     }
-})
-exit(pandore_native_run(&addon))
+    do { try p.run() } catch {
+        call("timer_set", ["id": 1, "interval_ms": 2000, "repeat": true])
+        return
+    }
+    watcher = p
+    watcherInput = input
+}
+
+/// Music and Spotify post these when the track or the play state changes
+/// (DistributedNotificationCenter, delivered on the main run loop).
+for name in ["com.apple.Music.playerInfo", "com.spotify.client.PlaybackStateChanged"] {
+    DistributedNotificationCenter.default().addObserver(forName: Notification.Name(name), object: nil, queue: nil) { _ in refresh() }
+}
+/// A player that opens or quits changes what is shown.
+for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+    NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: nil) { n in
+        let id = (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+        if id == "com.apple.Music" || id == "com.spotify.client" { refresh() }
+    }
+}
+
+/// Built in a function: a closure written at the top level of main.swift is
+/// isolated to the main thread, and events come on another thread.
+func makeAddon() -> PandoreNativeAddon {
+    PandoreNativeAddon(ctx: nil, on_event: { _, ptr, len in
+        guard let ptr,
+              let event = try? JSONSerialization.jsonObject(with: Data(bytes: ptr, count: len)) as? [String: Any]
+        else { return }
+        switch (event["type"] as? String, event["node"] as? String) {
+        case ("start", _):
+            // Events return at once; Apple Events run on the work queue, so a
+            // consent prompt does not hold the event past its deadline.
+            work.sync { render(); started = true }
+            watch()
+            refresh()
+        case ("timer", _), ("grants-changed", _): refresh()
+        case ("widget", "previous"): control("previous track", system: 5)
+        case ("widget", "play-pause"): control("playpause", system: 2)
+        case ("widget", "next"): control("next track", system: 4)
+        default: break
+        }
+    })
+}
+
+// Events come on this thread; the main thread runs the run loop the
+// notifications above need.
+Thread {
+    var addon = makeAddon()
+    exit(pandore_native_run(&addon))
+}.start()
+RunLoop.main.run()
