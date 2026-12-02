@@ -23,7 +23,7 @@ impl Default for Metrics {
             cpu: 0.0,
             memory: 0.0,
             error: None,
-            interval_s: 1,
+            interval_s: 2,
             alert: 0.8,
         }
     }
@@ -62,7 +62,7 @@ impl Addon for Metrics {
             }
             Event::Settings { values } => {
                 self.alert = values["alert"].as_f64().unwrap_or(80.0) / 100.0;
-                let interval = values["interval"].as_f64().unwrap_or(1.0) as u32;
+                let interval = values["interval"].as_f64().unwrap_or(2.0) as u32;
                 if interval != self.interval_s {
                     self.interval_s = interval;
                     self.restart_timer();
