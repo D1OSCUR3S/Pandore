@@ -193,7 +193,7 @@ struct NotchRootView: View {
                     ForEach(model.pages) { addon in
                         ModuleTile(addon: addon, selected: model.selected == addon.id,
                                    failed: model.addonNotices[addon.id] != nil) {
-                            withAnimation(.easeOut(duration: 0.2)) { model.show(addon.id) }
+                            withAnimation(Motion.reduced ? nil : .easeOut(duration: 0.2)) { model.show(addon.id) }
                         }
                     }
                 }

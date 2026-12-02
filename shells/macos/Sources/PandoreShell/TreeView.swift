@@ -264,7 +264,9 @@ private struct MarqueeText: View {
     let font: Font
     let color: Color
     @State private var natural: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @AppStorage(Motion.reduceKey) private var appReduceMotion = false
+    private var reduceMotion: Bool { systemReduceMotion || appReduceMotion }
 
     private static let gap: CGFloat = 36
     private static let speed: CGFloat = 30 // points per second
@@ -390,7 +392,9 @@ private struct PressScale: ButtonStyle {
 /// orange under 0.8, red above. Decoration: the addon shows the value as text.
 private struct WaveView: View {
     let level: Double
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @AppStorage(Motion.reduceKey) private var appReduceMotion = false
+    private var reduceMotion: Bool { systemReduceMotion || appReduceMotion }
     @State private var phase = Phase()
 
     /// Phase accumulated frame by frame, so a new speed does not make the
@@ -470,7 +474,9 @@ struct VisualizerBars: View {
     let count: Int
     let spacing: CGFloat
     var first = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @AppStorage(Motion.reduceKey) private var appReduceMotion = false
+    private var reduceMotion: Bool { systemReduceMotion || appReduceMotion }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !active || reduceMotion)) { timeline in

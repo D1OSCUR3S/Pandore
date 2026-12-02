@@ -85,7 +85,7 @@ final class NotchController {
         updateWings(on: screen)
     }
 
-    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private var reduceMotion: Bool { Motion.reduced }
 
     /// Opening: a spring with little bounce. Closing is quicker and does not bounce.
     private static let openMotion = Animation.spring(duration: 0.34, bounce: 0.1)
