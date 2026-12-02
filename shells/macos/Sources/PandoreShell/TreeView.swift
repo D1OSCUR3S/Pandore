@@ -166,8 +166,8 @@ private struct FieldBackground: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         content
-            .background(shape.fill(Color.bone.opacity(0.08)))
-            .overlay(shape.strokeBorder(Color.bone.opacity(focused ? 0.3 : 0.08), lineWidth: 1))
+            .background(shape.fill(Color.cell))
+            .overlay(shape.strokeBorder(focused ? Color.lineFocus : Color.line, lineWidth: 1))
             .animation(.easeOut(duration: 0.15), value: focused)
     }
 }
@@ -334,7 +334,7 @@ private struct IconButton: View {
                 .font(.system(size: prominent ? 16 : 12, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: side, height: side)
-                .background(Circle().fill(Color.bone.opacity(prominent ? (hovering ? 0.28 : 0.2) : (hovering ? 0.14 : 0))))
+                .background(Circle().fill(prominent ? (hovering ? Color.aegeanHover : Color.aegean) : (hovering ? Color.cellHover : .clear)))
                 .contentShape(Circle())
         }
         .buttonStyle(PressScale())
@@ -364,7 +364,7 @@ private struct TextButton: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .frame(maxWidth: inColumn ? .infinity : nil, alignment: .leading)
-                .background(shape.fill(Color.bone.opacity(hovering ? 0.16 : 0.08)))
+                .background(shape.fill(hovering ? Color.cellHover : Color.cell))
                 .contentShape(shape)
         }
         .buttonStyle(PressScale(scale: inColumn ? 0.98 : 0.94))

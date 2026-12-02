@@ -67,7 +67,7 @@ struct WingsPage: View {
                     WingsPreview(chosen: $chosen, here: here)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
-                        .background(Color.bone.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(Color.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Text(verbatim: L.text("shell.wings.hint")).font(.callout).foregroundStyle(.secondary)
                 }
                 .card()
@@ -151,7 +151,7 @@ struct WingsPage: View {
         }
         .contentShape(Rectangle())
         .draggable(item.token) {
-            Text(verbatim: item.wing.name).padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            Text(verbatim: item.wing.name).padding(6).background(Color.cellHover, in: RoundedRectangle(cornerRadius: 6))
         }
     }
 
@@ -204,7 +204,7 @@ private struct WingsPreview: View {
         HStack(spacing: gap) {
             ForEach([3, 2, 1], id: \.self) { slot(WingsPage.Slot(side: "left", n: $0)) }
             // The camera housing.
-            Capsule().fill(Color.bone.opacity(0.12))
+            Capsule().fill(Color.cellHover)
                 .frame(width: 70, height: 6)
                 .padding(.horizontal, 10)
                 .accessibilityHidden(true)
@@ -224,7 +224,7 @@ private struct WingsPreview: View {
         return Button { chosen = s } label: {
             ZStack(alignment: .topTrailing) {
                 if let first = wings.first {
-                    shape.fill(Color.bone.opacity(0.1))
+                    shape.fill(Color.cell)
                     AddonIcon(addon: first.addon, size: 14)
                         .foregroundStyle(Color.bone.opacity(first.wing.conditional ? 0.55 : 1))
                         .frame(width: d, height: d)

@@ -66,6 +66,7 @@ struct ConfirmationView: View {
                 Button(role: .cancel) { answer(false, false) } label: { Text(verbatim: L.text("shell.common.cancel")) }
                     .keyboardShortcut(.cancelAction)
                 Button { answer(true, nativeAck) } label: { Text(verbatim: L.text("shell.confirm.install")) }
+                    .buttonStyle(BrandButton(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .disabled(native && !nativeAck)
             }

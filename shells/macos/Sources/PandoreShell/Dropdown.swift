@@ -55,10 +55,10 @@ struct Dropdown<Value: Hashable>: View {
             .padding(.leading, 10)
             .padding(.trailing, 8)
             .padding(.vertical, 5)
-            .background(Color.bone.opacity(hovering ? 0.11 : 0.06),
+            .background(hovering ? Color.cellHover : Color.cell,
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.bone.opacity(0.1), lineWidth: 0.5))
+                .strokeBorder(Color.line, lineWidth: 0.5))
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .menuStyle(.button)

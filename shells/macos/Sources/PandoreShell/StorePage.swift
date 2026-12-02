@@ -173,21 +173,21 @@ private struct EntryRow: View {
             ProgressView().controlSize(.small)
         } else if entry.update {
             Button(action: update) { Text(verbatim: L.text("shell.store.update", [("version", entry.version)])) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(BrandButton(prominent: true))
                 .controlSize(.small)
         } else if entry.installed {
             Text(verbatim: L.text(entry.installedFrom == entry.source ? "shell.store.installed" : "shell.store.installed-elsewhere"))
                 .font(.callout)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(Color.warmGrey.opacity(0.15), in: Capsule())
+                .background(Color.cellHover, in: Capsule())
         } else if installing {
             ProgressView().controlSize(.small)
         } else if !entry.installableHere {
             Text(verbatim: L.text("shell.store.not-here")).font(.callout).foregroundStyle(.secondary)
         } else {
             Button(action: install) { Text(verbatim: L.text("shell.store.install")) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(BrandButton(prominent: true))
                 .controlSize(.small)
         }
     }

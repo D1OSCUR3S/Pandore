@@ -55,6 +55,7 @@ struct SettingsView: View {
             .safeAreaInset(edge: .bottom) { QuitButton(action: quit).padding(10) }
             .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 260)
         } detail: {
+            Group {
             switch page ?? .notch {
             case .notch: notchPage
             case .wings: WingsPage(model: model, send: send)
@@ -68,6 +69,10 @@ struct SettingsView: View {
                     addonsPage
                 }
             }
+            }
+            // The toolbar band is empty over the detail: start at the window's
+            // top edge, the page padding gives the gap.
+            .ignoresSafeArea(edges: .top)
         }
         .frame(minWidth: 820, idealWidth: 900, minHeight: 560, idealHeight: 640)
     }
@@ -109,7 +114,7 @@ struct SettingsView: View {
                     CirclePreview(model: model, setSlot: setSlot)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
-                        .background(Color.bone.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(Color.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Text(verbatim: L.text("shell.settings.circles.hint"))
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -196,7 +201,7 @@ private struct SidebarRow<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(selected ? Color.aegean : Color.bone.opacity(hovering ? 0.08 : 0),
+                .background(selected ? Color.aegean : (hovering ? Color.cell : .clear),
                             in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .contentShape(Rectangle())
         }
@@ -217,7 +222,7 @@ private struct QuitButton: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(Color.bone.opacity(hovering ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(hovering ? Color.cellHover : Color.cell, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
