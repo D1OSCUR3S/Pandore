@@ -187,7 +187,7 @@ dependencies = [
 
 [[package]]
 name = "pandore-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flate2",
  "semver",
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "pandore-ffi"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "pandore-core",
  "pandore-native",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "pandore-native"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "libc",
  "pandore-core",
@@ -224,14 +224,14 @@ dependencies = [
 
 [[package]]
 name = "pandore-native-sdk"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "pandore-native-tests"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "pandore-core",
  "pandore-native",
@@ -242,7 +242,7 @@ dependencies = [
 
 [[package]]
 name = "pandore-terminal"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "libc",
  "pandore-core",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "pandore-testshell"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flate2",
  "pandore-core",
@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "pandore-wasm"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "pandore-core",
  "serde",
