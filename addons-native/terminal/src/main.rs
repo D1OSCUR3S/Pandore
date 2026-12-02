@@ -15,7 +15,7 @@ use std::io::{Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use pandore_native_sdk::{call, render, run};
@@ -102,6 +102,9 @@ impl State {
 }
 
 type Shared = Arc<Mutex<State>>;
+
+/// Wakes the flusher when output arrives, so it sleeps while every terminal is quiet.
+static OUTPUT: Condvar = Condvar::new();
 
 fn node(id: u32) -> String {
     format!("term-{id}")
@@ -317,6 +320,7 @@ fn read_output(shared: Shared, id: u32, mut reader: File) {
             let mut st = shared.lock().unwrap();
             let Some(s) = st.session(id) else { return };
             s.pending.extend_from_slice(&buf[..n]);
+            OUTPUT.notify_one();
         }
         let mut st = shared.lock().unwrap();
         let Some(s) = st.session(id) else { return };
@@ -430,6 +434,14 @@ fn main() {
     let flusher = shared.clone();
     std::thread::spawn(move || {
         loop {
+            // Waits for output, then lets a frame's worth gather before sending.
+            drop(
+                OUTPUT
+                    .wait_while(flusher.lock().unwrap(), |st| {
+                        st.sessions.iter().all(|s| s.pending.is_empty())
+                    })
+                    .unwrap(),
+            );
             std::thread::sleep(FLUSH);
             flush(&flusher);
         }
