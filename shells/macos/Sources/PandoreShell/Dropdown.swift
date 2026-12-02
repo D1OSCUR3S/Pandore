@@ -73,8 +73,9 @@ struct Dropdown<Value: Hashable>: View {
 }
 
 /// An addon's icon as an `Image`, so a native menu item can draw it.
-func addonMenuImage(_ addon: AddonSummary) -> Image {
-    guard let source = NSImage(contentsOfFile: addon.icon), let image = source.copy() as? NSImage else {
+@MainActor func addonMenuImage(_ addon: AddonSummary) -> Image {
+    // A copy: the cached image is shared and keeps its own size.
+    guard let source = cachedIcon(path: addon.icon), let image = source.copy() as? NSImage else {
         return Image(systemName: "puzzlepiece.extension")
     }
     image.size = NSSize(width: 14, height: 14)

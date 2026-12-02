@@ -216,7 +216,7 @@ enum Morph {
     }
 
     /// Decoded images, so a redraw does not decode them again: a body is
-    /// evaluated on every tree update (metrics sends its icons each second).
+    /// evaluated on every tree update (metrics sends its icons on every tick).
     /// Keyed by content or by package file; package files do not change while running.
     @MainActor private static let cache: NSCache<NSString, NSImage> = {
         let c = NSCache<NSString, NSImage>()
@@ -451,22 +451,33 @@ private struct WaveView: View {
             // Noise: a random height every 5 points, joined by straight
             // lines (spikes), each height drifting to a new one over time.
             let tf = ph * 2.5, ti = floor(tf), tw = tf - ti
-            func noise(_ k: Double) -> Double {
-                WaveView.hash(k, ti) * (1 - tw) + WaveView.hash(k, ti + 1) * tw
+            // One noise value per grid point, computed once per frame: each is
+            // used by the five points on either side. Not needed without chaos.
+            let noise: [Double] = chaos == 0 ? [] : (0...Int(rect.width / 5) + 1).map {
+                let k = Double($0)
+                return WaveView.hash(k, ti) * (1 - tw) + WaveView.hash(k, ti + 1) * tw
             }
-            var path = Path()
-            for x in stride(from: 0.0, through: rect.width, by: 1) {
+            // A point every 2 points (owner, 2026-12-02): at a 2 point line
+            // width it looks the same as every point, for about half the path work.
+            var xs = Array(stride(from: 0.0, through: rect.width, by: 2))
+            if let last = xs.last, last < rect.width { xs.append(rect.width) }
+            var points: [CGPoint] = []
+            points.reserveCapacity(xs.count)
+            for x in xs {
                 let u = x / rect.width * 2 * .pi
-                let k = floor(x / 5), kw = x / 5 - k
-                let spikes = noise(k) * (1 - kw) + noise(k + 1) * kw
-                let y = sin(u * 3 - ph)
-                    + chaos * 0.6 * sin(u * 11 + ph * 1.7) * sin(u * 2.3 - ph * 0.6)
-                    + chaos * 1.8 * spikes
+                var y = sin(u * 3 - ph)
+                if chaos != 0 {
+                    let k = floor(x / 5), kw = x / 5 - k
+                    let spikes = noise[Int(k)] * (1 - kw) + noise[Int(k) + 1] * kw
+                    y += chaos * 0.6 * sin(u * 11 + ph * 1.7) * sin(u * 2.3 - ph * 0.6)
+                        + chaos * 1.8 * spikes
+                }
                 // Kept inside the frame so spikes do not cross the next row.
                 let dy = min(max(amp * y / (1.5 + 0.6 * chaos), -mid + 1), mid - 1)
-                let p = CGPoint(x: rect.minX + x, y: rect.minY + mid + dy)
-                if x == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                points.append(CGPoint(x: rect.minX + x, y: rect.minY + mid + dy))
             }
+            var path = Path()
+            path.addLines(points)
             return path
         }
     }

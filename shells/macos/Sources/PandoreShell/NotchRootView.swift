@@ -245,6 +245,34 @@ struct NotchRootView: View {
     }
 }
 
+/// Decoded icons, so a body evaluated on every model change does not read and
+/// decode the SVG again. Files are keyed with their modification date: an
+/// update may replace the icon at the same path.
+@MainActor private let iconCache: NSCache<NSString, NSImage> = {
+    let c = NSCache<NSString, NSImage>()
+    c.countLimit = 128
+    return c
+}()
+
+/// The icon file at `path`, decoded once per version of the file.
+@MainActor func cachedIcon(path: String) -> NSImage? {
+    let date = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    let key = "\(path)\n\(date?.timeIntervalSince1970 ?? 0)" as NSString
+    if let hit = iconCache.object(forKey: key) { return hit }
+    guard let image = NSImage(contentsOfFile: path) else { return nil }
+    iconCache.setObject(image, forKey: key)
+    return image
+}
+
+/// An SVG given as text (store index icons), decoded once.
+@MainActor func cachedIcon(svg: String) -> NSImage? {
+    let key = "svg:\(svg)" as NSString
+    if let hit = iconCache.object(forKey: key) { return hit }
+    guard let image = NSImage(data: Data(svg.utf8)) else { return nil }
+    iconCache.setObject(image, forKey: key)
+    return image
+}
+
 /// An addon's icon from its package, drawn as a template in the current
 /// foreground style. Falls back to the name's initial if the file cannot be read.
 struct AddonIcon: View {
@@ -252,7 +280,7 @@ struct AddonIcon: View {
     let size: CGFloat
 
     var body: some View {
-        if let image = NSImage(contentsOfFile: addon.icon) {
+        if let image = cachedIcon(path: addon.icon) {
             Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                 .frame(width: size, height: size)
         } else {

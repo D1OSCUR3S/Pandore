@@ -212,6 +212,9 @@ These ideas are still valid. Their details are written in
 - Builds that run addons use `opt-level = 3`, and a test runs the fuel limit in
   the shipping profile. In the first spike, `opt-level = "s"` turned an addon's
   infinite loop into a stack overflow of the whole process.
+- The core workspace release profile also uses `lto = true` and
+  `codegen-units = 1` (owner, 2026-12-02): faster shipped code for a slower
+  release build.
 
 ### Widget tree
 

@@ -123,7 +123,7 @@ private struct EntryIcon: View {
     var size: CGFloat = 30
 
     var body: some View {
-        if let svg, let image = NSImage(data: Data(svg.utf8)) {
+        if let svg, let image = cachedIcon(svg: svg) {
             Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                 .foregroundStyle(Color.bone)
                 .frame(width: size * 0.56, height: size * 0.56)
