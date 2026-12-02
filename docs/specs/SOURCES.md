@@ -70,6 +70,9 @@ One entry:
 | `capabilities.required`, `capabilities.optional` | no | Entries `{name, scope}`, as declared in the manifest, without `reason`. |
 | `artifacts` | yes | At least one `{platform, url, sha256}`. `platform` is `any` for a WASM addon (and only then), or `<os>-<arch>` for a native one (`macos-arm64`, `linux-x86_64`, ...), each at most once. `url` is `https`. `sha256` is 64 lowercase hex digits. |
 | `origin` | yes | The author's homepage or repository, `https`. Shown, never trusted. |
+| `name` | no | Display name by locale, `{"en": "Apple Notes", "fr": "Notes Apple"}`: each text non-blank, at most 64 characters. The store shows the user's locale, then `en`, then any; the id when absent. |
+| `description` | no | Description by locale, same form, at most 1000 characters each. |
+| `icon` | no | The addon's SVG icon, inline, at most 64 KiB (the manifest icon limit). Shown as a template image, like an installed addon's. |
 | `signature` | no | Reserved for a signature over the entry. Read and ignored today; nothing is verified (open question). |
 
 One bad entry rejects the whole index: a source is fixed by its maintainer,

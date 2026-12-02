@@ -418,6 +418,12 @@ pub struct StoreEntry {
     pub source_name: String,
     pub official: bool,
     pub id: String,
+    /// Display name in the user's language, the id when the index has none.
+    pub name: String,
+    /// Description in the user's language, empty when the index has none.
+    pub description: String,
+    /// The addon's SVG icon as the index carries it.
+    pub icon: Option<String>,
     pub version: String,
     pub tier: Tier,
     /// The author's homepage or repository as the index states it.

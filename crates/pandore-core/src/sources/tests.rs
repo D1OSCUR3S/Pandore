@@ -284,3 +284,33 @@ fn sources_are_typed_and_shown_as_owner_slash_repo() {
         assert_eq!(source_url(bad), None, "{bad}");
     }
 }
+
+#[test]
+fn name_description_and_icon_are_read_and_checked() {
+    let with = |extra: &str| {
+        let e = native_entry("org.a.one");
+        index(&e.replacen('{', &format!("{{{extra},"), 1))
+    };
+    let i = parse_index(
+        with(r#""name": {"en": "One", "fr": "Un"}, "description": {"en": "Does one thing."}, "icon": "<svg/>""#)
+            .as_bytes(),
+    )
+    .unwrap();
+    let a = &i.addons[0];
+    assert_eq!(a.icon.as_deref(), Some("<svg/>"));
+    let chain = |l: &str| vec![l.to_string()];
+    assert_eq!(localized(&a.name, &chain("fr")), Some("Un"));
+    assert_eq!(localized(&a.name, &chain("de")), Some("One"));
+    assert_eq!(localized(&a.description, &chain("fr")), Some("Does one thing."));
+    assert_eq!(localized(&BTreeMap::new(), &chain("fr")), None);
+
+    for bad in [
+        r#""name": {"en": "  "}"#,
+        r#""name": {"": "One"}"#,
+        r#""icon": "not an icon""#,
+    ] {
+        assert_eq!(key(parse_index(with(bad).as_bytes())), "store.error.index-malformed", "{bad}");
+    }
+    let long = format!(r#""description": {{"en": "{}"}}"#, "x".repeat(1001));
+    assert_eq!(key(parse_index(with(&long).as_bytes())), "store.error.index-malformed");
+}
