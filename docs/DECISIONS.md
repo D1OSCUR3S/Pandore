@@ -326,8 +326,8 @@ no longer exists.
   `Pandore.app` with `shells/macos/build.sh build`, packs it in a styled
   drag-to-install `.dmg` with `shells/macos/build.sh dmg` (Finder lays out the
   window, so the job needs a macOS host), with its SHA-256, and publishes a
-  GitHub Release. The app keeps its ad hoc
-  signature. Decided by the owner on 2026-12-01.
+  GitHub Release, signed as in macOS signing (below). Decided by the owner
+  on 2026-12-01.
 - Linux and Windows shells plug into the same CI and release through one
   script each, `shells/linux/build.sh` and `shells/windows/build.ps1`, with the
   commands `build`, `test` and `package` (contract in `shells/README.md`).
@@ -420,9 +420,19 @@ is unverified until the owner checks it on a real Mac.
 - Build entry point: a SwiftPM package in `shells/macos`, driven by
   `shells/macos/build.sh build|run|test`. It builds the `pandore-ffi` static
   library and the addons with cargo, builds the shell with SwiftPM, assembles
-  `Pandore.app` and signs it ad hoc. Arm64 only.
-- Identity: bundle identifier `io.github.d1oscur3s.pandore`, ad hoc signing for
-  development, no entitlements, no App Sandbox, macOS 14 or later.
+  `Pandore.app` and signs it (macOS signing, below). Arm64 only.
+- Identity: bundle identifier `io.github.d1oscur3s.pandore`, no entitlements,
+  no App Sandbox, macOS 14 or later.
+- macOS signing: local builds are signed ad hoc. Releases are signed with one
+  self-signed code signing certificate, "Pandore Self-Signed", made by
+  `shells/macos/scripts/make-signing-cert.sh` and kept by the owner; the
+  release workflow reads it from the secrets `MACOS_SIGN_P12` and
+  `MACOS_SIGN_P12_PASSWORD` and fails on a tag without them. The designated
+  requirement is the bundle identifier plus the certificate, so macOS keeps
+  the permissions (Accessibility, Automation) across updates. It is not a
+  Developer ID: Gatekeeper still warns on first launch. Whoever holds the key
+  can sign an app that macOS treats as Pandore for those permissions. A new
+  certificate is a new identity. Decided by the owner on 2026-12-02.
 - Bridge shape: the C ABI of `crates/pandore-ffi/include/pandore.h`, one JSON
   message channel each way, platform services as optional callbacks.
 - Widget tree in the shell: the whole tree is replaced on each render, SwiftUI
@@ -790,13 +800,12 @@ Reported in the findings of those steps, not decided, not re-checked since.
 
 ### App update, left open
 
-- Authenticity of an app update. The app keeps an ad hoc signature, so
-  there is no identity to pin. Options: a Developer ID signature checked
-  before the swap; a signature of the checksum file with a key pinned in
-  the app.
-- An ad hoc signed update is a new code identity for macOS: permissions
-  granted to the old build (Accessibility, Automation) may be asked again.
-  Unverified.
+- Authenticity of an app update. Nothing checks it yet. Options: check
+  that the new app has the release certificate (macOS signing) before the
+  swap; a Developer ID signature; a signature of the checksum file with a
+  key pinned in the app.
+- The first release signed with the self-signed certificate (macOS signing)
+  is a new identity for macOS, so its permissions are asked once more.
 
 ### Visual identity: accent color
 

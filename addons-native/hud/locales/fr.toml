@@ -5,5 +5,5 @@
 "reason.volume" = "Pour régler le volume de sortie et le muet quand une touche est pressée."
 "reason.brightness" = "Pour régler la luminosité de l'écran intégré quand une touche est pressée, via DisplayServices, un framework privé de macOS. Sans lui, macOS continue de gérer les touches luminosité."
 "hud.title" = "Volume et luminosité"
-"hud.needs-access" = "Pandore a besoin de la permission Accessibilité pour recevoir les touches. Autorisez Pandore dans Réglages Système, Confidentialité et sécurité, Accessibilité."
+"hud.needs-access" = "Pandore a besoin de la permission Accessibilité pour recevoir les touches. Autorisez Pandore dans Réglages Système, Confidentialité et sécurité, Accessibilité. Si Pandore y est déjà autorisé, retirez-le avec le bouton moins puis ajoutez-le à nouveau : macOS oublie la permission après une mise à jour."
 "hud.open-settings" = "Ouvrir les réglages Accessibilité"
