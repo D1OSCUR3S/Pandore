@@ -146,20 +146,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let w = window(L.text("shell.settings.title"), view)
             // Black from edge to edge: only the window buttons show.
             w.styleMask.insert(.fullSizeContentView)
+            // Fixed size: the layout is drawn for one size.
+            w.styleMask.remove(.resizable)
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.toolbar = NSToolbar()
             w.toolbarStyle = .unified
             w.delegate = self
-            // First time on the notch's screen, so the drop has somewhere to fall.
-            if let n = notch?.housing,
-               let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: n.midX, y: n.midY)) }) {
-                let v = screen.visibleFrame
-                w.setFrameOrigin(CGPoint(x: v.midX - w.frame.width / 2, y: v.midY - w.frame.height / 2))
-            }
+            // Opens in the current space, over a full screen app too, not back on the desktop.
+            w.collectionBehavior.formUnion([.moveToActiveSpace, .fullScreenAuxiliary])
             settingsWindow = w
         }
         let w = settingsWindow!
+        // Centered on the notch's screen at every opening, wherever it was moved
+        // before, so the drop has somewhere to fall.
+        if !w.isVisible, let n = notch?.housing,
+           let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: n.midX, y: n.midY)) }) {
+            let v = screen.visibleFrame
+            w.setFrameOrigin(CGPoint(x: v.midX - w.frame.width / 2, y: v.midY - w.frame.height / 2))
+        }
         guard !w.isVisible, Motion.inkDrop, let n = notch?.housing else {
             return present(w)
         }
