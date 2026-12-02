@@ -450,4 +450,25 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(OpenTab.start(stored: OpenTab(start: .module("x.y")).stored), .module("x.y"))
         XCTAssertEqual(OpenTab.start(stored: nil), .last)
     }
+
+    func testAppUpdatePicksHighestReleaseWithDiskImage() throws {
+        func release(_ tag: String, draft: Bool = false, assets: Bool = true) -> String {
+            let dmg = "Pandore-\(tag)-macos-arm64.dmg"
+            let list = assets ? """
+                {"name":"\(dmg)","browser_download_url":"https://x/\(dmg)"},
+                {"name":"\(dmg).sha256","browser_download_url":"https://x/\(dmg).sha256"}
+                """ : ""
+            return #"{"tag_name":"\#(tag)","draft":\#(draft),"assets":[\#(list)]}"#
+        }
+        let json = "[" + [release("v0.3.0", draft: true), release("v0.2.10"), release("v0.2.9"),
+                          release("v0.4.0", assets: false), release("v1.0.0-rc1"), release("v0.1.0")].joined(separator: ",") + "]"
+        let r = try XCTUnwrap(AppUpdate.newest(releasesJSON: Data(json.utf8), current: "0.1.1"))
+        XCTAssertEqual(r.version, "0.2.10")
+        XCTAssertEqual(r.sha256.absoluteString, "https://x/Pandore-v0.2.10-macos-arm64.dmg.sha256")
+        XCTAssertNil(try AppUpdate.newest(releasesJSON: Data(json.utf8), current: "0.2.10"))
+        XCTAssertTrue(AppUpdate.isNewer("0.10.0", than: "0.9.9"))
+        XCTAssertFalse(AppUpdate.isNewer("1.0", than: "0.9.9"))
+        XCTAssertEqual(AppUpdate.checksum(String(repeating: "Ab", count: 32) + "  Pandore.dmg\n"), String(repeating: "ab", count: 32))
+        XCTAssertNil(AppUpdate.checksum("nothex  file"))
+    }
 }

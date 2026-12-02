@@ -218,6 +218,7 @@ struct NotchRootView: View {
     @ViewBuilder private var circles: some View {
         let o = layout.open
         CircleButton(symbol: "gearshape", label: L.text("shell.circle.settings"), selected: false, action: onSettings)
+            .overlay(alignment: .topTrailing) { if Updater.shared.available != nil { UpdateBadge() } }
             .position(o.left[0])
         CircleButton(symbol: "square.grid.2x2", label: L.text("shell.addons.title"), selected: model.showingList) {
             model.showingList.toggle()

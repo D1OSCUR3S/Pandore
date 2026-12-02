@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch = NotchController(model: model, send: { [weak self] in self?.send($0) },
                                 onSettings: { [weak self] in self?.showSettings() })
         log.notice("started, core: \(bridge.start() ? "running" : "failed")")
+        Updater.shared.start()
     }
 
     private func received(_ message: ShellMessage) {

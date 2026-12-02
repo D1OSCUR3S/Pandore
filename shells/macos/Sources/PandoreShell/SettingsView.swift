@@ -31,7 +31,11 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     SidebarRow(page: .general, current: $page) {
-                        Label { Text(verbatim: L.text("shell.settings.page.general")) } icon: { Image(systemName: "gearshape") }
+                        HStack {
+                            Label { Text(verbatim: L.text("shell.settings.page.general")) } icon: { Image(systemName: "gearshape") }
+                            Spacer()
+                            if Updater.shared.available != nil { UpdateBadge() }
+                        }
                     }
                     SidebarRow(page: .notch, current: $page) {
                         Label { Text(verbatim: L.text("shell.settings.page.notch")) } icon: { Image(systemName: "rectangle.topthird.inset.filled") }
@@ -137,6 +141,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 title("shell.settings.page.general")
+                UpdateCard(updater: Updater.shared).card()
                 LaunchAtLoginCard().card()
                 AnimationsCard().card()
             }
@@ -199,6 +204,55 @@ private struct OpenTabCard: View {
         case ..<60: L.text("shell.settings.open.seconds", [("count", String(Int(s)))])
         default: L.text("shell.settings.open.minutes", [("count", String(Int(s / 60)))])
         }
+    }
+}
+
+/// Pandore's own updates: where it stands, one button, and the automatic switch.
+private struct UpdateCard: View {
+    let updater: Updater
+    @AppStorage(Updater.autoKey) private var automatic = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Text(verbatim: L.text("shell.update.title")).font(.headline)
+                if updater.available != nil { UpdateBadge() }
+            }
+            HStack {
+                Text(verbatim: status).foregroundStyle(.secondary)
+                Spacer()
+                if updater.available != nil {
+                    Button { Task { await updater.install() } } label: { Text(verbatim: L.text("shell.update.install")) }
+                        .disabled(updater.phase == .installing)
+                } else {
+                    Button { Task { await updater.check() } } label: { Text(verbatim: L.text("shell.update.check")) }
+                        .disabled(updater.phase == .checking)
+                }
+            }
+            Toggle(isOn: $automatic) { Text(verbatim: L.text("shell.update.automatic")) }
+                .toggleStyle(.switch)
+        }
+    }
+
+    private var status: String {
+        switch updater.phase {
+        case .checking: return L.text("shell.update.checking")
+        case .installing: return L.text("shell.update.installing", [("version", updater.available?.version ?? "")])
+        case let .failed(key): return L.text(key)
+        case .idle, .upToDate:
+            if let r = updater.available { return L.text("shell.update.available", [("version", r.version), ("current", Updater.current)]) }
+            return L.text("shell.update.current", [("version", Updater.current)])
+        }
+    }
+}
+
+/// A small ochre dot: a newer Pandore is available.
+struct UpdateBadge: View {
+    var body: some View {
+        Circle().fill(Color.yellowOchre)
+            .frame(width: 8, height: 8)
+            .accessibilityLabel(Text(verbatim: L.text("shell.update.badge")))
+            .help(Text(verbatim: L.text("shell.update.badge")))
     }
 }
 

@@ -632,6 +632,32 @@ Decided by the owner on 2026-12-01. Details in
   failure history, so the new version starts fresh. The native binary pin
   becomes the new binary's.
 
+### App update
+
+Decided by the owner on 2026-12-02.
+
+- The macOS shell updates Pandore itself from the GitHub Releases of
+  `D1OSCUR3S/Pandore`, the releases `release.yml` publishes. It checks at
+  launch and every 6 hours, and from the "Check for updates" button on the
+  General settings page.
+- Only a non-draft `vX.Y.Z` release strictly above the running version, with
+  the `-macos-arm64.dmg` asset and its `.sha256`, counts. Pre-release tags
+  (`-rc1`) are skipped. No downgrade.
+- An available update shows a badge on the settings circle of the notch, on
+  the General sidebar entry and on the update card, until it is installed.
+- "Install updates automatically", off by default: when on, an update found
+  by a check installs without asking. Otherwise the user clicks "Install and
+  restart".
+- An install downloads the disk image, checks it against the published
+  SHA-256, mounts it read-only, checks that `Pandore.app` inside has the same
+  bundle identifier and the release's version, copies it next to the
+  running app, swaps the bundles, then relaunches. If any step fails, the
+  running version stays. An app in a read-only place (App Translocation, a
+  mounted image) is not updated; the user is asked to move it to
+  Applications.
+- The checksum comes from the same release as the disk image: it catches a
+  broken download, not a tampered release. See "App update, left open".
+
 ---
 
 ## Open questions
@@ -761,6 +787,16 @@ Reported in the findings of those steps, not decided, not re-checked since.
   since 2026-12-01; a GitHub Action builds its index and Releases.
 - Caps (index 1 MiB, package 64 MiB, 256 MiB unpacked) are constants, not
   host settings yet.
+
+### App update, left open
+
+- Authenticity of an app update. The app keeps an ad hoc signature, so
+  there is no identity to pin. Options: a Developer ID signature checked
+  before the swap; a signature of the checksum file with a key pinned in
+  the app.
+- An ad hoc signed update is a new code identity for macOS: permissions
+  granted to the old build (Accessibility, Automation) may be asked again.
+  Unverified.
 
 ### Visual identity: accent color
 
