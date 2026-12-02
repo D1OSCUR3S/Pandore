@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         catchSignals()
+        installMenu()
         let saved = UserDefaults.standard.stringArray(forKey: Self.slotsKey) ?? []
         model.slots = CircleSlot.allCases.map { $0.rawValue < saved.count && !saved[$0.rawValue].isEmpty ? saved[$0.rawValue] : nil }
         model.openTab = OpenTab(start: OpenTab.start(stored: UserDefaults.standard.string(forKey: Self.openTabKey)),
@@ -119,6 +120,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: windows
 
     /// The app is an accessory: it activates only to show its own windows.
+    /// Never shown (accessory app), but it carries the keyboard shortcuts
+    /// while a Pandore window has focus: Cmd-Q, Cmd-W and text editing.
+    private func installMenu() {
+        func item(_ key: String, _ action: Selector, _ equivalent: String) -> NSMenuItem {
+            NSMenuItem(title: L.text(key), action: action, keyEquivalent: equivalent)
+        }
+        let app = NSMenu()
+        app.addItem(item("shell.menu.close", #selector(NSWindow.performClose(_:)), "w"))
+        app.addItem(item("shell.menu.quit", #selector(NSApplication.terminate(_:)), "q"))
+        let edit = NSMenu(title: L.text("shell.menu.edit"))
+        edit.addItem(item("shell.menu.cut", #selector(NSText.cut(_:)), "x"))
+        edit.addItem(item("shell.menu.copy", #selector(NSText.copy(_:)), "c"))
+        edit.addItem(item("shell.menu.paste", #selector(NSText.paste(_:)), "v"))
+        edit.addItem(item("shell.menu.select-all", #selector(NSText.selectAll(_:)), "a"))
+        let main = NSMenu()
+        for sub in [app, edit] {
+            let holder = NSMenuItem()
+            holder.submenu = sub
+            main.addItem(holder)
+        }
+        NSApp.mainMenu = main
+    }
+
     private func present(_ window: NSWindow) {
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
