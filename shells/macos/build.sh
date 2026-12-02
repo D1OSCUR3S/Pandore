@@ -105,8 +105,11 @@ assemble() {
     icons
     for a in $BUNDLED; do package_addon "$a"; done
     for a in $BUNDLED_NATIVE; do cp -R "$NATIVE/$a" "$APP/Contents/Resources/addons/$a"; done
-    # Ad hoc signature for local development (S3). No entitlements (S4).
-    codesign --force --sign - "$APP"
+    # PANDORE_SIGN_IDENTITY: the stable self-signed identity of releases
+    # (DECISIONS.md, "macOS signing"), from PANDORE_SIGN_KEYCHAIN if set.
+    # Unset: ad hoc, for local development. No entitlements (S4).
+    codesign --force --sign "${PANDORE_SIGN_IDENTITY:--}" \
+        ${PANDORE_SIGN_KEYCHAIN:+--keychain "$PANDORE_SIGN_KEYCHAIN"} "$APP"
 }
 
 build() {

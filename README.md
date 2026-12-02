@@ -31,7 +31,8 @@ Download `Pandore-vX.Y.Z-macos-arm64.dmg` from
 Pandore to Applications. Apple silicon and macOS 14 or later only. Each `.dmg`
 has a `.sha256` file next to it to check the download.
 
-The app is signed ad hoc, not with a Developer ID, and is not notarized
+The app is signed with a self-signed certificate, not with a Developer ID, and
+is not notarized
 ([docs/DECISIONS.md](docs/DECISIONS.md)). macOS blocks it on first launch: open
 System Settings, Privacy & Security, and click "Open Anyway" for Pandore. Or
 remove the quarantine flag from a terminal, then open the app again:
