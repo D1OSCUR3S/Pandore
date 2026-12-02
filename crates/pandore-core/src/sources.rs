@@ -6,7 +6,7 @@
 //! Official and third-party sources go through the same code. `official` is a
 //! label for the shell, nothing reads it to skip a check.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Component, Path};
 
@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 
 use crate::UserMessage;
 use crate::capabilities::{Arch, CapabilityEntry, Os, is_valid_name};
-use crate::manifest::{Manifest, Tier, is_https_url, is_valid_id};
+use crate::manifest::{MAX_ICON_BYTES, Manifest, Tier, is_https_url, is_valid_id};
 
 /// The source of the Pandore team, built in. Its addons are optional: listed,
 /// never bundled or installed by default.
@@ -195,6 +195,11 @@ pub struct IndexAddon {
     pub artifacts: Vec<Artifact>,
     /// The author's homepage or repository, shown, never trusted.
     pub origin: String,
+    /// Display name and description by locale, as the source states them.
+    pub name: BTreeMap<String, String>,
+    pub description: BTreeMap<String, String>,
+    /// The addon's SVG icon, inline.
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -242,6 +247,12 @@ struct RawAddon {
     capabilities: RawCapabilities,
     artifacts: Vec<RawArtifact>,
     origin: String,
+    #[serde(default)]
+    name: BTreeMap<String, String>,
+    #[serde(default)]
+    description: BTreeMap<String, String>,
+    #[serde(default)]
+    icon: Option<String>,
     /// Reserved for a signature over the entry. Read, never checked yet.
     #[serde(default)]
     #[allow(dead_code)]
@@ -317,6 +328,27 @@ fn check_addon(a: RawAddon) -> Result<IndexAddon, UserMessage> {
     if !is_https_url(&a.origin) {
         return Err(at("origin"));
     }
+    let texts_ok = |m: &BTreeMap<String, String>, max: usize| {
+        m.iter().all(|(l, t)| {
+            !l.is_empty()
+                && l.len() <= 16
+                && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                && !t.trim().is_empty()
+                && t.chars().count() <= max
+        })
+    };
+    if !texts_ok(&a.name, MAX_NAME_CHARS) {
+        return Err(at("name"));
+    }
+    if !texts_ok(&a.description, MAX_DESCRIPTION_CHARS) {
+        return Err(at("description"));
+    }
+    if a.icon
+        .as_ref()
+        .is_some_and(|i| i.len() as u64 > MAX_ICON_BYTES || !i.contains("<svg"))
+    {
+        return Err(at("icon"));
+    }
     let entries = |list: Vec<RawCapability>| -> Result<Vec<CapabilityEntry>, UserMessage> {
         list.into_iter()
             .map(|c| {
@@ -371,7 +403,26 @@ fn check_addon(a: RawAddon) -> Result<IndexAddon, UserMessage> {
         optional,
         artifacts,
         origin: a.origin,
+        name: a.name,
+        description: a.description,
+        icon: a.icon,
     })
+}
+
+/// Longest display name and description an index entry may state, in chars.
+const MAX_NAME_CHARS: usize = 64;
+const MAX_DESCRIPTION_CHARS: usize = 1000;
+
+/// The text for the first locale of `chain` the map has, then English, then
+/// any. `None` when the map is empty.
+pub fn localized<'a>(texts: &'a BTreeMap<String, String>, chain: &[String]) -> Option<&'a str> {
+    let find = |l: &str| texts.iter().find(|(k, _)| k.eq_ignore_ascii_case(l));
+    chain
+        .iter()
+        .find_map(|l| find(l))
+        .or_else(|| find("en"))
+        .or_else(|| texts.iter().next())
+        .map(|(_, t)| t.as_str())
 }
 
 impl IndexAddon {

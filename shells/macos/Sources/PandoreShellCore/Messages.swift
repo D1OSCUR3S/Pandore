@@ -312,6 +312,12 @@ public struct StoreState: Decodable, Equatable, Sendable {
         public let sourceName: String
         public let official: Bool
         public let id: String
+        /// Display name in the user's language, the id when the index has none.
+        public let name: String
+        /// Empty when the index has none.
+        public let description: String
+        /// SVG source of the addon's icon.
+        public let icon: String?
         public let version: String
         public let tier: Tier
         public let origin: String
@@ -332,7 +338,7 @@ public struct StoreState: Decodable, Equatable, Sendable {
         }
 
         enum CodingKeys: String, CodingKey {
-            case source, official, id, version, tier, origin, badges, installed
+            case source, official, id, name, description, icon, version, tier, origin, badges, installed
             case installableHere = "installable_here", installedFrom = "installed_from"
             case sourceName = "source_name", installedVersion = "installed_version"
             case update, updateAsks = "update_asks"

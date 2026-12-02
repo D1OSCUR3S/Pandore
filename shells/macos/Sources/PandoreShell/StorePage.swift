@@ -60,7 +60,7 @@ struct StorePage: View {
                 .padding(10)
         }
         ForEach(Array(store.entries.enumerated()), id: \.element.key) { i, entry in
-            if i > 0 { Divider().padding(.leading, 52) }
+            if i > 0 { Divider().padding(.leading, 62) }
             EntryRow(entry: entry, installing: store.isInstalling(entry),
                      install: { send(.storeInstall(source: entry.source, id: entry.id)) },
                      update: { send(.storeUpdate(id: entry.id)) })
@@ -116,6 +116,26 @@ private struct SymbolTile: View {
     }
 }
 
+/// An index icon (SVG) on the black tile, as in the addons list; the shippingbox
+/// symbol when the index has none or it does not draw.
+private struct EntryIcon: View {
+    let svg: String?
+    var size: CGFloat = 30
+
+    var body: some View {
+        if let svg, let image = NSImage(data: Data(svg.utf8)) {
+            Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
+                .foregroundStyle(Color.bone)
+                .frame(width: size * 0.56, height: size * 0.56)
+                .frame(width: size, height: size)
+                .background(Color.black, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            SymbolTile(symbol: "shippingbox", size: size)
+        }
+    }
+}
+
 /// A label, nothing more: an official source gets the same checks as any other.
 private struct OfficialTag: View {
     var body: some View {
@@ -137,10 +157,16 @@ private struct EntryRow: View {
     @State private var showDetails = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            SymbolTile(symbol: "shippingbox")
+        HStack(alignment: .top, spacing: 12) {
+            EntryIcon(svg: entry.icon, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: entry.id)
+                Text(verbatim: entry.name).font(.body.weight(.semibold))
+                if !entry.description.isEmpty {
+                    Text(verbatim: entry.description)
+                        .font(.callout).foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .help(entry.description)
+                }
                 HStack(spacing: 6) {
                     Text(verbatim: L.text("shell.store.entry.line", [
                         ("version", entry.version),
@@ -157,11 +183,14 @@ private struct EntryRow: View {
                 }
             }
             Spacer()
+            HStack(spacing: 12) {
             Button { showDetails = true } label: { Image(systemName: "info.circle") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text(verbatim: L.text("shell.store.details")))
                 .popover(isPresented: $showDetails, arrowEdge: .bottom) { details }
             action
+            }
+            .frame(minHeight: 40)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -194,7 +223,16 @@ private struct EntryRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: entry.id).font(.headline)
+            HStack(spacing: 10) {
+                EntryIcon(svg: entry.icon, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: entry.name).font(.headline)
+                    Text(verbatim: entry.id).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            if !entry.description.isEmpty {
+                Text(verbatim: entry.description).fixedSize(horizontal: false, vertical: true)
+            }
             LabeledContent { Text(verbatim: entry.sourceName).textSelection(.enabled) } label: {
                 Text(verbatim: L.text("shell.confirm.from-source"))
             }

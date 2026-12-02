@@ -760,6 +760,13 @@ impl Engine {
                     source_name: sources::source_name(&s.url),
                     official: s.official,
                     id: a.id.clone(),
+                    name: sources::localized(&a.name, &self.chain)
+                        .unwrap_or(&a.id)
+                        .to_string(),
+                    description: sources::localized(&a.description, &self.chain)
+                        .unwrap_or_default()
+                        .to_string(),
+                    icon: a.icon.clone(),
                     version: a.version.to_string(),
                     tier: a.tier,
                     origin: a.origin.clone(),

@@ -16,7 +16,7 @@ final class MessageTests: XCTestCase {
         {"Store":{"official_present":true,
          "sources":[{"id":"official","name":"o/r","url":"https://raw.githubusercontent.com/o/r/HEAD/index.json","official":true,"enabled":true,
                      "fetching":false,"fetched_at":1000,"error":{"key":"store.error.network","params":[]}}],
-         "entries":[{"source":"official","source_name":"o/r","official":true,"id":"org.x.notes","version":"0.1.0","tier":"wasm",
+         "entries":[{"source":"official","source_name":"o/r","official":true,"id":"org.x.notes","name":"Notes","description":"Write notes.","icon":"<svg/>","version":"0.1.0","tier":"wasm",
                      "origin":"https://example.org/notes","badges":{"macos":{"state":"works","reasons":[]}},
                      "installable_here":true,"installed":true,"installed_from":"official",
                      "installed_version":"0.0.9","update":true,"update_asks":false}],
@@ -26,6 +26,8 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(s.sources.first?.error?.key, "store.error.network")
         XCTAssertEqual(s.sources.first?.name, "o/r")
         XCTAssertEqual(s.entries.first?.sourceName, "o/r")
+        XCTAssertEqual(s.entries.first?.name, "Notes")
+        XCTAssertEqual(s.entries.first?.icon, "<svg/>")
         XCTAssertEqual(s.entries.first?.installedFrom, "official")
         XCTAssertEqual(s.entries.first?.key, "official/org.x.notes")
         XCTAssertFalse(s.isInstalling(s.entries[0]))
