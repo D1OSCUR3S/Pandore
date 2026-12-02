@@ -343,8 +343,7 @@ fn check_addon(a: RawAddon) -> Result<IndexAddon, UserMessage> {
     if !texts_ok(&a.description, MAX_DESCRIPTION_CHARS) {
         return Err(at("description"));
     }
-    if a
-        .icon
+    if a.icon
         .as_ref()
         .is_some_and(|i| i.len() as u64 > MAX_ICON_BYTES || !i.contains("<svg"))
     {

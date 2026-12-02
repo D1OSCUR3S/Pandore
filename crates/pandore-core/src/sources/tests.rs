@@ -301,7 +301,10 @@ fn name_description_and_icon_are_read_and_checked() {
     let chain = |l: &str| vec![l.to_string()];
     assert_eq!(localized(&a.name, &chain("fr")), Some("Un"));
     assert_eq!(localized(&a.name, &chain("de")), Some("One"));
-    assert_eq!(localized(&a.description, &chain("fr")), Some("Does one thing."));
+    assert_eq!(
+        localized(&a.description, &chain("fr")),
+        Some("Does one thing.")
+    );
     assert_eq!(localized(&BTreeMap::new(), &chain("fr")), None);
 
     for bad in [
@@ -309,8 +312,15 @@ fn name_description_and_icon_are_read_and_checked() {
         r#""name": {"": "One"}"#,
         r#""icon": "not an icon""#,
     ] {
-        assert_eq!(key(parse_index(with(bad).as_bytes())), "store.error.index-malformed", "{bad}");
+        assert_eq!(
+            key(parse_index(with(bad).as_bytes())),
+            "store.error.index-malformed",
+            "{bad}"
+        );
     }
     let long = format!(r#""description": {{"en": "{}"}}"#, "x".repeat(1001));
-    assert_eq!(key(parse_index(with(&long).as_bytes())), "store.error.index-malformed");
+    assert_eq!(
+        key(parse_index(with(&long).as_bytes())),
+        "store.error.index-malformed"
+    );
 }
