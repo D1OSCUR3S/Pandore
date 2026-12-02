@@ -76,7 +76,14 @@ jobs:
           security import "$RUNNER_TEMP/sign.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/sign.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$kp" "$kc" > /dev/null
-          echo "PANDORE_SIGN_IDENTITY=Pandore Self-Signed" >> "$GITHUB_ENV"
+          # codesign finds the identity only in a keychain of the search list.
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security find-identity -p codesigning "$kc"
+          # By SHA-1: the self-signed certificate is not trusted, and the hash
+          # names it without a lookup by name.
+          id=$(security find-identity -p codesigning "$kc" | awk '/"Pandore Self-Signed"/ { print $2; exit }')
+          [ -n "$id" ] || { echo "::error::MACOS_SIGN_P12 has no \"Pandore Self-Signed\" identity"; exit 1; }
+          echo "PANDORE_SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
           echo "PANDORE_SIGN_KEYCHAIN=$kc" >> "$GITHUB_ENV"
 
       - name: Build
