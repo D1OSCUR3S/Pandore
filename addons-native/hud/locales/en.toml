@@ -5,5 +5,5 @@
 "reason.volume" = "To set the output volume and mute when a key is pressed."
 "reason.brightness" = "To set the built-in display brightness when a key is pressed, through DisplayServices, a private macOS framework. Without it, macOS keeps handling the brightness keys."
 "hud.title" = "Volume and brightness"
-"hud.needs-access" = "Pandore needs the Accessibility permission to catch the keys. Allow Pandore in System Settings, Privacy and Security, Accessibility."
+"hud.needs-access" = "Pandore needs the Accessibility permission to catch the keys. Allow Pandore in System Settings, Privacy and Security, Accessibility. If Pandore is already allowed there, remove it with the minus button and add it again: macOS forgets the permission after an update."
 "hud.open-settings" = "Open Accessibility settings"

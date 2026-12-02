@@ -278,8 +278,19 @@ func refresh() {
     guard !running, granted("input.media-keys"), granted("audio.volume") else { return render() }
     brightnessAllowed = granted("display.brightness") && Brightness.available
     running = startTap()
-    if running { call("timer_clear", ["id": 1]) }
+    if running { call("timer_clear", ["id": 1]) } else { askOnce() }
     render()
+}
+
+nonisolated(unsafe) var asked = false
+
+/// Shows the macOS Accessibility dialog once per launch. It also adds Pandore
+/// to the list in System Settings, so the user only has to switch it on.
+func askOnce() {
+    guard !asked else { return }
+    asked = true
+    // "AXTrustedCheckOptionPrompt" is the value of kAXTrustedCheckOptionPrompt.
+    _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
 }
 
 var addon = PandoreNativeAddon(ctx: nil, on_event: { _, ptr, len in
