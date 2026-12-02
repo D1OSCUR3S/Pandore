@@ -446,8 +446,18 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
     }
 
     public static func decode(_ data: Data) throws -> ShellMessage {
-        try JSONDecoder().decode(ShellMessage.self, from: data)
+        // Terminal output is the most frequent and largest message, and its
+        // text is full of escapes: JSONSerialization reads it about 4 times
+        // faster than JSONDecoder (measured on 48 KiB of `seq` output).
+        if data.starts(with: terminalPrefix),
+           let o = try? JSONSerialization.jsonObject(with: data) as? [String: [String: String]],
+           let b = o["Terminal"], let id = b["id"], let node = b["node"], let text = b["data"] {
+            return .terminal(id: id, node: node, data: text)
+        }
+        return try JSONDecoder().decode(ShellMessage.self, from: data)
     }
+
+    private static let terminalPrefix = Data(#"{"Terminal":"#.utf8)
 }
 
 // MARK: - Inputs
