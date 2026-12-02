@@ -629,6 +629,41 @@ fn bundled_addons_start_disabled_and_enable_without_confirmation() {
 }
 
 #[test]
+fn bundled_addons_follow_the_running_app() {
+    let root = temp("bundled-moved");
+    let old = root.join("old");
+    package(&old, ID, Tier::Wasm);
+    let s = start(
+        FakeShell::new(root.join("data"), Some(old.clone())),
+        Arc::new(Counters::default()),
+    );
+    s.shell.state_of(ID, AddonState::Validated);
+    s.core.send(ShellInput::Enable {
+        id: ID.into(),
+        warning_acknowledged: false,
+    });
+    s.shell.state_of(ID, AddonState::Running);
+    s.core.shutdown();
+
+    // Another copy of the app (a release next to a dev build): the old one is gone.
+    std::fs::remove_dir_all(&old).unwrap();
+    let new = root.join("new");
+    let expected = package(&new, ID, Tier::Wasm).display().to_string();
+    let s = start(
+        FakeShell::new(root.join("data"), Some(new)),
+        Arc::new(Counters::default()),
+    );
+    s.shell
+        .wait("the addon from the new app, running", |m| match m {
+            ShellMessage::Addons(l) => l
+                .iter()
+                .any(|a| a.id == ID && a.package == expected && a.state == AddonState::Running)
+                .then_some(()),
+            _ => None,
+        });
+}
+
+#[test]
 fn native_addons_need_the_extra_acknowledgement_and_do_not_start_yet() {
     let (s, root) = fresh();
     let id = "org.example.native";

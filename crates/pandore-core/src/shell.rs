@@ -323,7 +323,15 @@ impl Engine {
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         let mut to_start = Vec::new();
-        for (id, inst) in installed {
+        let bundled_dir = self.platform.bundled_dir();
+        for (id, mut inst) in installed {
+            // A bundled addon lives in the running app, not where the app was
+            // when it was first enabled (a dev build, an older copy).
+            if inst.bundled
+                && let (Some(dir), Some(name)) = (&bundled_dir, inst.package.file_name())
+            {
+                inst.package = dir.join(name);
+            }
             let validated = match self.validate(&inst.package, &id) {
                 Ok(v) => v,
                 Err(_) => {
