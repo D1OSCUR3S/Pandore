@@ -159,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindow = w
         }
         let w = settingsWindow!
-        guard !w.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let n = notch?.housing else {
+        guard !w.isVisible, Motion.inkDrop, let n = notch?.housing else {
             return present(w)
         }
         notch?.close()
@@ -255,7 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSWindowDelegate {
     /// The settings window goes back up into the notch as ink.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard sender === settingsWindow, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+        guard sender === settingsWindow, Motion.inkDrop,
               let n = notch?.housing,
               ink.play(notch: n, window: sender.frame, opening: false, done: { [weak self] in self?.ink.finish() })
         else { return true }

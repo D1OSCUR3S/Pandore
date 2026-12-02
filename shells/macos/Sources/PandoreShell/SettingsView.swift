@@ -1,4 +1,5 @@
 import PandoreShellCore
+import ServiceManagement
 import SwiftUI
 
 /// The settings window, opened from the top left circle: a sidebar with the
@@ -16,10 +17,10 @@ struct SettingsView: View {
     let importAddon: () -> Void
     let quit: () -> Void
 
-    @State private var page: Page? = .notch
+    @State private var page: Page? = .general
 
     enum Page: Hashable {
-        case notch, wings, addons, store
+        case general, notch, wings, addons, store
         case addon(String)
     }
 
@@ -29,6 +30,9 @@ struct SettingsView: View {
             // icons in the system accent, which `.tint` does not override.
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
+                    SidebarRow(page: .general, current: $page) {
+                        Label { Text(verbatim: L.text("shell.settings.page.general")) } icon: { Image(systemName: "gearshape") }
+                    }
                     SidebarRow(page: .notch, current: $page) {
                         Label { Text(verbatim: L.text("shell.settings.page.notch")) } icon: { Image(systemName: "rectangle.topthird.inset.filled") }
                     }
@@ -56,7 +60,8 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 260)
         } detail: {
             Group {
-            switch page ?? .notch {
+            switch page ?? .general {
+            case .general: generalPage
             case .notch: notchPage
             case .wings: WingsPage(model: model, send: send)
             case .addons: addonsPage
@@ -128,6 +133,19 @@ struct SettingsView: View {
         }
     }
 
+    private var generalPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                title("shell.settings.page.general")
+                LaunchAtLoginCard().card()
+                AnimationsCard().card()
+            }
+            .padding(28)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
     private var addonsPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -181,6 +199,43 @@ private struct OpenTabCard: View {
         case ..<60: L.text("shell.settings.open.seconds", [("count", String(Int(s)))])
         default: L.text("shell.settings.open.minutes", [("count", String(Int(s / 60)))])
         }
+    }
+}
+
+/// Opens Pandore when the user logs in. The state lives in macOS (System
+/// Settings > General > Login Items), so it is read back from there.
+private struct LaunchAtLoginCard: View {
+    @State private var on = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { on }, set: { want in
+            do {
+                if want { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                NSLog("Pandore: login item: \(error)")
+            }
+            on = SMAppService.mainApp.status == .enabled
+        })) { Text(verbatim: L.text("shell.settings.login")).font(.headline) }
+            .toggleStyle(.switch)
+    }
+}
+
+/// The settings ink drop and the app-wide reduced motion. The ink toggle is
+/// off while motion is reduced, here or in the system.
+private struct AnimationsCard: View {
+    @AppStorage(Motion.inkDropKey) private var inkDrop = true
+    @AppStorage(Motion.reduceKey) private var reduce = false
+    @Environment(\.accessibilityReduceMotion) private var systemReduce
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: L.text("shell.settings.animations")).font(.headline)
+            Toggle(isOn: $inkDrop) { Text(verbatim: L.text("shell.settings.animations.ink")) }
+                .disabled(reduce || systemReduce)
+            Toggle(isOn: $reduce) { Text(verbatim: L.text("shell.settings.animations.reduce")) }
+                .disabled(systemReduce)
+        }
+        .toggleStyle(.switch)
     }
 }
 
