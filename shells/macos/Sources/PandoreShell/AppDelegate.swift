@@ -125,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func window(_ title: String, _ view: some View) -> NSWindow {
         // Pure black like the notch, whatever the system appearance.
-        let root = view.brandText().background(Color.black).preferredColorScheme(.dark)
+        let root = view.brandText().buttonStyle(BrandButton()).background(Color.black).preferredColorScheme(.dark)
         let w = NSWindow(contentViewController: NSHostingController(rootView: root))
         w.appearance = NSAppearance(named: .darkAqua)
         w.backgroundColor = .black

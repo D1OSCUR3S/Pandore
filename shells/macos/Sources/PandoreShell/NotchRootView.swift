@@ -273,7 +273,7 @@ private struct ModuleTile: View {
             VStack(spacing: 6) {
                 ZStack(alignment: .topTrailing) {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.bone.opacity(selected ? 0.22 : 0.1))
+                        .fill(selected ? Color.cellStrong : Color.cell)
                         .frame(width: 40, height: 40)
                         .overlay(AddonIcon(addon: addon, size: 20))
                     if failed {
@@ -293,11 +293,11 @@ private struct ModuleTile: View {
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.bone.opacity(selected ? 0.12 : hovering ? 0.07 : 0))
+                    .fill(selected ? Color.cellHover : hovering ? Color.well : .clear)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.bone.opacity(selected ? 0.25 : 0), lineWidth: 1)
+                    .strokeBorder(selected ? Color.lineFocus : .clear, lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .scaleEffect(hovering ? 1.03 : 1)

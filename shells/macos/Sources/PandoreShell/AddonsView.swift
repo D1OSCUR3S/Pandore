@@ -155,7 +155,7 @@ struct AddonDetail: View {
                 Button {
                     addon.state == .quarantined ? (askQuarantine = true) : send(.enable(id: addon.id, warningAcknowledged: false))
                 } label: { Text(verbatim: L.text("shell.addons.enable")) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(BrandButton(prominent: true))
             }
         }
     }
@@ -352,6 +352,6 @@ extension View {
     func card(padding: CGFloat = 16) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bone.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

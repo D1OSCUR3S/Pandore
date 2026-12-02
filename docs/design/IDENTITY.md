@@ -144,9 +144,29 @@ thin lines on black (about 2.5:1). They are fills, dots and icons only. An
 error or notice is bone text after an icon in its color (`exclamationmark.octagon.fill`
 in Pompeian red, `exclamationmark.triangle.fill` in burnt ochre).
 
+### Cell surfaces
+
+Cells (fields, buttons, tiles, cards, pills, wing slots) are opaque colors on
+black, tinted toward Aegean blue. No shell draws a cell as bone at low
+opacity: over black it turns into a washed-out brown. Use these hex values
+as they are; a toolkit without exact colors picks the nearest, never a
+translucent white or a system material.
+
+| Name | Hex | Use |
+|---|---|---|
+| Well | `#0B1418` | Quietest cell: cards, slot backgrounds, a tile on hover |
+| Cell | `#112027` | Fields, buttons and icon boxes at rest |
+| Cell hover | `#182C35` | Hovered cell, selected tile, camera housing on the Wings page, drag previews, neutral pills |
+| Cell strong | `#213B47` | Selected icon box |
+| Aegean | `#1E4A5F` | Selection and prominent fills, under bone text |
+| Aegean hover | `#275A72` | Prominent fill on hover |
+| Pompeian hover | `#A0362C` | Destructive button fill on hover |
+| Line | `#1A2C34` | Cell border at rest |
+| Line focus | `#3D6578` | Focused field, selected tile border |
+
 ### Notch surface
 
-All bone values are `#EFE6D6` at the given opacity, over black.
+Text opacities are bone `#EFE6D6` at the given opacity, over black.
 
 | Role | Value |
 |---|---|
@@ -155,14 +175,28 @@ All bone values are `#EFE6D6` at the given opacity, over black.
 | Secondary text | warm grey |
 | Section title (module list) | warm grey, 11, semibold, uppercase |
 | Placeholder | bone 35 % |
-| Button and field fill | bone 8 % |
-| Button fill, hover | bone 16 % |
-| Field border | bone 8 %, bone 30 % when focused, 1 wide |
-| Icon button fill, hover | bone 14 % (prominent: 20 %, 28 % on hover) |
-| Module tile icon box | bone 10 %, selected 22 % |
-| Module tile background | none, hover 7 %, selected 12 % with a bone 25 % border |
+| Button and field fill | cell |
+| Button fill, hover | cell hover |
+| Field border | line, line focus when focused, 1 wide |
+| Icon button fill, hover | cell hover (prominent: Aegean, Aegean hover on hover) |
+| Module tile icon box | cell, selected cell strong |
+| Module tile background | none, hover well, selected cell hover with a line focus border |
 | Error text | bone, after a Pompeian red icon |
 | Failure dot | Pompeian red |
+
+### Wings
+
+Wings are part of the closed shape: black, no fill of their own, bone items.
+The shells look the same here with three allowed variants:
+
+- Height and vertical centre follow the OS top bar (menu bar on macOS, the
+  closed height decided in the Windows spike, the panel or compositor bar on
+  Linux). Slot width 36 and the transient's 88 do not change.
+- Where the OS has no notch, the shape between the wings is the 180 wide
+  black block of section 3, not a drawn camera.
+- On the Wings page of settings, slots are cell, the housing is cell hover,
+  the chosen slot has a bone border 2 wide, empty slots are the dashed warm
+  grey outline. A conditional wing's icon is bone 55 %.
 
 `text` colors in the widget tree: `default` is bone, `secondary` is warm
 grey, `error` is bone after a Pompeian red icon.
@@ -294,7 +328,7 @@ variant, whatever the OS appearance, tinted Aegean blue. Background black
 - **Settings**: a sidebar with the Notch page, the Addons page, then one page
   per addon in two sections, bundled then imported, each with its icon and a
   state dot. About 900 x 640, at least 820 x 560. Page title large and bold,
-  content in cards (bone at 5 %, radius 12), page padding 28. Selected and
+  content in cards (well, radius 12), page padding 28. Selected and
   hovered choices are filled Aegean blue under bone text; empty slots are a
   dashed warm grey outline with a warm grey plus.
 - **Notch page**: the circle assignments drawn on a small picture of the open
@@ -302,6 +336,12 @@ variant, whatever the OS appearance, tinted Aegean blue. Background black
 - **Addon page**: icon on a black tile (radius 24 % of its side), name, state
   pill (dot plus text on the state color at 15 %), the description under a
   "Description" title, badges per OS, settings, grants, actions.
+- **Buttons**: no system bezel. Bone text, 13 medium (12 at small size),
+  padding 14 x 6 (10 x 4 small), radius 8 (6 small), pressed scale 0.97,
+  disabled at 45 %. Default: cell with a line border, cell hover on hover.
+  Prominent (the one main action, the default key): Aegean, Aegean hover.
+  Destructive: Pompeian red, Pompeian hover, bone text. System alerts keep
+  their native buttons.
 - **Confirmation**: title with the addon name; native warnings as bone text after a Pompeian red icon, notices after a
   burnt ochre icon; what the author declared is marked as declared; one primary
   action and one cancel.
@@ -313,7 +353,7 @@ On each new shell, compare side by side with the macOS shell:
 1. Closed shape on the top edge: black, no seam, radius 10, wing slots 36, transient 88.
 2. Open shape: width 560, radius 28, grows from the same centre.
 3. Circles: 44, gap 12, ring only on the selected one.
-4. Fills and text opacities of section 4.
+4. Cell colors and text opacities of section 4: no cell may look brown or grey on black.
 5. Open and close timing of section 6, and reduced motion.
 6. Named icons of section 5 all present.
 7. App icon built from `pandore-logo.png`.
