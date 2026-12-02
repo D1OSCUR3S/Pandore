@@ -215,9 +215,23 @@ enum Morph {
         }
     }
 
-    static func load(path: String?, data: String?, package: String) -> NSImage? {
-        if let path { return NSImage(contentsOf: URL(fileURLWithPath: package).appendingPathComponent(path)) }
-        return data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
+    /// Decoded images, so a redraw does not decode them again: a body is
+    /// evaluated on every tree update (metrics sends its icons each second).
+    /// Keyed by content or by package file; package files do not change while running.
+    @MainActor private static let cache: NSCache<NSString, NSImage> = {
+        let c = NSCache<NSString, NSImage>()
+        c.countLimit = 64
+        return c
+    }()
+
+    @MainActor static func load(path: String?, data: String?, package: String) -> NSImage? {
+        let key = (path.map { "\(package)/\($0)" } ?? data.map { "data:\($0)" }) as NSString?
+        guard let key else { return nil }
+        if let hit = cache.object(forKey: key) { return hit }
+        let image = path.map { NSImage(contentsOf: URL(fileURLWithPath: package).appendingPathComponent($0)) }
+            ?? data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
+        if let image { cache.setObject(image, forKey: key) }
+        return image
     }
 
     /// The first sized image of the wings that the body shows too.
@@ -254,6 +268,9 @@ extension EnvironmentValues {
     /// Whether the node's parent is a `column`: a text button there is a
     /// full-width row (a list), elsewhere a pill.
     @Entry var inColumn = false
+    /// False while the subtree is laid out but hidden (the closed panel's
+    /// content): its animations pause instead of drawing every frame.
+    @Entry var onScreen = true
 }
 
 /// A `text` with `marquee`: one line; when too long it waits, scrolls left
@@ -265,6 +282,7 @@ private struct MarqueeText: View {
     let color: Color
     @State private var natural: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.onScreen) private var onScreen
     @AppStorage(Motion.reduceKey) private var appReduceMotion = false
     private var reduceMotion: Bool { systemReduceMotion || appReduceMotion }
 
@@ -284,7 +302,7 @@ private struct MarqueeText: View {
                 GeometryReader { g in
                     let moves = natural > g.size.width + 0.5 && !reduceMotion
                     if moves {
-                        TimelineView(.animation) { tl in
+                        TimelineView(.animation(minimumInterval: 1 / 30, paused: !onScreen)) { tl in
                             let cycle = natural + Self.gap
                             let period = Double(cycle / Self.speed) + Self.wait
                             let phase = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
@@ -393,6 +411,7 @@ private struct PressScale: ButtonStyle {
 private struct WaveView: View {
     let level: Double
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.onScreen) private var onScreen
     @AppStorage(Motion.reduceKey) private var appReduceMotion = false
     private var reduceMotion: Bool { systemReduceMotion || appReduceMotion }
     @State private var phase = Phase()
@@ -411,9 +430,45 @@ private struct WaveView: View {
     }
 
     /// A fixed pseudo-random value in -1...1 for a grid point.
-    private static func hash(_ a: Double, _ b: Double) -> Double {
+    nonisolated static func hash(_ a: Double, _ b: Double) -> Double {
         let s = sin(a * 12.9898 + b * 78.233) * 43758.5453
         return (s - floor(s)) * 2 - 1
+    }
+
+    /// The line for one frame. A `Shape`, not a `Canvas`: Core Animation
+    /// draws it, while a `Canvas` starts Metal in the app process, about
+    /// 45 MB that stay for the life of the app.
+    private struct Line: Shape {
+        let level: Double
+        let phase: Double
+        let still: Bool
+
+        func path(in rect: CGRect) -> Path {
+            let mid = rect.height / 2
+            let amp = (1 + 0.42 * rect.height * pow(level, 1.5)) * (still ? 0 : 1)
+            let ph = phase
+            let chaos = pow(max(0, (level - 0.35) / 0.65), 2)
+            // Noise: a random height every 5 points, joined by straight
+            // lines (spikes), each height drifting to a new one over time.
+            let tf = ph * 2.5, ti = floor(tf), tw = tf - ti
+            func noise(_ k: Double) -> Double {
+                WaveView.hash(k, ti) * (1 - tw) + WaveView.hash(k, ti + 1) * tw
+            }
+            var path = Path()
+            for x in stride(from: 0.0, through: rect.width, by: 1) {
+                let u = x / rect.width * 2 * .pi
+                let k = floor(x / 5), kw = x / 5 - k
+                let spikes = noise(k) * (1 - kw) + noise(k + 1) * kw
+                let y = sin(u * 3 - ph)
+                    + chaos * 0.6 * sin(u * 11 + ph * 1.7) * sin(u * 2.3 - ph * 0.6)
+                    + chaos * 1.8 * spikes
+                // Kept inside the frame so spikes do not cross the next row.
+                let dy = min(max(amp * y / (1.5 + 0.6 * chaos), -mid + 1), mid - 1)
+                let p = CGPoint(x: rect.minX + x, y: rect.minY + mid + dy)
+                if x == 0 { path.move(to: p) } else { path.addLine(to: p) }
+            }
+            return path
+        }
     }
 
     private var color: Color {
@@ -421,35 +476,12 @@ private struct WaveView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            Canvas { cx, size in
-                let mid = size.height / 2
-                let amp = (1 + 0.42 * size.height * pow(level, 1.5)) * (reduceMotion ? 0 : 1)
-                let speed = 2 + 16 * level
-                let ph = reduceMotion ? 0 : phase.advance(to: t, speed: speed)
-                let chaos = pow(max(0, (level - 0.35) / 0.65), 2)
-                // Noise: a random height every 5 points, joined by straight
-                // lines (spikes), each height drifting to a new one over time.
-                let tf = ph * 2.5, ti = floor(tf), tw = tf - ti
-                func noise(_ k: Double) -> Double {
-                    Self.hash(k, ti) * (1 - tw) + Self.hash(k, ti + 1) * tw
-                }
-                var path = Path()
-                for x in stride(from: 0.0, through: size.width, by: 1) {
-                    let u = x / size.width * 2 * .pi
-                    let k = floor(x / 5), kw = x / 5 - k
-                    let spikes = noise(k) * (1 - kw) + noise(k + 1) * kw
-                    let y = sin(u * 3 - ph)
-                        + chaos * 0.6 * sin(u * 11 + ph * 1.7) * sin(u * 2.3 - ph * 0.6)
-                        + chaos * 1.8 * spikes
-                    // Kept inside the frame so spikes do not cross the next row.
-                    let dy = min(max(amp * y / (1.5 + 0.6 * chaos), -mid + 1), mid - 1)
-                    let p = CGPoint(x: x, y: mid + dy)
-                    if x == 0 { path.move(to: p) } else { path.addLine(to: p) }
-                }
-                cx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            }
+        // 30 fps (IDENTITY.md): looks the same as 60 here, for about half the cost while open.
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !onScreen)) { timeline in
+            let speed = 2 + 16 * level
+            let ph = reduceMotion ? 0 : phase.advance(to: timeline.date.timeIntervalSinceReferenceDate, speed: speed)
+            Line(level: level, phase: ph, still: reduceMotion)
+                .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }
         .frame(height: 24)
         .frame(maxWidth: .infinity)
@@ -475,23 +507,96 @@ struct VisualizerBars: View {
     let spacing: CGFloat
     var first = 0
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.onScreen) private var onScreen
     @AppStorage(Motion.reduceKey) private var appReduceMotion = false
     private var reduceMotion: Bool { systemReduceMotion || appReduceMotion }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !active || reduceMotion)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: spacing) {
-                ForEach(first ..< first + count, id: \.self) { i in
-                    let k = Double(i % 4), shift = Double(i / 4) * 2.3
-                    // Two sines per bar at unrelated speeds, so the bars do not move in step.
-                    let wave = (sin(t * (5 + k * 1.7) + shift) + sin(t * (3.1 + k * 0.9) + k + shift)) / 4 + 0.5
-                    Capsule().frame(width: 3, height: active && !reduceMotion ? 4 + 10 * wave : 4)
-                }
-            }
-            .frame(height: 14)
+        Bars(animating: active && !reduceMotion && onScreen, count: count, spacing: spacing, first: first)
+            .frame(width: CGFloat(count) * Bars.width + CGFloat(max(count - 1, 0)) * spacing, height: Bars.tall)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The bars as layers that Core Animation moves in the render server: the
+/// app does no work per frame while music plays (a SwiftUI timeline cost
+/// about 6 % CPU, all day long).
+private struct Bars: NSViewRepresentable {
+    let animating: Bool
+    let count: Int
+    let spacing: CGFloat
+    let first: Int
+
+    static let width: CGFloat = 3
+    static let rest: CGFloat = 4
+    static let tall: CGFloat = 14
+    /// One loop of the motion, in seconds. The speeds are rounded to whole
+    /// turns per loop, so it starts again without a jump.
+    static let period = 20.0
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = true
+        for _ in 0 ..< count {
+            let bar = CALayer()
+            bar.backgroundColor = NSColor(Color.bone).cgColor
+            bar.cornerRadius = Self.width / 2
+            view.layer?.addSublayer(bar)
         }
-        .animation(.easeOut(duration: 0.2), value: active)
-        .accessibilityHidden(true)
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        for (n, bar) in (view.layer?.sublayers ?? []).enumerated() {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            bar.frame = CGRect(x: CGFloat(n) * (Self.width + spacing), y: (Self.tall - Self.rest) / 2,
+                               width: Self.width, height: Self.rest)
+            CATransaction.commit()
+            let moving = bar.animation(forKey: "bounce") != nil
+            if animating, !moving {
+                // Rises from rest over 0.2 s, then bounces.
+                let bounce = Self.bounce(first + n)
+                let rise = CABasicAnimation(keyPath: "bounds.size.height")
+                rise.fromValue = bar.presentation()?.bounds.height ?? Self.rest
+                rise.toValue = bounce.values?.first
+                rise.duration = 0.2
+                rise.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                bar.add(rise, forKey: "settle")
+                bounce.beginTime = bar.convertTime(CACurrentMediaTime(), from: nil) + 0.2
+                bar.add(bounce, forKey: "bounce")
+            } else if !animating, moving {
+                // Settles at rest from where it is, like the old 0.2 s ease out.
+                let from = bar.presentation()?.bounds.height ?? Self.rest
+                bar.removeAnimation(forKey: "bounce")
+                let settle = CABasicAnimation(keyPath: "bounds.size.height")
+                settle.fromValue = from
+                settle.toValue = Self.rest
+                settle.duration = 0.2
+                settle.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                bar.add(settle, forKey: "settle")
+            }
+        }
+    }
+
+    /// Two sines per bar at unrelated speeds, so the bars do not move in step,
+    /// sampled 30 times a second over one loop.
+    static func bounce(_ i: Int) -> CAKeyframeAnimation {
+        let k = Double(i % 4), shift = Double(i / 4) * 2.3
+        let turn = 2 * Double.pi / period
+        let a = ((5 + k * 1.7) / turn).rounded() * turn
+        let b = ((3.1 + k * 0.9) / turn).rounded() * turn
+        let samples = Int(period * 30)
+        let values = (0 ... samples).map { j -> CGFloat in
+            let t = Double(j) / 30
+            let wave = (sin(t * a + shift) + sin(t * b + k + shift)) / 4 + 0.5
+            return rest + (tall - rest) * wave
+        }
+        let anim = CAKeyframeAnimation(keyPath: "bounds.size.height")
+        anim.values = values
+        anim.duration = period
+        anim.repeatCount = .infinity
+        anim.isRemovedOnCompletion = false
+        return anim
     }
 }

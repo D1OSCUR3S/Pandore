@@ -297,10 +297,10 @@ keeping the order small < normal < large.
 | Resize while open | ease out 0.18 s |
 | Wings appear or go | the open spring |
 | Hover and press feedback | ease out 0.12 to 0.15 s; module tile scales to 103 % on hover |
-| Visualizer bars | about 30 frames per second while active, rest at 4 tall |
+| Visualizer bars | about 30 frames per second while active, a motion that loops every 20 s, rest at 4 tall |
 | Settings opens | the notch closes, then after 0.2 s a drop of black ink beads under the camera housing, lets go, falls to the window position, splashes and spreads into the window (0.85 s); the window fades in over the ink (0.15 s) |
 | Settings closes | the same, played backwards (0.7 s): the window turns to ink and goes back up into the notch |
-| Wave | about 60 frames per second, faster and wilder as the level rises |
+| Wave | 30 frames per second, faster and wilder as the level rises |
 
 - The shape grows from the notch: width and height together, around a fixed
   centre. The window may jump to its final size at once; only the visible
