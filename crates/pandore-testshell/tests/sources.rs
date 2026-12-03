@@ -138,6 +138,16 @@ fn install_from_the_official_source_uses_the_import_confirmation() {
         !h.shell.has(|m| matches!(m, ShellMessage::Tree { .. })),
         "nothing runs before the confirmation"
     );
+    assert!(
+        !h.shell
+            .has(|m| matches!(m, ShellMessage::Store(v) if v.entries.iter().any(|e| e.installed))),
+        "not installed before the confirmation"
+    );
+    assert!(
+        !h.shell
+            .has(|m| matches!(m, ShellMessage::Addons(list) if list.iter().any(|a| a.id == ID))),
+        "not listed before the confirmation"
+    );
 
     answer(&h, request.token, Decision::Confirm);
     let v = store_where(&h, |v| v.entries.iter().any(|e| e.installed));
