@@ -29,8 +29,9 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     /// `height`: visible height in points; absent, it grows with its child.
     case scroll(Node, height: Double?)
     /// One child the user clicks as a whole: a `press` event with `id`.
-    /// `selected` draws it as the chosen one (an open gauge).
-    case pressable(id: String, child: Node, selected: Bool)
+    /// `selected` draws it as the chosen one (an open gauge); `plain`
+    /// draws the child alone, without the card (a list row).
+    case pressable(id: String, child: Node, selected: Bool, plain: Bool)
     case text(String, TextStyle)
     /// `icon`, if set, is a named symbol (`ButtonIcon` in the core); drawn instead of the label.
     case button(id: String, label: String, icon: String?)
@@ -54,7 +55,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, height, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name, selected, font
+        case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name, selected, plain, font
     }
 
     public init(from decoder: Decoder) throws {
@@ -67,7 +68,8 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         case "pressable":
             self = .pressable(id: try c.decode(String.self, forKey: .id),
                               child: try c.decode(Node.self, forKey: .child),
-                              selected: try c.decodeIfPresent(Bool.self, forKey: .selected) ?? false)
+                              selected: try c.decodeIfPresent(Bool.self, forKey: .selected) ?? false,
+                              plain: try c.decodeIfPresent(Bool.self, forKey: .plain) ?? false)
         case "terminal":
             self = .terminal(id: try c.decode(String.self, forKey: .id),
                              font: try c.decodeIfPresent(String.self, forKey: .font))
@@ -114,7 +116,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         switch self {
         case .keepOpen: return true
         case let .column(c), let .row(c): return c.contains { $0.keepsOpen }
-        case let .scroll(child, _), let .pressable(_, child, _): return child.keepsOpen
+        case let .scroll(child, _), let .pressable(_, child, _, _): return child.keepsOpen
         default: return false
         }
     }
@@ -124,7 +126,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         switch self {
         case .textInput, .terminal: return true
         case let .column(c), let .row(c): return c.contains { $0.hasTextInput }
-        case let .scroll(child, _), let .pressable(_, child, _): return child.hasTextInput
+        case let .scroll(child, _), let .pressable(_, child, _, _): return child.hasTextInput
         default: return false
         }
     }

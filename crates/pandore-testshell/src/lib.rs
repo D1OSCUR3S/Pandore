@@ -629,8 +629,14 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
             id,
             child,
             selected,
+            plain,
         } => {
             let s = if *selected { " selected" } else { "" };
+            let s = if *plain {
+                format!("{s} plain")
+            } else {
+                s.to_string()
+            };
             out.push_str(&format!("{pad}pressable #{id}{s}\n"));
             line(child, depth + 1, out);
         }
