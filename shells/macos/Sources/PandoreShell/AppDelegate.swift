@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         catchSignals()
+        installMenu()
         let saved = UserDefaults.standard.stringArray(forKey: Self.slotsKey) ?? []
         model.slots = CircleSlot.allCases.map { $0.rawValue < saved.count && !saved[$0.rawValue].isEmpty ? saved[$0.rawValue] : nil }
         model.openTab = OpenTab(start: OpenTab.start(stored: UserDefaults.standard.string(forKey: Self.openTabKey)),
@@ -119,6 +120,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: windows
 
     /// The app is an accessory: it activates only to show its own windows.
+    /// Never shown (accessory app), but it carries the keyboard shortcuts
+    /// while a Pandore window has focus: Cmd-Q, Cmd-W and text editing.
+    private func installMenu() {
+        func item(_ key: String, _ action: Selector, _ equivalent: String) -> NSMenuItem {
+            NSMenuItem(title: L.text(key), action: action, keyEquivalent: equivalent)
+        }
+        let app = NSMenu()
+        app.addItem(item("shell.menu.close", #selector(NSWindow.performClose(_:)), "w"))
+        app.addItem(item("shell.menu.quit", #selector(NSApplication.terminate(_:)), "q"))
+        let edit = NSMenu(title: L.text("shell.menu.edit"))
+        edit.addItem(item("shell.menu.cut", #selector(NSText.cut(_:)), "x"))
+        edit.addItem(item("shell.menu.copy", #selector(NSText.copy(_:)), "c"))
+        edit.addItem(item("shell.menu.paste", #selector(NSText.paste(_:)), "v"))
+        edit.addItem(item("shell.menu.select-all", #selector(NSText.selectAll(_:)), "a"))
+        let main = NSMenu()
+        for sub in [app, edit] {
+            let holder = NSMenuItem()
+            holder.submenu = sub
+            main.addItem(holder)
+        }
+        NSApp.mainMenu = main
+    }
+
     private func present(_ window: NSWindow) {
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -146,20 +170,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let w = window(L.text("shell.settings.title"), view)
             // Black from edge to edge: only the window buttons show.
             w.styleMask.insert(.fullSizeContentView)
+            // Fixed size: the layout is drawn for one size.
+            w.styleMask.remove(.resizable)
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.toolbar = NSToolbar()
             w.toolbarStyle = .unified
             w.delegate = self
-            // First time on the notch's screen, so the drop has somewhere to fall.
-            if let n = notch?.housing,
-               let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: n.midX, y: n.midY)) }) {
-                let v = screen.visibleFrame
-                w.setFrameOrigin(CGPoint(x: v.midX - w.frame.width / 2, y: v.midY - w.frame.height / 2))
-            }
+            // Opens in the current space, over a full screen app too, not back on the desktop.
+            w.collectionBehavior.formUnion([.moveToActiveSpace, .fullScreenAuxiliary])
             settingsWindow = w
         }
         let w = settingsWindow!
+        // Centered on the notch's screen at every opening, wherever it was moved
+        // before, so the drop has somewhere to fall.
+        if !w.isVisible, let n = notch?.housing,
+           let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: n.midX, y: n.midY)) }) {
+            let v = screen.visibleFrame
+            w.setFrameOrigin(CGPoint(x: v.midX - w.frame.width / 2, y: v.midY - w.frame.height / 2))
+        }
         guard !w.isVisible, Motion.inkDrop, let n = notch?.housing else {
             return present(w)
         }
