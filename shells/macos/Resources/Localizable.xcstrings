@@ -5050,19 +5050,36 @@
         }
       }
     },
+    "tree.error.events-in-pressable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a clickable area cannot hold another clickable area, a text field or a terminal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "une zone cliquable ne peut pas contenir d'autre zone cliquable, de champ de texte ni de terminal"
+          }
+        }
+      }
+    },
     "tree.error.events-in-wing": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "a wing cannot hold a button, a text field or a terminal"
+            "value": "a wing cannot hold a button, a clickable area, a text field or a terminal"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "une aile ne peut pas contenir de bouton, de champ de texte ni de terminal"
+            "value": "une aile ne peut pas contenir de bouton, de zone cliquable, de champ de texte ni de terminal"
           }
         }
       }

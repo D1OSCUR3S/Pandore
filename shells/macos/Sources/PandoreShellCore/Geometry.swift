@@ -137,6 +137,9 @@ public struct PanelState: Equatable, Sendable {
     public static let closeDelay = 0.3
 
     public private(set) var phase: Phase = .collapsed
+    /// The shown page keeps the panel open: the pointer leaving and clicks
+    /// elsewhere do not close it.
+    public var pinned = false
     private var hoverSince: Double?
     private var outsideSince: Double?
 
@@ -160,7 +163,7 @@ public struct PanelState: Equatable, Sendable {
             }
             return false
         case .expanded:
-            if inExpanded || isKey {
+            if inExpanded || isKey || pinned {
                 outsideSince = nil
                 return false
             }

@@ -242,8 +242,13 @@ final class NotchController {
         }
     }
 
+    /// The shown page has a `keep-open` node. Read when needed: switching
+    /// module or opening the list changes it without a core message.
+    private var keepsOpen: Bool { model.shownTree?.keepsOpen ?? false }
+
     private func sample() {
         guard screen != nil else { return }
+        state.pinned = keepsOpen
         let p = NSEvent.mouseLocation
         // 1 point of slack at the edges, so the top edge of the screen counts.
         let inside = { (r: CGRect) in r.insetBy(dx: -1, dy: -1).contains(p) }
@@ -264,10 +269,14 @@ final class NotchController {
 
     private func installMonitors() {
         if clickMonitor == nil {
-            // Clicks in other apps close the panel. Mouse events need no
-            // accessibility permission; no key events are monitored globally.
+            // Clicks in other apps close the panel, unless the shown page
+            // keeps it open. Mouse events need no accessibility permission;
+            // no key events are monitored globally.
             clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-                MainActor.assumeIsolated { self?.close() }
+                MainActor.assumeIsolated {
+                    guard let self, !self.keepsOpen else { return }
+                    self.close()
+                }
             }
         }
         if keyMonitor == nil {
@@ -300,9 +309,13 @@ final class NotchController {
         log.notice("screen \(screens[i].localizedName), notch: \(infos[i].hasNotch), closed frame \(NotchGeometry.collapsed(on: infos[i]))")
         setHidden(.noScreen, false)
         layout.open = openLayout(on: infos[i])
-        state.close()
-        layout.isOpen = false
-        layout.showsContent = false
+        // Entering a full-screen app changes the screen parameters (the menu
+        // bar hides): a page that keeps the panel open stays open.
+        if !(keepsOpen && state.phase == .expanded) {
+            state.close()
+            layout.isOpen = false
+            layout.showsContent = false
+        }
         apply()
         updateFullScreen()
     }
@@ -352,7 +365,12 @@ final class NotchController {
             })
         }
         on(app, NSApplication.didChangeScreenParametersNotification) { $0.relayout() }
-        on(ws, NSWorkspace.activeSpaceDidChangeNotification) { $0.close(); $0.updateFullScreen() }
+        // The panel is on every Space: a page that keeps it open stays open
+        // across a switch, a full-screen app included.
+        on(ws, NSWorkspace.activeSpaceDidChangeNotification) {
+            if !$0.keepsOpen { $0.close() }
+            $0.updateFullScreen()
+        }
         on(ws, NSWorkspace.willSleepNotification) { $0.setHidden(.asleep, true) }
         on(ws, NSWorkspace.screensDidSleepNotification) { $0.setHidden(.asleep, true) }
         on(ws, NSWorkspace.didWakeNotification) { $0.setHidden(.asleep, false); $0.relayout() }

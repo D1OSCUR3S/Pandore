@@ -87,7 +87,7 @@ pub fn is_valid_name(name: &str) -> bool {
         })
 }
 
-pub const METRIC_KINDS: &[&str] = &["cpu", "memory", "network", "disk"];
+pub const METRIC_KINDS: &[&str] = &["cpu", "memory", "network", "disk", "processes"];
 
 /// Checks a scope list against the kind the capability defines. Returns the
 /// error key on failure.

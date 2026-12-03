@@ -249,6 +249,16 @@ These ideas are still valid. Their details are written in
 - An identical tree is not sent to the shell again. An event for an `id` that
   is not in the current tree is dropped.
 - `text` takes a `color`: `default`, `secondary` or `error`.
+- A `pressable` node (`id`, one `child`, `selected`) makes its child one
+  clickable card that sends `press`; `selected` draws it as the chosen one.
+  The child may hold buttons, not a text field, terminal or `pressable`, and
+  a wing holds no `pressable`. The button icon set gains `expand` and
+  `collapse`, so a card shows that it opens without text. Decided by the
+  owner on 2026-12-03, for the metrics gauges.
+- A `keep-open` node draws nothing; while the shown page has one, the open
+  panel does not close when the pointer leaves, the user clicks elsewhere
+  or the Space changes (a full-screen app included), and a wing holds none. Metrics shows a pin for it while a
+  gauge is open. Decided by the owner on 2026-12-03.
 - A `wave` node (`level` 0 to 1) draws a line the shell animates, wider,
   faster and warmer in colour as the level rises (specs/MANIFEST.md section
   5). The shell animates it, not the addon, since a WASM timer cannot go
@@ -411,7 +421,12 @@ Validated by the owner on 2026-11-25 (W1 to W13), written here on
   No label parameters yet: a number with a unit is not localizable.
 - `system.metrics` sample: one JSON entry per granted kind: `cpu` (`load` 0 to
   1), `memory` (`used`, `total` bytes), `network` (`rx`, `tx` bytes per second),
-  `disk` (`used`, `total` bytes).
+  `disk` (`used`, `total` bytes), `processes` (a list of `name`, `cpu` share
+  of the whole processor 0 to 1, `memory` bytes, optional `icon` as a base64
+  PNG). For `processes` the core
+  keeps the 5 busiest by processor, then the 5 largest by memory among the
+  rest. Process names are a new kind of data: the user grants `processes`
+  in the scope like any other kind. Decided by the owner on 2026-12-03.
 - `power.battery`, `media.now-playing`, `media.control` and `process.pty` have no
   host call in the WASM tier.
 - Defaults, all host settings: fuel 10,000,000 per call, memory 32 MiB, queue
@@ -485,7 +500,16 @@ is unverified until the owner checks it on a real Mac.
   (`HOST_CPU_LOAD_INFO`) since the previous sample; `memory` is app pages
   (internal minus purgeable), wired and compressed pages from
   `host_statistics64` (`HOST_VM_INFO64`), out of
-  `ProcessInfo.physicalMemory`. `network` and `disk` are not read: a request
+  `ProcessInfo.physicalMemory`. `processes` comes from libproc, declared in
+  the SDK header `libproc.h` and accepted on the same ground as
+  `mach_host_self`: `proc_listallpids`, `proc_pid_rusage` (`RUSAGE_INFO_V2`:
+  processor time since the previous sample, or since launch for a new
+  process, over every core; `ri_phys_footprint` for memory) and `proc_name`.
+  The icon is the outermost app bundle around `proc_pidpath` (a helper shows
+  its app's icon), from `NSWorkspace`, or the generic executable icon, drawn
+  for the kept processes only.
+  Only the user's own processes are readable without privileges, so system
+  daemons are left out. `network` and `disk` are not read: a request
   for them is a service error. The capability stays all or nothing, a shell
   cannot provide some kinds only.
 

@@ -408,7 +408,7 @@ provide it (focus in an overlay), and the badge must show that.
 
 | Capability | Purpose | Needed by | Provided by | Silent | macOS | Linux | Windows |
 |---|---|---|---|---|---|---|---|
-| `system.metrics` | Read system load. Scope lists the kinds: `cpu`, `memory`, `network`, `disk`. | metrics | core or shell, open | no | plausible | plausible | plausible |
+| `system.metrics` | Read system load. Scope lists the kinds: `cpu`, `memory`, `network`, `disk`, `processes`. | metrics | core or shell, open | no | plausible | plausible | plausible |
 | `power.battery` | Read battery level and charging state. | no reference addon | shell | no | plausible | plausible | plausible |
 | `process.pty` | Start a process attached to a pseudo-terminal, read and write it. | terminal | os (native addons): taken from the OS, disclosed, not limited by the host; host-provided only if a WASM terminal is ever wanted | no | plausible | plausible | plausible (recent Windows versions only, unverified) |
 
@@ -539,7 +539,7 @@ optional (falling back to asking for the key each session) would turn Linux into
 | Linux | 1 | no binary |
 | Windows | 1 | no binary |
 
-**Metrics (WASM).** R = `system.metrics` (scope `cpu`, `memory`, `network`),
+**Metrics (WASM).** R = `system.metrics` (scope `cpu`, `memory`, `processes`),
 `storage.kv`. O = none.
 
 | OS | Row hit | State |
@@ -574,8 +574,9 @@ the level the first spike needs.
 |---|---|---|
 | `column`, `row` | Stack children vertically or horizontally, with spacing. | none |
 | `scroll` | A scrollable region around one child. | none |
+| `pressable` | One `child` the user clicks as a whole, drawn as a card, with an `id`. `selected` draws it as the chosen one (an open gauge). The child may hold buttons, which take their own clicks, but no `text-input`, `terminal` or other `pressable`. Not allowed in a wing. | `press` |
 | `text` | A run of text. Style limited to: size step (small, normal, large), weight (normal, bold), monospace or not, color from a small named palette. `marquee`: one line that scrolls sideways when too long. | none |
-| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`, `restart`, `forward`, `volume`, `volume-mute`, `brightness`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
+| `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`, `restart`, `forward`, `volume`, `volume-mute`, `brightness`, `expand`, `collapse`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
 | `text-input` | Single or multi-line text entry. Attribute `secure` hides the text (for an API key). Requires `ui.text-input`. | `change`, `submit`, `focus`, `blur` |
 | `terminal` | A full terminal the shell draws (colors, cursor, scrollback, selection). The addon streams its program's output with `terminal_write` and writes the keys to the program. Requires `ui.text-input`. | `input` (keys as text), `resize` (`<columns>x<rows>`) |
 | `image` | An image: `path`, a file of the addon package, or `data`, encoded bytes in base64 provided by the addon (artwork), exactly one of the two. Optional `size` (1 to 400 points) makes it a square with rounded corners. | none |
@@ -584,6 +585,7 @@ the level the first spike needs.
 | `wave` | A line the shell shakes, wider and faster as `level` (0 to 1) rises, coloured green under 0.5, orange under 0.8, red above. Still with reduce motion. Decoration, hidden from accessibility: the addon shows the value as text. | none |
 | `icon` | A named symbol from the button icon set (`name`). Decoration, hidden from accessibility: the addon shows the value as text. | none |
 | `spacer` | Flexible empty space. | none |
+| `keep-open` | Draws nothing. While the shown page has one, the open panel does not close when the pointer leaves, the user clicks elsewhere or the Space changes (a full-screen app included); Escape still closes it. Not allowed in a wing. | none |
 | `wing` | One declared wing (`id`, from `[[wings]]`), drawn beside the notch where the user placed it; its `children` are laid out as a `row`. Only as a direct child of the root `column`, each `id` at most once; anywhere else, or with an undeclared `id`, the tree is refused. No `button`, `text-input` or `terminal` inside. | none: a click opens the addon's page |
 
 A shell draws the root `column` without its `wing` nodes as the page, under

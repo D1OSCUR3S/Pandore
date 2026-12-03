@@ -42,6 +42,7 @@ enum {
     PANDORE_METRIC_MEMORY = 2,
     PANDORE_METRIC_NETWORK = 4,
     PANDORE_METRIC_DISK = 8,
+    PANDORE_METRIC_PROCESSES = 16, /* read with metrics_processes */
 };
 
 typedef struct {
@@ -96,6 +97,13 @@ typedef struct {
      * Called only after a user action in the store. Returns at once. Null:
      * the store works from its cache only. */
     void (*fetch_start)(void *ctx, const uint8_t *url, size_t len, PandoreFetchSink *sink);
+    /* system.metrics kind `processes`. Writes a JSON list to `out`, one
+     * entry per process the shell can read: {name, cpu (share of the whole
+     * processor since the previous call, 0 to 1), memory (bytes), icon
+     * (optional, base64 PNG)}. The core
+     * keeps the top few. Returns false on failure. Null: a request for
+     * `processes` is a service error. */
+    bool (*metrics_processes)(void *ctx, PandoreBuf *out);
 } PandoreCallbacks;
 
 /*

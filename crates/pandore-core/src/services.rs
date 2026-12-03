@@ -34,6 +34,7 @@ pub enum MetricKind {
     Memory,
     Network,
     Disk,
+    Processes,
 }
 
 impl MetricKind {
@@ -43,6 +44,7 @@ impl MetricKind {
             "memory" => MetricKind::Memory,
             "network" => MetricKind::Network,
             "disk" => MetricKind::Disk,
+            "processes" => MetricKind::Processes,
             _ => return None,
         })
     }
@@ -67,8 +69,21 @@ pub struct NetworkSample {
     pub tx: u64,
 }
 
+/// One running process the shell can read.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProcessSample {
+    pub name: String,
+    /// Share of the whole processor since the previous sample, 0 to 1.
+    pub cpu: f64,
+    /// Bytes of memory the process uses.
+    pub memory: u64,
+    /// Its icon as a base64 PNG, when the shell has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
 /// One sample, one field per requested kind (W11).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct MetricsSample {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cpu: Option<CpuSample>,
@@ -78,6 +93,9 @@ pub struct MetricsSample {
     pub network: Option<NetworkSample>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub disk: Option<UsedTotal>,
+    /// The processes using the most processor and the most memory.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub processes: Option<Vec<ProcessSample>>,
 }
 
 /// `system.metrics`. Called on the addon's thread: it must return quickly.
