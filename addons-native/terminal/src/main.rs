@@ -54,6 +54,8 @@ struct Session {
     unseen: bool,
     /// The shell's working directory, as last seen: a restart starts there.
     cwd: Option<PathBuf>,
+    /// The shell starts once the panel's size is known.
+    waiting: bool,
 }
 
 impl Session {
@@ -72,6 +74,7 @@ impl Session {
             idle_since: None,
             unseen: false,
             cwd: None,
+            waiting: false,
         }
     }
 
@@ -116,6 +119,8 @@ struct State {
     current: u32,
     next_id: u32,
     size: (u16, u16),
+    /// Whether `size` came from the panel, not the default.
+    sized: bool,
     /// `None`: idle terminals stay open.
     idle_after: Option<Duration>,
     /// Closing the shown terminal, which runs a command, waits for the user
@@ -132,6 +137,7 @@ impl Default for State {
             current: 0,
             next_id: 1,
             size: (80, 24),
+            sized: false,
             idle_after: Some(DEFAULT_IDLE),
             confirm_close: false,
             font: None,
@@ -365,12 +371,27 @@ fn open_session(shared: &Shared, dir: Option<&Path>) {
     st.next_id += 1;
     st.current = id;
     let mut session = Session::new(id);
-    match spawn_shell(st.size, dir) {
+    session.cwd = dir.map(Path::to_path_buf);
+    // Started at the default size, the shell would draw its prompt for 80x24
+    // and again on the panel's resize: it waits for the real size. The
+    // session exists meanwhile, so the tree has the node that reports it.
+    if st.sized {
+        start_shell(shared, &mut session, st.size);
+    } else {
+        session.waiting = true;
+    }
+    st.sessions.push(session);
+}
+
+/// Starts the session's shell in its folder, at this size.
+fn start_shell(shared: &Shared, session: &mut Session, size: (u16, u16)) {
+    session.waiting = false;
+    match spawn_shell(size, session.cwd.as_deref()) {
         Ok((master, child)) => match master.try_clone() {
             Ok(reader) => {
                 session.master = Some(master);
                 session.child = Some(child);
-                read_output(shared.clone(), id, reader);
+                read_output(shared.clone(), session.id, reader);
             }
             Err(_) => session.failed = true,
         },
@@ -379,7 +400,6 @@ fn open_session(shared: &Shared, dir: Option<&Path>) {
             session.failed = true;
         }
     }
-    st.sessions.push(session);
 }
 
 /// Moves the shell's output into its session until the shell ends or the
@@ -619,9 +639,12 @@ fn main() {
                 if let Some(size) = event["value"].as_str().and_then(parse_size) {
                     let mut st = shared.lock().unwrap();
                     st.size = size;
+                    st.sized = true;
                     // Every terminal has the same size in the panel.
-                    for s in &st.sessions {
-                        if let Some(m) = s.master.as_ref() {
+                    for s in &mut st.sessions {
+                        if s.waiting {
+                            start_shell(&shared, s, size);
+                        } else if let Some(m) = s.master.as_ref() {
                             set_size(m, size);
                         }
                     }
@@ -839,6 +862,23 @@ mod tests {
         assert!(!tree(&st).to_string().contains("font"));
         st.font = Some("MesloLGS NF".into());
         assert!(tree(&st).to_string().contains(r#""font":"MesloLGS NF""#));
+    }
+
+    #[test]
+    fn a_shell_waits_for_the_panel_size() {
+        let shared: Shared = Arc::default();
+        open_session(&shared, None);
+        {
+            let st = shared.lock().unwrap();
+            let s = &st.sessions[0];
+            assert!(s.waiting && s.child.is_none() && !s.failed);
+        }
+        // Once the size is known, a new terminal starts at once.
+        shared.lock().unwrap().sized = true;
+        open_session(&shared, None);
+        let mut st = shared.lock().unwrap();
+        assert!(!st.sessions[1].waiting && st.sessions[1].child.is_some());
+        st.sessions[1].kill();
     }
 
     #[test]

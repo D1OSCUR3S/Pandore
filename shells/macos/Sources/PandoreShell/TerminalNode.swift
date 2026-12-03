@@ -73,7 +73,9 @@ final class Terminals {
 
         init(node: String) {
             self.node = node
-            view = TerminalView(frame: CGRect(x: 0, y: 0, width: 520, height: Self.maxHeight), font: Self.systemFont)
+            // Narrower than any panel, so the first layout always changes the
+            // size and reports it: the addon starts the shell on that report.
+            view = TerminalView(frame: CGRect(x: 0, y: 0, width: 40, height: Self.maxHeight), font: Self.systemFont)
             view.nativeBackgroundColor = .black
             view.nativeForegroundColor = NSColor(Color.bone)
             view.terminalDelegate = self
