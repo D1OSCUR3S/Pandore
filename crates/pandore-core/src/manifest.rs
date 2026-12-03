@@ -660,6 +660,7 @@ impl<'a> Fields<'a> {
             let kind = match f.string(c, "kind", true).as_deref() {
                 Some("toggle") => Some(SettingKind::Toggle),
                 Some("text") => Some(SettingKind::Text),
+                Some("font") => Some(SettingKind::Font),
                 Some("number") => f.number_kind(c),
                 Some("choice") => f.choice_kind(c),
                 Some(_) => c.none(issue(

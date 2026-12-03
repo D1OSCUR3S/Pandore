@@ -50,8 +50,8 @@ struct NodeView: View {
             }
         case let .textInput(input):
             TextInputView(input: input, cx: cx).id(input.id)
-        case let .terminal(id):
-            TerminalNode(addon: cx.addonID, node: id, send: cx.send)
+        case let .terminal(id, font):
+            TerminalNode(addon: cx.addonID, node: id, font: font, send: cx.send)
         case let .image(path, data, size):
             ImageNode(path: path, data: data, size: size.map { CGFloat($0) }, cx: cx)
         case let .visualizer(active):

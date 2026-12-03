@@ -234,6 +234,7 @@ private struct SettingRow: View {
         case "choice": "list.bullet"
         case "number": "slider.horizontal.3"
         case "text": "character.cursor.ibeam"
+        case "font": "textformat"
         default: "gearshape"
         }
     }
@@ -259,6 +260,8 @@ private struct SettingRow: View {
             Text(verbatim: n.formatted(.number.precision(.fractionLength(0...2))))
                 .monospacedDigit()
                 .frame(minWidth: 32, alignment: .trailing)
+        case let ("font", .text(current)):
+            Dropdown(options: fontOptions(current), selection: Binding(get: { current }, set: { set(.text($0)) }))
         case let ("text", .text(t)):
             TextField(text: Binding(get: { t }, set: { draft = .text($0) })) { EmptyView() }
                 .textFieldStyle(.roundedBorder)
@@ -267,6 +270,17 @@ private struct SettingRow: View {
         default:
             Text(verbatim: "-").foregroundStyle(.secondary)
         }
+    }
+
+    /// The shell's own font, then the monospaced families installed, and the
+    /// current one when it is no longer installed.
+    private func fontOptions(_ current: String) -> [DropdownOption<String>] {
+        var families = Set((NSFontManager.shared.availableFontNames(with: .fixedPitchFontMask) ?? [])
+            .compactMap { NSFont(name: $0, size: 12)?.familyName })
+        if !current.isEmpty { families.insert(current) }
+        return [DropdownOption(value: "", title: L.text("shell.addons.setting.system-font"))]
+            + families.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .enumerated().map { DropdownOption(value: $1, title: $1, startsGroup: $0 == 0) }
     }
 }
 

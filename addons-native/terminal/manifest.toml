@@ -24,8 +24,19 @@ resources = "locales"
 [[settings]]
 id = "idle-close"
 title = "settings.idle-close"
-kind = "number"
-min = 0
-max = 10
-step = 1
-default = 1
+kind = "choice"
+default = "10"
+options = [
+  { value = "0", title = "settings.idle-close.never" },
+  { value = "1", title = "settings.idle-close.1" },
+  { value = "5", title = "settings.idle-close.5" },
+  { value = "10", title = "settings.idle-close.10" },
+  { value = "30", title = "settings.idle-close.30" },
+  { value = "60", title = "settings.idle-close.60" },
+]
+
+[[settings]]
+id = "font"
+title = "settings.font"
+kind = "font"
+default = ""

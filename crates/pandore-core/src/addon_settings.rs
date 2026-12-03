@@ -30,6 +30,9 @@ pub enum SettingKind {
         step: Option<Number>,
     },
     Text,
+    /// An installed font family, picked by the shell from those on the
+    /// machine; empty for the shell's own font.
+    Font,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -66,7 +69,9 @@ impl SettingDecl {
                 });
                 x >= lo && x <= hi && on_step
             }
-            (SettingKind::Text, Value::String(s)) => s.chars().count() <= MAX_TEXT_CHARS,
+            (SettingKind::Text | SettingKind::Font, Value::String(s)) => {
+                s.chars().count() <= MAX_TEXT_CHARS
+            }
             _ => false,
         }
     }
@@ -142,6 +147,11 @@ mod tests {
         };
         assert!(text.accepts(&json!("x")));
         assert!(!text.accepts(&json!("x".repeat(MAX_TEXT_CHARS + 1))));
+        let font = SettingDecl {
+            kind: SettingKind::Font,
+            ..text
+        };
+        assert!(font.accepts(&json!("Menlo")) && !font.accepts(&json!(12)));
     }
 
     #[test]

@@ -155,9 +155,13 @@ pub enum Node {
     },
     /// A terminal the shell draws: the addon streams what its program writes
     /// (`terminal_write`) and gets keys (`input`) and the size (`resize`).
-    /// Requires `ui.text-input`.
+    /// Requires `ui.text-input`. `font` names the font family to draw it
+    /// with; the shell's own monospaced font when absent, empty or not
+    /// installed.
     Terminal {
         id: String,
+        #[serde(default)]
+        font: Option<String>,
     },
     /// An image: a file of the addon package (`path`), or encoded bytes the
     /// addon provides in base64 (`data`, for artwork). Exactly one of the two.
@@ -241,6 +245,7 @@ pub enum ShellNode {
     },
     Terminal {
         id: String,
+        font: Option<String>,
     },
     Image {
         path: Option<String>,
@@ -492,11 +497,19 @@ fn resolve_node(
                 secure: *secure,
             }
         }
-        Node::Terminal { id: i } => {
+        Node::Terminal { id: i, font } => {
             if !cx.text_input_available {
                 return Err(UserMessage::new("tree.error.text-input-not-available"));
             }
-            ShellNode::Terminal { id: id(i)? }
+            ShellNode::Terminal {
+                id: id(i)?,
+                font: font
+                    .as_ref()
+                    .map(|f| checked(f, cx))
+                    .transpose()?
+                    .filter(|f| !f.is_empty())
+                    .cloned(),
+            }
         }
         Node::Image { path, data, size } => {
             if path.is_some() == data.is_some()
@@ -573,7 +586,7 @@ impl ShellNode {
             ShellNode::Pressable { id, child, .. } => id == wanted || child.has_id(wanted),
             ShellNode::Button { id, .. }
             | ShellNode::TextInput { id, .. }
-            | ShellNode::Terminal { id } => id == wanted,
+            | ShellNode::Terminal { id, .. } => id == wanted,
             _ => false,
         }
     }
@@ -710,7 +723,24 @@ mod tests {
         let s = strings();
         let t = parse(r#"{"type":"terminal","id":"term"}"#);
         let out = resolve(&t, &cx(&s, true)).unwrap();
-        assert_eq!(out, ShellNode::Terminal { id: "term".into() });
+        assert_eq!(
+            out,
+            ShellNode::Terminal {
+                id: "term".into(),
+                font: None
+            }
+        );
+        // A font is passed on; an empty one is none.
+        let f = parse(r#"{"type":"terminal","id":"term","font":"Menlo"}"#);
+        assert!(matches!(
+            resolve(&f, &cx(&s, true)).unwrap(),
+            ShellNode::Terminal { font: Some(f), .. } if f == "Menlo"
+        ));
+        let empty = parse(r#"{"type":"terminal","id":"term","font":""}"#);
+        assert!(matches!(
+            resolve(&empty, &cx(&s, true)).unwrap(),
+            ShellNode::Terminal { font: None, .. }
+        ));
         assert!(out.has_id("term"));
         assert_eq!(
             resolve(&t, &cx(&s, false)).unwrap_err().key,

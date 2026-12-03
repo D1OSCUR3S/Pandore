@@ -156,7 +156,7 @@ A setting entry (`[[settings]]`) has these fields:
 |---|---|---|---|
 | `id` | yes | Name the addon reads the value by. | Lowercase letters, digits and `-`, 1 to 64 characters, unique in the list. |
 | `title` | yes | Localized string key shown beside the control. | The key must exist in the default locale. |
-| `kind` | yes | `toggle` (boolean), `choice` (one of `options`), `number` (between `min` and `max`, on `step` when given) or `text` (at most 1024 characters). | One of the four values. Fields of another kind are unknown fields. |
+| `kind` | yes | `toggle` (boolean), `choice` (one of `options`), `number` (between `min` and `max`, on `step` when given), `text` (at most 1024 characters) or `font` (an installed font family, at most 1024 characters, picked from a menu of the monospaced families on the machine; empty for the shell's own font). | One of the five values. Fields of another kind are unknown fields. |
 | `default` | yes | Value used until the user changes it, and when a stored value no longer fits. | Must fit the kind: a boolean, an option `value`, a number in range, or a string. |
 | `options` | `choice` only, then yes | `{ value, title }` entries. `title` is a string key. | At least one, values unique, every `title` key in the default locale. |
 | `min`, `max` | `number` only, then yes | Bounds, inclusive. | Numbers, `min` below `max`. |
@@ -578,7 +578,7 @@ the level the first spike needs.
 | `text` | A run of text. Style limited to: size step (small, normal, large), weight (normal, bold), monospace or not, color from a small named palette. `marquee`: one line that scrolls sideways when too long. | none |
 | `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`, `restart`, `forward`, `volume`, `volume-mute`, `brightness`, `expand`, `collapse`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |
 | `text-input` | Single or multi-line text entry. Attribute `secure` hides the text (for an API key). Requires `ui.text-input`. | `change`, `submit`, `focus`, `blur` |
-| `terminal` | A full terminal the shell draws (colors, cursor, scrollback, selection). The addon streams its program's output with `terminal_write` and writes the keys to the program. Requires `ui.text-input`. | `input` (keys as text), `resize` (`<columns>x<rows>`) |
+| `terminal` | A full terminal the shell draws (colors, cursor, scrollback, selection). The addon streams its program's output with `terminal_write` and writes the keys to the program. `font` (optional) names an installed font family to draw it with; absent, empty or not installed, the shell's own monospaced font. Requires `ui.text-input`. | `input` (keys as text), `resize` (`<columns>x<rows>`), `shortcut` (`new`, `close`, `previous` or `next`, from Command-T, Command-W, Command-Shift-[ and Command-Shift-]) |
 | `image` | An image: `path`, a file of the addon package, or `data`, encoded bytes in base64 provided by the addon (artwork), exactly one of the two. Optional `size` (1 to 400 points) makes it a square with rounded corners. | none |
 | `visualizer` | A few bars the shell animates while `active` is true (music playing). Decoration, not an audio level. | none |
 | `meter` | A value between 0 and 1 (progress, load). | none |

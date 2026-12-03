@@ -48,7 +48,8 @@ final class Terminals {
         /// The terminal's real height: the program always gets this many
         /// rows. The panel shows only the top rows in use (`height`).
         static let maxHeight: CGFloat = 320
-        private static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        private static let fontSize: CGFloat = 12
+        private static let systemFont = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
 
         @ObservationIgnored let view: TerminalView
         @ObservationIgnored private let node: String
@@ -56,17 +57,25 @@ final class Terminals {
         @ObservationIgnored var send: ((WidgetEvent) -> Void)?
         /// The last size SwiftTerm reported, as `<columns>x<rows>`.
         @ObservationIgnored private var size: String?
+        /// The font family the addon asked for, as last applied.
+        @ObservationIgnored private var fontName: String?
         /// Height of one row, as SwiftTerm computes it for the font (ascent,
         /// descent and leading, rounded up).
-        private static let rowHeight = ceil(CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font))
+        @ObservationIgnored private var rowHeight = Entry.rowHeight(of: Entry.systemFont)
+
+        private static func rowHeight(of font: NSFont) -> CGFloat {
+            ceil(CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font))
+        }
         @ObservationIgnored private var fitQueued = false
         /// How much of the terminal the node shows, from the top: the rows in
         /// use, at least a few. Starts at the fewest.
-        private(set) var height = CGFloat(TerminalRows.minRows) * Entry.rowHeight
+        private(set) var height = CGFloat(TerminalRows.minRows) * Entry.rowHeight(of: Entry.systemFont)
 
         init(node: String) {
             self.node = node
-            view = TerminalView(frame: CGRect(x: 0, y: 0, width: 520, height: Self.maxHeight), font: Self.font)
+            // Narrower than any panel, so the first layout always changes the
+            // size and reports it: the addon starts the shell on that report.
+            view = TerminalView(frame: CGRect(x: 0, y: 0, width: 40, height: Self.maxHeight), font: Self.systemFont)
             view.nativeBackgroundColor = .black
             view.nativeForegroundColor = NSColor(Color.bone)
             view.terminalDelegate = self
@@ -83,6 +92,27 @@ final class Terminals {
         }
 
         func rangeChanged(source: TerminalView, startY: Int, endY: Int) { queueFit() }
+
+        /// Draws with this font family (a full or PostScript name works too),
+        /// or the system's monospaced font when nil or not installed, as a
+        /// Nerd Font is needed for the icons of some prompts.
+        func use(fontNamed name: String?) {
+            guard name != fontName else { return }
+            fontName = name
+            let font = name.flatMap {
+                NSFont(name: $0, size: Self.fontSize)
+                    ?? NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: Self.fontSize)
+            } ?? Self.systemFont
+            view.font = font
+            rowHeight = Self.rowHeight(of: font)
+            queueFit()
+        }
+
+        /// A tab shortcut typed in this terminal, for the addon: `new`,
+        /// `close`, `previous` or `next`.
+        func shortcut(_ action: String) {
+            send?(WidgetEvent(node: node, kind: .shortcut, value: action))
+        }
 
         /// The size again, for a node drawn anew (a new sender). Before the
         /// first layout there is none; the layout reports it.
@@ -109,8 +139,8 @@ final class Terminals {
             let rows = TerminalRows.needed(rows: state.dimensions.rows,
                                            thumb: Double(view.scrollThumbsize),
                                            lastUsedRow: max(state.cursor.row, lastText),
-                                           maxRows: Int(Self.maxHeight / Self.rowHeight))
-            let wanted = min(CGFloat(rows) * Self.rowHeight, Self.maxHeight)
+                                           maxRows: Int(Self.maxHeight / rowHeight))
+            let wanted = min(CGFloat(rows) * rowHeight, Self.maxHeight)
             if abs(wanted - height) > 0.5 { height = wanted }
         }
 
@@ -129,13 +159,14 @@ final class Terminals {
 struct TerminalNode: View {
     let addon: String
     let node: String
+    let font: String?
     let send: (WidgetEvent) -> Void
 
     var body: some View {
         let entry = Terminals.shared.entry(addon: addon, node: node)
         // One host per node: switching tabs must show (and type into) the
         // other terminal's view, not update the one already there.
-        TerminalHost(entry: entry, send: send)
+        TerminalHost(entry: entry, font: font, send: send)
             .id("\(addon)\n\(node)")
             .frame(height: entry.height)
     }
@@ -143,32 +174,39 @@ struct TerminalNode: View {
 
 private struct TerminalHost: NSViewRepresentable {
     let entry: Terminals.Entry
+    let font: String?
     let send: (WidgetEvent) -> Void
 
     func makeNSView(context: Context) -> TopClip {
         entry.send = send
+        entry.use(fontNamed: font)
         entry.announceSize()
         let view = entry.view
         DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
-        return TopClip(child: view, childHeight: Terminals.Entry.maxHeight)
+        return TopClip(child: view, childHeight: Terminals.Entry.maxHeight) { [entry] in entry.shortcut($0) }
     }
 
     func updateNSView(_ view: TopClip, context: Context) {
         entry.send = send
+        entry.use(fontNamed: font)
     }
 }
 
 /// Holds a terminal of a fixed height at its top and shows only what fits.
-/// It also gives the terminal Command-C, Command-V and Command-A: Pandore runs
-/// without a menu bar, where these shortcuts would otherwise come from, and
-/// AppKit offers a shortcut to this view before the terminal inside it.
+/// It also gives the terminal Command-C, Command-V, Command-A and Command-K,
+/// and turns Command-T, Command-W, Command-Shift-[ and Command-Shift-] into
+/// `shortcut` events for the addon's tabs: Pandore runs without a menu bar,
+/// where these shortcuts would otherwise come from, and AppKit offers a
+/// shortcut to this view before the terminal inside it.
 final class TopClip: NSView {
     private let child: TerminalView
     private let childHeight: CGFloat
+    private let onShortcut: (String) -> Void
 
-    init(child: TerminalView, childHeight: CGFloat) {
+    init(child: TerminalView, childHeight: CGFloat, onShortcut: @escaping (String) -> Void) {
         self.child = child
         self.childHeight = childHeight
+        self.onShortcut = onShortcut
         super.init(frame: .zero)
         clipsToBounds = true
         addSubview(child)
@@ -180,13 +218,24 @@ final class TopClip: NSView {
     override var isFlipped: Bool { true }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         guard event.type == .keyDown, window?.firstResponder === child,
-              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+              flags == .command || flags == [.command, .shift]
         else { return super.performKeyEquivalent(with: event) }
-        switch event.charactersIgnoringModifiers {
-        case "c": child.copy(self)
-        case "v": child.paste(self)
-        case "a": child.selectAll(self)
+        // Shift stays in these characters: Command-Shift-[ reads `{`.
+        switch (flags.contains(.shift), event.charactersIgnoringModifiers) {
+        case (false, "c"): child.copy(self)
+        case (false, "v"): child.paste(self)
+        case (false, "a"): child.selectAll(self)
+        // Clear, as in Terminal: the history goes, and Control-L has the
+        // program redraw its screen from the top.
+        case (false, "k"):
+            child.clearScrollback()
+            child.send(txt: "\u{0C}")
+        case (false, "t"): onShortcut("new")
+        case (false, "w"): onShortcut("close")
+        case (true, "{"), (true, "["): onShortcut("previous")
+        case (true, "}"), (true, "]"): onShortcut("next")
         default: return super.performKeyEquivalent(with: event)
         }
         return true
