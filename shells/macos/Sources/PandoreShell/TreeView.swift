@@ -282,16 +282,16 @@ extension EnvironmentValues {
     @Entry var onScreen = true
 }
 
-/// A `text` with `marquee`: one line; when too long it waits once, then
-/// scrolls left without stopping, a second copy coming in from the right
-/// after a gap of half its width. Edges fade while it scrolls. Still with
-/// Reduce Motion, cut with an ellipsis instead.
+/// A `text` with `marquee`: one line; when too long it comes in from the
+/// right edge and scrolls left without stopping, each next copy coming in
+/// after a gap of half the visible width. Edges fade. Still with Reduce
+/// Motion, cut with an ellipsis instead.
 private struct MarqueeText: View {
     let text: String
     let font: Font
     let color: Color
     @State private var natural: CGFloat = 0
-    /// When the wait before the first pass began: shown, or the text changed.
+    /// When the first copy came in: shown, or the text changed.
     @State private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.onScreen) private var onScreen
@@ -300,7 +300,6 @@ private struct MarqueeText: View {
 
     private static let gap: CGFloat = 36
     private static let speed: CGFloat = 30 // points per second
-    private static let wait = 2.0 // seconds still before the first pass
 
     private var line: some View {
         Text(verbatim: text).font(font).foregroundStyle(color).lineLimit(1)
@@ -315,20 +314,26 @@ private struct MarqueeText: View {
                     let moves = natural > g.size.width + 0.5 && !reduceMotion
                     if moves {
                         TimelineView(.animation(minimumInterval: 1 / 30, paused: !onScreen)) { tl in
-                            let gap = max(Self.gap, g.size.width / 2)
-                            let moved = CGFloat(max(0, tl.date.timeIntervalSince(start) - Self.wait)) * Self.speed
-                            let shift = moved.truncatingRemainder(dividingBy: natural + gap)
-                            // The leading edge fades in only once the line moves,
-                            // so the first letter stays whole at rest.
-                            let lead = min(1, moved / max(1, g.size.width * 0.06))
-                            HStack(spacing: gap) { measured; line.accessibilityHidden(true) }
-                                .offset(x: -shift)
-                                .frame(width: g.size.width, alignment: .leading)
-                                .clipped()
-                                .mask(LinearGradient(stops: [.init(color: .black.opacity(1 - lead), location: 0),
-                                                             .init(color: .black, location: 0.06),
-                                                             .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
-                                                     startPoint: .leading, endPoint: .trailing))
+                            let width = g.size.width
+                            let cycle = natural + max(Self.gap, width / 2)
+                            let moved = CGFloat(tl.date.timeIntervalSince(start)) * Self.speed
+                            // Copy k came in at the right edge after k cycles; only
+                            // those still on screen are drawn, none before the first.
+                            let first = max(0, Int(((moved - width - natural) / cycle).rounded(.up)))
+                            let last = max(first, Int((moved / cycle).rounded(.down)))
+                            ZStack(alignment: .leading) {
+                                measured.opacity(0)
+                                ForEach(first...last, id: \.self) { k in
+                                    line.fixedSize().offset(x: width + CGFloat(k) * cycle - moved)
+                                }
+                            }
+                            .frame(width: width, alignment: .leading)
+                            .clipped()
+                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
+                                                         .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
+                                                 startPoint: .leading, endPoint: .trailing))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(verbatim: text))
                         }
                     } else {
                         ZStack(alignment: .leading) {
