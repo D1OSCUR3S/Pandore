@@ -181,6 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.delegate = self
             // Opens in the current space, over a full screen app too, not back on the desktop.
             w.collectionBehavior.formUnion([.moveToActiveSpace, .fullScreenAuxiliary])
+            // SwiftUI sizes the window only at its first layout, after the
+            // centering below: size it now so the first opening is centered too.
+            if let v = w.contentView { w.setContentSize(v.fittingSize) }
             settingsWindow = w
         }
         let w = settingsWindow!
