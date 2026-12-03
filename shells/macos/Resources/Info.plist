@@ -29,6 +29,8 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>A native addon you enabled, such as Apple Calendar, shows your upcoming events in the notch.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright D1OSCUR3S. MIT license.</string>
 </dict>
