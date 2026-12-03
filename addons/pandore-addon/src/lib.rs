@@ -142,6 +142,17 @@ pub fn scroll(child: Node) -> Node {
     with("scroll", &[("child", child.0)])
 }
 
+/// `child` as one area the user can click: a `press` event with `id`. The
+/// child may hold buttons, not a field, terminal or other pressable.
+pub fn pressable(id: &str, child: Node) -> Node {
+    with("pressable", &[("id", id.into()), ("child", child.0)])
+}
+
+/// A named symbol from the button icon set, decoration only.
+pub fn symbol(name: &str) -> Node {
+    with("icon", &[("name", name.into())])
+}
+
 pub fn text(label: Value) -> Node {
     with("text", &[("text", label)])
 }
@@ -193,6 +204,12 @@ pub fn spacer() -> Node {
     with("spacer", &[])
 }
 
+/// Draws nothing. While the shown page has one, the open panel stays open
+/// when the pointer leaves or the user clicks elsewhere.
+pub fn keep_open() -> Node {
+    with("keep-open", &[])
+}
+
 /// Wing `id`, declared in the manifest, shown beside the notch where the
 /// user placed it. Only as a direct child of the root `column`, each `id`
 /// once. Its children send no events.
@@ -223,9 +240,14 @@ impl Node {
         self.set("marquee", true.into())
     }
     /// A button's named icon: `play`, `pause`, `previous`, `next`, `add`,
-    /// `back`, `forward`, `copy`, `delete`, `pin`, `unpin` or `restart`.
+    /// `back`, `forward`, `copy`, `delete`, `pin`, `unpin`, `restart`,
+    /// `expand` or `collapse`.
     pub fn icon(self, name: &str) -> Node {
         self.set("icon", name.into())
+    }
+    /// A `pressable` drawn as the chosen one.
+    pub fn selected(self) -> Node {
+        self.set("selected", true.into())
     }
     pub fn multiline(self) -> Node {
         self.set("multiline", true.into())

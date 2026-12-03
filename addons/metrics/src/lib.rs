@@ -1,16 +1,38 @@
 //! Metrics: processor and memory load from `system.metrics`, sampled by a
-//! base API timer. Page: the icon and the percentage, above a line that
-//! shakes harder as the load rises. Wings: a ring gauge for each load at or
-//! above the `alert` setting. Settings: the refresh interval and that threshold.
+//! base API timer. Page: a gauge card per load, each the icon and the
+//! percentage above a line that shakes harder as the load rises, and a
+//! chevron. A click on a card shows it alone with the processes using the
+//! most of it below, with their icons; a second click shows both again.
+//! While a gauge is open, a pin left of its name keeps the panel open, to
+//! watch the processes while using another app. Wings: a ring gauge for each load at or above the `alert` setting.
+//! Settings: the refresh interval and that threshold.
 
 use pandore_addon::*;
 
 const TICK: u32 = 1;
+/// Processes listed under the selected gauge.
+const TOP: usize = 5;
+
+struct Process {
+    name: String,
+    /// Share of the whole processor, 0 to 1.
+    cpu: f64,
+    /// Bytes.
+    memory: u64,
+    /// Base64 PNG from the shell.
+    icon: Option<String>,
+}
 
 struct Metrics {
     cpu: f64,
     memory: f64,
     error: Option<&'static str>,
+    /// The gauge the user clicked, shown first with its top processes.
+    selected: Option<Gauge>,
+    processes: Vec<Process>,
+    processes_error: Option<&'static str>,
+    /// The panel stays open while a gauge is open and this is set.
+    keep_open: bool,
     interval_s: u32,
     /// Load from which a wing shows, 0 to 1.
     alert: f64,
@@ -23,6 +45,10 @@ impl Default for Metrics {
             cpu: 0.0,
             memory: 0.0,
             error: None,
+            selected: None,
+            processes: Vec::new(),
+            processes_error: None,
+            keep_open: false,
             interval_s: 2,
             alert: 0.8,
         }
@@ -50,6 +76,59 @@ impl Metrics {
             Err(code::NOT_PROVIDED) => self.error = Some("metrics.error.unavailable"),
             Err(_) => self.error = Some("metrics.error.read"),
         }
+        // Apart, so that a shell without process data still shows the loads.
+        self.processes.clear();
+        self.processes_error = None;
+        if self.selected.is_none() {
+            return;
+        }
+        match metrics_read(&["processes"]) {
+            Ok(v) => {
+                self.processes = v["processes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|p| Process {
+                        name: p["name"].as_str().unwrap_or("?").to_string(),
+                        cpu: p["cpu"].as_f64().unwrap_or(0.0),
+                        memory: p["memory"].as_u64().unwrap_or(0),
+                        icon: p["icon"].as_str().map(str::to_string),
+                    })
+                    .collect()
+            }
+            Err(_) => self.processes_error = Some("metrics.processes.unavailable"),
+        }
+    }
+
+    /// The selected gauge's top processes, largest first.
+    fn top(&self, g: Gauge) -> Vec<Node> {
+        if let Some(k) = self.processes_error {
+            return vec![text(key(k)).size("small").color("secondary")];
+        }
+        let mut list: Vec<&Process> = self.processes.iter().collect();
+        match g {
+            Gauge::Cpu => list.sort_by(|a, b| b.cpu.total_cmp(&a.cpu)),
+            Gauge::Memory => list.sort_by_key(|p| std::cmp::Reverse(p.memory)),
+        }
+        list.iter()
+            .take(TOP)
+            .map(|p| {
+                let amount = match g {
+                    Gauge::Cpu => percent(p.cpu),
+                    Gauge::Memory => bytes(p.memory),
+                };
+                let mut line = Vec::with_capacity(4);
+                if let Some(icon) = &p.icon {
+                    line.push(image_data(icon, 16.0));
+                }
+                line.extend([
+                    text(value(&p.name)).size("small").marquee(),
+                    spacer(),
+                    text(value(&amount)).size("small").color("secondary"),
+                ]);
+                row(line)
+            })
+            .collect()
     }
 }
 
@@ -69,6 +148,25 @@ impl Addon for Metrics {
                 }
             }
             Event::Timer { timer: TICK } => self.sample(),
+            Event::Widget {
+                node,
+                kind: Kind::Press,
+                ..
+            } => {
+                let g = match node.as_str() {
+                    "show-cpu" => Gauge::Cpu,
+                    "show-memory" => Gauge::Memory,
+                    "keep-open" => {
+                        self.keep_open = !self.keep_open;
+                        return;
+                    }
+                    _ => return,
+                };
+                self.selected = (self.selected != Some(g)).then_some(g);
+                // Closing the gauge lets the panel close again.
+                self.keep_open &= self.selected.is_some();
+                self.sample();
+            }
             _ => {}
         }
     }
@@ -83,8 +181,25 @@ impl Addon for Metrics {
                 body.push(wing(id, vec![ring(g, load, 20.0)]));
             }
         }
-        body.push(gauge(Gauge::Cpu, "metrics.cpu", self.cpu));
-        body.push(gauge(Gauge::Memory, "metrics.memory", self.memory));
+        // An open gauge shows alone, its processes under it.
+        for (g, id, label, load) in [
+            (Gauge::Cpu, "show-cpu", "metrics.cpu", self.cpu),
+            (Gauge::Memory, "show-memory", "metrics.memory", self.memory),
+        ] {
+            if self.selected.is_some_and(|s| s != g) {
+                continue;
+            }
+            let open = self.selected == Some(g);
+            let pin = open.then_some(self.keep_open);
+            let card = pressable(id, gauge(g, label, load, pin));
+            body.push(if open { card.selected() } else { card });
+            if open {
+                body.extend(self.top(g));
+                if self.keep_open {
+                    body.push(keep_open());
+                }
+            }
+        }
         if let Some(k) = self.error {
             body.push(text(key(k)).color("error"));
         }
@@ -92,7 +207,7 @@ impl Addon for Metrics {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Gauge {
     Cpu,
     Memory,
@@ -106,6 +221,28 @@ fn clamp(load: f64) -> f64 {
     }
 }
 
+/// `0.034` as `3.4%`, `0.27` as `27%`.
+fn percent(share: f64) -> String {
+    let p = clamp(share) * 100.0;
+    if p < 10.0 {
+        format!("{p:.1}%")
+    } else {
+        format!("{p:.0}%")
+    }
+}
+
+/// Bytes in MB under a GB, in GB with one decimal above (1024 based, like
+/// Activity Monitor).
+fn bytes(b: u64) -> String {
+    const MB: f64 = 1024.0 * 1024.0;
+    let mb = b as f64 / MB;
+    if mb < 1024.0 {
+        format!("{mb:.0} MB")
+    } else {
+        format!("{:.1} GB", mb / 1024.0)
+    }
+}
+
 /// Green under 50 %, orange under 80 %, red above.
 fn load_color(load: f64) -> &'static str {
     match load {
@@ -116,24 +253,35 @@ fn load_color(load: f64) -> &'static str {
 }
 
 /// The icon and the percentage, the name on the right for VoiceOver and
-/// sighted users alike, then the shaking line.
-fn gauge(g: Gauge, label: &str, load: f64) -> Node {
+/// sighted users alike, a chevron that says the card opens, then the
+/// shaking line. `pin`, set only while open, is whether the panel is kept
+/// open: its button shows left of the name.
+fn gauge(g: Gauge, label: &str, load: f64, pin: Option<bool>) -> Node {
     let l = clamp(load);
     let icon = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g {STROKE}>{}</g></svg>"#,
         outline(g)
     );
-    column(vec![
-        row(vec![
-            image_data(&base64(icon.as_bytes()), 22.0),
-            text(value(&format!("{}%", (l * 100.0).round())))
-                .size("large")
-                .bold(),
-            spacer(),
-            text(key(label)).size("small").color("secondary"),
-        ]),
-        wave(l),
-    ])
+    let mut head = vec![
+        image_data(&base64(icon.as_bytes()), 22.0),
+        text(value(&format!("{}%", (l * 100.0).round())))
+            .size("large")
+            .bold(),
+        spacer(),
+    ];
+    if let Some(kept) = pin {
+        let (icon, label) = if kept {
+            ("unpin", "metrics.keep-open.off")
+        } else {
+            ("pin", "metrics.keep-open.on")
+        };
+        head.push(button("keep-open", key(label)).icon(icon));
+    }
+    head.extend([
+        text(key(label)).size("small").color("secondary"),
+        symbol(if pin.is_some() { "collapse" } else { "expand" }),
+    ]);
+    column(vec![row(head), wave(l)])
 }
 
 fn ring(g: Gauge, load: f64, size: f64) -> Node {
@@ -191,6 +339,15 @@ fn base64(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn amounts_read_like_activity_monitor() {
+        assert_eq!(super::percent(0.034), "3.4%");
+        assert_eq!(super::percent(0.27), "27%");
+        assert_eq!(super::percent(f64::NAN), "0.0%");
+        assert_eq!(super::bytes(300 * 1024 * 1024), "300 MB");
+        assert_eq!(super::bytes(1536 * 1024 * 1024), "1.5 GB");
+    }
+
     #[test]
     fn base64_matches_rfc_4648() {
         for (i, o) in [

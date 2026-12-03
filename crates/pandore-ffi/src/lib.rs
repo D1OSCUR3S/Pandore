@@ -18,7 +18,8 @@ use pandore_core::capabilities::{Arch, Os};
 use pandore_core::services::{BinaryInspection, BinaryInspector};
 use pandore_core::services::{
     Clipboard, CpuSample, FetchSink, Fetcher, HttpRequest, HttpSink, HttpTransport, MetricKind,
-    MetricsSample, MetricsSource, NetworkSample, SecretStore, ServiceError, Services, UsedTotal,
+    MetricsSample, MetricsSource, NetworkSample, ProcessSample, SecretStore, ServiceError,
+    Services, UsedTotal,
 };
 use pandore_core::{Core, Platform, Settings};
 use pandore_native::{NativeRuntime, NativeSettings};
@@ -34,6 +35,7 @@ const METRIC_CPU: u32 = 1;
 const METRIC_MEMORY: u32 = 2;
 const METRIC_NETWORK: u32 = 4;
 const METRIC_DISK: u32 = 8;
+const METRIC_PROCESSES: u32 = 16;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -68,6 +70,7 @@ type SecretSet =
     extern "C" fn(*mut c_void, *const u8, usize, *const u8, usize, *const u8, usize) -> bool;
 type SecretDelete = extern "C" fn(*mut c_void, *const u8, usize, *const u8, usize) -> i32;
 type MetricsSampleFn = extern "C" fn(*mut c_void, u32, *mut PandoreMetrics) -> bool;
+type MetricsProcessesFn = extern "C" fn(*mut c_void, *mut PandoreBuf) -> bool;
 type HttpStart = extern "C" fn(*mut c_void, *const u8, usize, *mut PandoreHttpSink);
 type InspectBinary = extern "C" fn(*mut c_void, *const u8, usize, *mut PandoreBuf) -> bool;
 type FetchStart = extern "C" fn(*mut c_void, *const u8, usize, *mut PandoreFetchSink);
@@ -87,6 +90,8 @@ pub struct PandoreCallbacks {
     pub inspect_binary: Option<InspectBinary>,
     /// Addon sources: GET as bytes, following redirects to https only.
     pub fetch_start: Option<FetchStart>,
+    /// `system.metrics` kind `processes`: a JSON list of processes.
+    pub metrics_processes: Option<MetricsProcessesFn>,
 }
 
 /// The callbacks with a context the shell promises is usable from any thread
@@ -152,9 +157,9 @@ impl Platform for FfiPlatform {
                 (Some(g), Some(st), Some(d)) => Some(Arc::new(FfiSecrets(s, g, st, d))),
                 _ => None,
             },
-            metrics: cb
-                .metrics_sample
-                .map(|f| Arc::new(FfiMetrics(s, f)) as Arc<dyn MetricsSource>),
+            metrics: cb.metrics_sample.map(|f| {
+                Arc::new(FfiMetrics(s, f, cb.metrics_processes)) as Arc<dyn MetricsSource>
+            }),
             http: cb
                 .http_start
                 .map(|f| Arc::new(FfiHttp(s, f)) as Arc<dyn HttpTransport>),
@@ -245,7 +250,7 @@ impl SecretStore for FfiSecrets {
     }
 }
 
-struct FfiMetrics(Shell, MetricsSampleFn);
+struct FfiMetrics(Shell, MetricsSampleFn, Option<MetricsProcessesFn>);
 impl MetricsSource for FfiMetrics {
     fn sample(&self, kinds: &[MetricKind]) -> Result<MetricsSample, ServiceError> {
         let mask = kinds.iter().fold(0, |m, k| {
@@ -254,6 +259,7 @@ impl MetricsSource for FfiMetrics {
                 MetricKind::Memory => METRIC_MEMORY,
                 MetricKind::Network => METRIC_NETWORK,
                 MetricKind::Disk => METRIC_DISK,
+                MetricKind::Processes => METRIC_PROCESSES,
             }
         });
         let mut out = PandoreMetrics::default();
@@ -286,11 +292,33 @@ impl MetricsSource for FfiMetrics {
                         total: out.disk_total,
                     })
                 }),
+                MetricKind::Processes => self.processes().map(|p| sample.processes = Some(p)),
             };
             // A kind the shell cannot read is an error, not a silent gap.
             filled.ok_or_else(|| ServiceError(format!("metric kind {k:?} not available")))?;
         }
         Ok(sample)
+    }
+}
+
+impl FfiMetrics {
+    /// The shell's JSON list, or `None` when it has no such callback, fails
+    /// or writes something else.
+    fn processes(&self) -> Option<Vec<ProcessSample>> {
+        let f = self.2?;
+        let mut buf = PandoreBuf(None);
+        if !f(self.0.0.ctx, &mut buf) {
+            return None;
+        }
+        let mut list: Vec<ProcessSample> = serde_json::from_slice(&buf.0?).ok()?;
+        for p in &mut list {
+            p.cpu = if p.cpu.is_finite() {
+                p.cpu.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+        }
+        Some(list)
     }
 }
 

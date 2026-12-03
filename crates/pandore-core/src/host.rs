@@ -478,6 +478,10 @@ impl AddonHost {
             memory: s.memory.filter(|_| list.contains(&MetricKind::Memory)),
             network: s.network.filter(|_| list.contains(&MetricKind::Network)),
             disk: s.disk.filter(|_| list.contains(&MetricKind::Disk)),
+            processes: s
+                .processes
+                .filter(|_| list.contains(&MetricKind::Processes))
+                .map(top_processes),
         };
         Ok(serde_json::to_vec(&filtered).expect("sample encodes"))
     }
@@ -574,6 +578,24 @@ fn url_in_scope(url: &str, scope: &[String]) -> bool {
     scope.iter().any(|s| s == host)
 }
 
+/// How many processes a sample keeps, by processor and by memory.
+const TOP_PROCESSES: usize = 5;
+
+/// The busiest processes by processor, then the largest by memory not
+/// already listed: an addon gets a few lines, not the whole process table.
+fn top_processes(
+    mut all: Vec<crate::services::ProcessSample>,
+) -> Vec<crate::services::ProcessSample> {
+    all.retain(|p| p.cpu.is_finite());
+    all.sort_by(|a, b| b.cpu.total_cmp(&a.cpu));
+    let rest = all.split_off(all.len().min(TOP_PROCESSES));
+    let mut by_memory = rest;
+    by_memory.sort_by_key(|p| std::cmp::Reverse(p.memory));
+    by_memory.truncate(TOP_PROCESSES);
+    all.extend(by_memory);
+    all
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -604,5 +626,26 @@ mod tests {
         assert!(!header_ok("Host", "evil"));
         assert!(!header_ok("Bad Name", "x"));
         assert!(!header_ok("", "x"));
+    }
+
+    #[test]
+    fn top_processes_keeps_busiest_then_largest() {
+        let p = |name: &str, cpu: f64, memory: u64| crate::services::ProcessSample {
+            name: name.into(),
+            cpu,
+            memory,
+            icon: None,
+        };
+        let mut all: Vec<_> = (0..8)
+            .map(|i| p(&format!("c{i}"), i as f64 / 10.0, 1))
+            .collect();
+        all.push(p("big", 0.0, 9_000));
+        all.push(p("nan", f64::NAN, 9_999));
+        let top = top_processes(all);
+        let names: Vec<_> = top.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names[..5], ["c7", "c6", "c5", "c4", "c3"]);
+        assert_eq!(names[5], "big");
+        assert!(!names.contains(&"nan"));
+        assert_eq!(top.len(), 9);
     }
 }

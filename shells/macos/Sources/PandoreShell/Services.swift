@@ -2,24 +2,35 @@ import AppKit
 import CPandore
 import Foundation
 import Security
+import UniformTypeIdentifiers
 
 /// The platform services behind capabilities (docs/PORTING.md
 /// section 3.3). Every callback runs on an addon or service thread and never
 /// waits for the main thread.
 ///
 /// `system.metrics` provides `cpu` and `memory` from Mach host statistics
-/// (docs/DECISIONS.md, "`system.metrics` on macOS"); `network` and `disk` are
-/// not read, so a request for them fails.
+/// and `processes` from libproc (docs/DECISIONS.md, "`system.metrics` on
+/// macOS"); `network` and `disk` are not read, so a request for them fails.
 final class Services: @unchecked Sendable {
     fileprivate let http = Http()
     fileprivate let fetch = Fetch()
     fileprivate let metrics = Metrics()
+    fileprivate let processes = Processes()
 
     func install(into cb: inout PandoreCallbacks) {
         cb.metrics_sample = { ctx, kinds, out in
             guard let ctx, let out else { return false }
             let services = Unmanaged<Bridge>.fromOpaque(ctx).takeUnretainedValue().services
             return services.metrics.sample(kinds, into: out)
+        }
+        cb.metrics_processes = { ctx, out in
+            guard let ctx else { return false }
+            let services = Unmanaged<Bridge>.fromOpaque(ctx).takeUnretainedValue().services
+            guard let json = try? JSONEncoder().encode(services.processes.sample()) else { return false }
+            json.withUnsafeBytes { raw in
+                pandore_buf_set(out, raw.bindMemory(to: UInt8.self).baseAddress, raw.count)
+            }
+            return true
         }
         cb.clipboard_write = { _, ptr, len in
             let text = string(ptr, len)
@@ -305,5 +316,105 @@ private final class Metrics: @unchecked Sendable {
         let app = UInt64(vm.internal_page_count) - min(UInt64(vm.purgeable_count), UInt64(vm.internal_page_count))
         let pages = app + UInt64(vm.wire_count) + UInt64(vm.compressor_page_count)
         return pages * UInt64(page)
+    }
+}
+
+/// `system.metrics` kind `processes` from libproc: every process of the user
+/// that `proc_pid_rusage` can read (other users' processes are refused
+/// without privileges and left out). `cpu` is the process's processor time
+/// since the previous sample (since its launch for a new one) over the
+/// elapsed time of every core; `memory` is its physical footprint, the value
+/// Activity Monitor shows.
+private final class Processes: @unchecked Sendable {
+    struct Entry: Encodable {
+        let name: String
+        let cpu: Double
+        let memory: UInt64
+        var icon: String?
+    }
+
+    /// Mirrors the core's cut (5 by processor, then 5 by memory), so that
+    /// icons are drawn for the kept processes only.
+    private static let top = 5
+
+    private let lock = NSLock()
+    /// Processor time and sample time per pid, in Mach absolute units.
+    private var previous: [pid_t: (cpu: UInt64, at: UInt64)] = [:]
+    private let cores = Double(max(ProcessInfo.processInfo.activeProcessorCount, 1))
+    /// Base64 PNG per app bundle path, or `""` for the generic executable.
+    /// shortcut: never trimmed, one entry per app seen; trim if it grows.
+    private var icons: [String: String] = [:]
+
+    func sample() -> [Entry] {
+        var count = proc_listallpids(nil, 0)
+        guard count > 0 else { return [] }
+        // Room for processes started between the two calls.
+        var pids = [pid_t](repeating: 0, count: Int(count) + 32)
+        count = pids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
+        guard count > 0 else { return [] }
+        let now = mach_absolute_time()
+        return lock.withLock {
+            var next: [pid_t: (cpu: UInt64, at: UInt64)] = [:]
+            var list: [(pid: pid_t, entry: Entry)] = []
+            for pid in pids.prefix(Int(count)) where pid > 0 {
+                var info = rusage_info_v2()
+                let ok = withUnsafeMutablePointer(to: &info) {
+                    $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                        proc_pid_rusage(pid, RUSAGE_INFO_V2, $0)
+                    }
+                }
+                guard ok == 0 else { continue }
+                // ri_user_time and ri_system_time are in Mach absolute units.
+                let cpu = info.ri_user_time &+ info.ri_system_time
+                next[pid] = (cpu, now)
+                let (was, since) = previous[pid] ?? (0, info.ri_proc_start_abstime)
+                let busy = cpu >= was ? cpu - was : 0
+                let elapsed = now > since ? now - since : 0
+                let share = elapsed == 0 ? 0 : min(Double(busy) / (Double(elapsed) * cores), 1)
+                list.append((pid, Entry(name: name(pid), cpu: share, memory: info.ri_phys_footprint)))
+            }
+            previous = next
+            list.sort { $0.entry.cpu > $1.entry.cpu }
+            var kept = Array(list.prefix(Self.top))
+            kept += list.dropFirst(Self.top).sorted { $0.entry.memory > $1.entry.memory }.prefix(Self.top)
+            return kept.map { pid, entry in
+                var e = entry
+                e.icon = icon(pid)
+                return e
+            }
+        }
+    }
+
+    /// The icon of the outermost app bundle holding the executable (a
+    /// helper shows its app's icon), or the generic executable icon.
+    private func icon(_ pid: pid_t) -> String? {
+        var buf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let n = proc_pidpath(pid, &buf, UInt32(buf.count))
+        let path = n > 0 ? String(cString: buf) : ""
+        let app = path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" } ?? ""
+        if let hit = icons[app] { return hit }
+        let image = app.isEmpty ? NSWorkspace.shared.icon(for: .unixExecutable) : NSWorkspace.shared.icon(forFile: app)
+        guard let png = Self.png(image, side: 32) else { return nil }
+        let encoded = png.base64EncodedString()
+        icons[app] = encoded
+        return encoded
+    }
+
+    private static func png(_ image: NSImage, side: Int) -> Data? {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let cx = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = cx
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])
+    }
+
+    private func name(_ pid: pid_t) -> String {
+        var buf = [CChar](repeating: 0, count: 256)
+        let n = proc_name(pid, &buf, UInt32(buf.count))
+        return n > 0 ? String(cString: buf) : "\(pid)"
     }
 }

@@ -71,6 +71,9 @@ pub enum ButtonIcon {
     VolumeMute,
     /// Display brightness.
     Brightness,
+    /// Something that opens below, and its open state, pressed to close it.
+    Expand,
+    Collapse,
 }
 
 /// Limits on one tree, host settings (W10). Exceeding one is a bad tree. The
@@ -110,6 +113,16 @@ pub enum Node {
     },
     Scroll {
         child: Box<Node>,
+    },
+    /// One child the user can click as a whole (a card, a chart). The child
+    /// may hold buttons, which take their own clicks, but no text field,
+    /// terminal or other `pressable`.
+    Pressable {
+        id: String,
+        child: Box<Node>,
+        /// Drawn as the chosen one of its kind (an open gauge).
+        #[serde(default)]
+        selected: bool,
     },
     Text {
         text: Label,
@@ -174,6 +187,9 @@ pub enum Node {
     },
     /// A struct variant so that unknown fields are refused, like every other node.
     Spacer {},
+    /// Draws nothing: while the shown page has one, the open panel does not
+    /// close when the pointer leaves or the user clicks elsewhere.
+    KeepOpen {},
     /// One declared wing, shown beside the notch where the user placed it,
     /// apart from the page. Only as a direct child of a root `column`, each
     /// `id` once. Its children are laid out as a row and send no events.
@@ -196,6 +212,11 @@ pub enum ShellNode {
     },
     Scroll {
         child: Box<ShellNode>,
+    },
+    Pressable {
+        id: String,
+        child: Box<ShellNode>,
+        selected: bool,
     },
     Text {
         text: String,
@@ -239,6 +260,7 @@ pub enum ShellNode {
         active: bool,
     },
     Spacer,
+    KeepOpen,
     /// Split from the page by the core before the tree reaches the shell.
     Wing {
         id: String,
@@ -314,6 +336,8 @@ struct Walk {
     wings: BTreeSet<String>,
     /// Inside a wing, where nodes send no events.
     in_wing: bool,
+    /// Inside a `pressable`, whose child sends no events of its own.
+    in_pressable: bool,
 }
 
 fn resolve_node(
@@ -355,10 +379,22 @@ fn resolve_node(
     if walk.in_wing
         && matches!(
             node,
-            Node::Button { .. } | Node::TextInput { .. } | Node::Terminal { .. }
+            Node::Button { .. }
+                | Node::TextInput { .. }
+                | Node::Terminal { .. }
+                | Node::Pressable { .. }
+                | Node::KeepOpen {}
         )
     {
         return Err(UserMessage::new("tree.error.events-in-wing"));
+    }
+    if walk.in_pressable
+        && matches!(
+            node,
+            Node::TextInput { .. } | Node::Terminal { .. } | Node::Pressable { .. }
+        )
+    {
+        return Err(UserMessage::new("tree.error.events-in-pressable"));
     }
     Ok(match node {
         Node::Column { children: c } if depth == 1 => ShellNode::Column {
@@ -399,6 +435,21 @@ fn resolve_node(
         Node::Scroll { child } => ShellNode::Scroll {
             child: Box::new(resolve_node(child, cx, walk, depth + 1)?),
         },
+        Node::Pressable {
+            id: i,
+            child,
+            selected,
+        } => {
+            let id = id(i)?;
+            walk.in_pressable = true;
+            let child = resolve_node(child, cx, walk, depth + 1);
+            walk.in_pressable = false;
+            ShellNode::Pressable {
+                id,
+                child: Box::new(child?),
+                selected: *selected,
+            }
+        }
         Node::Text {
             text,
             size,
@@ -483,6 +534,7 @@ fn resolve_node(
         }
         Node::Icon { name } => ShellNode::Icon { name: *name },
         Node::Spacer {} => ShellNode::Spacer,
+        Node::KeepOpen {} => ShellNode::KeepOpen,
         Node::Wing { .. } => unreachable!("refused above"),
     })
 }
@@ -518,6 +570,7 @@ impl ShellNode {
                 children.iter().any(|c| c.has_id(wanted))
             }
             ShellNode::Scroll { child } => child.has_id(wanted),
+            ShellNode::Pressable { id, child, .. } => id == wanted || child.has_id(wanted),
             ShellNode::Button { id, .. }
             | ShellNode::TextInput { id, .. }
             | ShellNode::Terminal { id } => id == wanted,
@@ -842,6 +895,36 @@ mod tests {
         ] {
             assert_eq!(resolve(&parse(&bad), &c).unwrap_err().key, key, "{bad}");
         }
+    }
+
+    #[test]
+    fn pressable_has_an_id_and_a_child_without_events() {
+        let s = strings();
+        let c = cx(&s, false);
+        let t = parse(r#"{"type":"pressable","id":"cpu","child":{"type":"spacer"}}"#);
+        let out = resolve(&t, &c).unwrap();
+        assert!(out.has_id("cpu"));
+        assert_eq!(
+            serde_json::to_value(&out).unwrap(),
+            serde_json::json!({"type":"pressable","id":"cpu","child":{"type":"spacer"},"selected":false})
+        );
+        let with_button = r#"{"type":"pressable","id":"p","child":{"type":"button","id":"b","label":{"value":"x"}}}"#;
+        let out = resolve(&parse(with_button), &c).unwrap();
+        assert!(out.has_id("p") && out.has_id("b"));
+        for bad in [
+            r#"{"type":"pressable","id":"p","child":{"type":"pressable","id":"q","child":{"type":"spacer"}}}"#,
+            r#"{"type":"pressable","id":"p","child":{"type":"terminal","id":"t"}}"#,
+        ] {
+            assert_eq!(
+                resolve(&parse(bad), &c).unwrap_err().key,
+                "tree.error.events-in-pressable"
+            );
+        }
+        let dup = r#"{"type":"row","children":[{"type":"pressable","id":"p","child":{"type":"spacer"}},{"type":"button","id":"p","label":{"value":"x"}}]}"#;
+        assert_eq!(
+            resolve(&parse(dup), &c).unwrap_err().key,
+            "tree.error.duplicate-id"
+        );
     }
 
     #[test]

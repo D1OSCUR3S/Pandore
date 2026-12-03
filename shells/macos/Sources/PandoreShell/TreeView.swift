@@ -26,6 +26,10 @@ struct NodeView: View {
                 .accessibilityElement(children: .contain)
         case let .scroll(child):
             ScrollView(.vertical) { NodeView(node: child, cx: cx).frame(maxWidth: .infinity, alignment: .leading) }
+        case let .pressable(id, child, selected):
+            PressableView(selected: selected) { NodeView(node: child, cx: cx) } action: {
+                cx.send(WidgetEvent(node: id, kind: .press))
+            }
         case let .text(text, style) where style.color == .error:
             Flagged(text: text).font(font(style)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         case let .text(text, style) where style.marquee:
@@ -64,6 +68,8 @@ struct NodeView: View {
                 .accessibilityHidden(true)
         case .spacer:
             Spacer(minLength: 0).accessibilityHidden(true)
+        case .keepOpen:
+            EmptyView()
         }
     }
 
@@ -244,7 +250,7 @@ enum Morph {
         switch node {
         case let .image(path, data, size) where size != nil: return [Image(path: path, data: data)]
         case let .column(c), let .row(c): return c.flatMap(sized)
-        case let .scroll(child): return sized(child)
+        case let .scroll(child), let .pressable(_, child, _): return sized(child)
         default: return []
         }
     }
@@ -340,7 +346,8 @@ private struct IconButton: View {
                           "delete": "trash", "pin": "pin", "unpin": "pin.fill",
                           "restart": "arrow.clockwise", "forward": "chevron.right",
                           "volume": "speaker.wave.2.fill", "volume-mute": "speaker.slash.fill",
-                          "brightness": "sun.max.fill"]
+                          "brightness": "sun.max.fill",
+                          "expand": "chevron.down", "collapse": "chevron.up"]
     let symbol: String
     let label: String
     let prominent: Bool
@@ -391,6 +398,46 @@ private struct TextButton: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
         .help(Text(verbatim: label))
+    }
+}
+
+/// `pressable`: its child on a card, like a `button` without an icon: a
+/// soft fill, lighter on hover with the pointing hand, strongest when
+/// selected. The child's text is the accessible name.
+private struct PressableView<Content: View>: View {
+    let selected: Bool
+    @ViewBuilder let content: Content
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let fill: Color = selected ? .cellStrong : hovering ? .cellHover : .cell
+        Button(action: action) {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(shape.fill(fill))
+                .contentShape(shape)
+        }
+        .buttonStyle(PressScale(scale: 0.98))
+        .modifier(PointingHand())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(.easeOut(duration: 0.12), value: selected)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// The link pointer over a clickable area, where the system offers it.
+private struct PointingHand: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.pointerStyle(.link)
+        } else {
+            content
+        }
     }
 }
 

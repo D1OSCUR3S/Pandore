@@ -79,6 +79,7 @@ fn callbacks(r: &Recorder, with_clipboard: bool) -> PandoreCallbacks {
         http_start: None,
         inspect_binary: None,
         fetch_start: None,
+        metrics_processes: None,
     }
 }
 

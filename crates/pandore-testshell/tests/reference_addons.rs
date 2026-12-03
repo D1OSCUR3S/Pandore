@@ -5,7 +5,7 @@ use pandore_core::bus::ConfirmationRequest;
 use pandore_core::capabilities::Os;
 use pandore_core::compatibility::BadgeState;
 use pandore_core::lifecycle::AddonState;
-use pandore_core::services::{CpuSample, MetricKind, MetricsSample, UsedTotal};
+use pandore_core::services::{CpuSample, MetricKind, MetricsSample, ProcessSample, UsedTotal};
 use pandore_testshell::*;
 
 const NOTES: &str = "org.pandore.notes";
@@ -157,6 +157,19 @@ fn sample(cpu: f64, used: u64, total: u64) -> MetricsSample {
         // Not in the scope: must never reach the addon.
         disk: Some(UsedTotal { used: 1, total: 2 }),
         network: None,
+        processes: Some(vec![
+            process("Safari", 0.12, 900 * 1024 * 1024),
+            process("Xcode", 0.034, 3 * 1024 * 1024 * 1024),
+        ]),
+    }
+}
+
+fn process(name: &str, cpu: f64, memory: u64) -> ProcessSample {
+    ProcessSample {
+        name: name.into(),
+        cpu,
+        memory,
+        icon: (name == "Safari").then(|| "iVBO".into()),
     }
 }
 
@@ -171,7 +184,7 @@ fn metrics_sample_on_a_timer() {
     );
     assert_eq!(
         h.tree(METRICS),
-        "column\n  column\n    row\n      image data 376 bytes size 22\n      text \"25%\" large bold\n      spacer\n      text \"Processor\" small secondary\n    wave 0.25\n  column\n    row\n      image data 360 bytes size 22\n      text \"25%\" large bold\n      spacer\n      text \"Memory\" small secondary\n    wave 0.25\n"
+        "column\n  pressable #show-cpu\n    column\n      row\n        image data 376 bytes size 22\n        text \"25%\" large bold\n        spacer\n        text \"Processor\" small secondary\n        icon Expand\n      wave 0.25\n  pressable #show-memory\n    column\n      row\n        image data 360 bytes size 22\n        text \"25%\" large bold\n        spacer\n        text \"Memory\" small secondary\n        icon Expand\n      wave 0.25\n"
     );
     assert_eq!(
         h.shell.metrics.asked.lock().unwrap()[0],
@@ -181,6 +194,58 @@ fn metrics_sample_on_a_timer() {
     *h.shell.metrics.sample.lock().unwrap() = sample(0.5, 8, 16);
     let t = h.tree_where(METRICS, |t| t.contains("\"50%\""));
     assert_eq!(t.matches("\"50%\"").count(), 2, "{t}");
+}
+
+#[test]
+fn metrics_click_shows_a_gauge_alone_with_its_top_processes() {
+    let h = Harness::start(Options::default());
+    *h.shell.metrics.sample.lock().unwrap() = sample(0.25, 4, 16);
+    h.install(&addon_package("metrics"));
+    h.tree(METRICS);
+    h.press(METRICS, "show-memory");
+    let t = h.tree_where(METRICS, |t| t.contains("Xcode"));
+    // Memory alone, selected, its processes largest first.
+    let at = |s: &str| t.find(s).unwrap_or_else(|| panic!("{s} in {t}"));
+    assert!(!t.contains("#show-cpu"), "{t}");
+    assert!(at("#show-memory selected") < at("\"Xcode\""));
+    assert!(at("\"Xcode\"") < at("\"Safari\""));
+    assert!(t.contains("icon Collapse"), "{t}");
+    assert!(
+        t.contains("image data 4 bytes size 16"),
+        "Safari's icon: {t}"
+    );
+    assert!(t.contains("text \"3.0 GB\" small secondary"), "{t}");
+    assert!(t.contains("text \"900 MB\" small secondary"), "{t}");
+    assert_eq!(
+        h.shell.metrics.asked.lock().unwrap().last().unwrap(),
+        &[MetricKind::Processes]
+    );
+
+    // Back to both, then the processor alone.
+    h.press(METRICS, "show-memory");
+    h.tree_where(METRICS, |t| t.contains("#show-cpu") && !t.contains("Xcode"));
+    h.press(METRICS, "show-cpu");
+    let t = h.tree_where(METRICS, |t| t.contains("#show-cpu selected"));
+    assert!(!t.contains("#show-memory"), "{t}");
+    assert!(t.find("\"Safari\"") < t.find("\"Xcode\""), "{t}");
+    assert!(t.contains("text \"12%\" small secondary"), "{t}");
+    assert!(t.contains("text \"3.4%\" small secondary"), "{t}");
+
+    // The pin, left of the name, keeps the panel open while the gauge is.
+    assert!(
+        t.find("#keep-open \"Keep the panel open\"") < t.find("\"Processor\""),
+        "{t}"
+    );
+    assert!(!t.contains("keep-open\n"), "{t}");
+    h.press(METRICS, "keep-open");
+    let t = h.tree_where(METRICS, |t| t.contains("  keep-open\n"));
+    assert!(t.contains("icon Unpin"), "{t}");
+
+    // A second click shows both again, and lets the panel close.
+    h.press(METRICS, "show-cpu");
+    h.tree_where(METRICS, |t| {
+        t.contains("#show-memory") && !t.contains("Safari")
+    });
 }
 
 #[test]

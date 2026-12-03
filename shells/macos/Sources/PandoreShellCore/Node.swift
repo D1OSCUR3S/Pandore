@@ -27,6 +27,9 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     case column([Node])
     case row([Node])
     case scroll(Node)
+    /// One child the user clicks as a whole: a `press` event with `id`.
+    /// `selected` draws it as the chosen one (an open gauge).
+    case pressable(id: String, child: Node, selected: Bool)
     case text(String, TextStyle)
     /// `icon`, if set, is a named symbol (`ButtonIcon` in the core); drawn instead of the label.
     case button(id: String, label: String, icon: String?)
@@ -43,10 +46,12 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     /// A line that shakes harder and faster as `level` (0 to 1) rises.
     case wave(level: Double)
     case spacer
+    /// Draws nothing; keeps the open panel open while shown.
+    case keepOpen
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name
+        case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name, selected
     }
 
     public init(from decoder: Decoder) throws {
@@ -55,6 +60,10 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         case "column": self = .column(try c.decode([Node].self, forKey: .children))
         case "row": self = .row(try c.decode([Node].self, forKey: .children))
         case "scroll": self = .scroll(try c.decode(Node.self, forKey: .child))
+        case "pressable":
+            self = .pressable(id: try c.decode(String.self, forKey: .id),
+                              child: try c.decode(Node.self, forKey: .child),
+                              selected: try c.decodeIfPresent(Bool.self, forKey: .selected) ?? false)
         case "terminal": self = .terminal(id: try c.decode(String.self, forKey: .id))
         case "text":
             self = .text(try c.decode(String.self, forKey: .text), TextStyle(
@@ -83,6 +92,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         case "icon": self = .icon(try c.decode(String.self, forKey: .name))
         case "wave": self = .wave(level: try c.decode(Double.self, forKey: .level))
         case "spacer": self = .spacer
+        case "keep-open": self = .keepOpen
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c,
                                                    debugDescription: "unknown node \(other)")
@@ -93,12 +103,22 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     /// core sends pages without their wings.
     public static let noPage = Node.column([])
 
+    /// Whether the panel stays open while this tree is shown.
+    public var keepsOpen: Bool {
+        switch self {
+        case .keepOpen: return true
+        case let .column(c), let .row(c): return c.contains { $0.keepsOpen }
+        case let .scroll(child), let .pressable(_, child, _): return child.keepsOpen
+        default: return false
+        }
+    }
+
     /// Whether the tree has a text field, so the panel may take the keyboard.
     public var hasTextInput: Bool {
         switch self {
         case .textInput, .terminal: return true
         case let .column(c), let .row(c): return c.contains { $0.hasTextInput }
-        case let .scroll(child): return child.hasTextInput
+        case let .scroll(child), let .pressable(_, child, _): return child.hasTextInput
         default: return false
         }
     }

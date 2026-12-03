@@ -105,6 +105,7 @@ with none, add them one by one.
 | `clipboard_write` | `clipboard.write` | `NSPasteboard` | toolkit clipboard; Wayland needs a focused surface | Win32 clipboard |
 | `secret_get/set/delete` | `storage.secret` | Keychain, service `io.github.d1oscur3s.pandore.addon.<id>` | Secret Service (libsecret), not always running | Credential Manager |
 | `metrics_sample` | `system.metrics` | Mach host statistics, `cpu` and `memory` only | `/proc/stat`, `/proc/meminfo` | `GetSystemTimes`, `GlobalMemoryStatusEx` |
+| `metrics_processes` | `system.metrics`, kind `processes` | libproc: `proc_listallpids`, `proc_pid_rusage`, `proc_name` | `/proc/<pid>/stat`, `/proc/<pid>/status` | `CreateToolhelp32Snapshot`, `GetProcessTimes`, `GetProcessMemoryInfo` |
 | `http_start` | `net.http` | `URLSession`, no redirects | libcurl or toolkit HTTP, redirects off | WinHTTP, redirects off |
 | `fetch_start` | addon store downloads, no capability | `URLSession`, redirects to `https` only | libcurl or toolkit HTTP, redirects to `https` only | WinHTTP, redirects to `https` only |
 | `inspect_binary` | native confirmation and pins | code signature, Hardened Runtime, App Sandbox, download quarantine, SHA-256 | no common signature; SHA-256 only | Authenticode, Mark of the Web, SHA-256 |
@@ -134,7 +135,7 @@ translated too, and no text says a native addon is sandboxed.
 ### 3.5 Widget tree
 
 Node types (`crates/pandore-core/src/tree.rs`, `ShellNode`): `column`, `row`,
-`scroll`, `text`, `button` (label or named icon), `text-input`, `image`,
+`scroll`, `pressable` (one clickable child), `text`, `button` (label or named icon), `text-input`, `image`,
 `meter`, `visualizer`, `wave`, `spacer`, `terminal`, `icon`. Wings come apart
 from the tree, in the `Wings` message.
 
@@ -167,6 +168,7 @@ does it; the other columns are candidates to try in the spike.
 | Every workspace | Stays on every workspace and over full-screen apps on a notch screen | `canJoinAllSpaces`, `fullScreenAuxiliary` | layer-shell surfaces are per output | topmost windows show on every virtual desktop only if pinned; unverified |
 | Open and close | Hover 0.1 s or click opens; leaving 0.3 s closes unless typing | tracking area, pointer sampling | pointer enter and leave on the surface | `WM_MOUSEMOVE`, `TrackMouseEvent` |
 | First click | One click works on a closed or inactive panel | `acceptsFirstMouse` | default | `WM_MOUSEACTIVATE` returns `MA_NOACTIVATE` |
+| Keep open | While the shown page has a `keep-open` node, the pointer leaving, clicks elsewhere and a Space change (a full-screen app included) do not close the panel; Escape still does | shell state | same | same |
 | Click elsewhere | Closes the panel | global mouse-down monitor | not possible on Wayland without focus; to study | low-level mouse hook or focus change |
 | Keyboard | Only while open with a text field; Escape closes | `canBecomeKey` while a text field is shown | `keyboard_interactivity` on demand | activate only then |
 | Displays change | Recompute and collapse | screen parameters notification | output added or removed | `WM_DISPLAYCHANGE`, `WM_DPICHANGED` |

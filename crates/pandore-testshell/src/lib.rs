@@ -75,7 +75,7 @@ pub struct ScriptedMetrics {
 impl MetricsSource for ScriptedMetrics {
     fn sample(&self, kinds: &[MetricKind]) -> Result<MetricsSample, ServiceError> {
         self.asked.lock().unwrap().push(kinds.to_vec());
-        Ok(*self.sample.lock().unwrap())
+        Ok(self.sample.lock().unwrap().clone())
     }
 }
 
@@ -616,6 +616,16 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
         }
         ShellNode::Scroll { child } => {
             out.push_str(&format!("{pad}scroll\n"));
+            line(child, depth + 1, out);
+        }
+        ShellNode::KeepOpen => out.push_str(&format!("{pad}keep-open\n")),
+        ShellNode::Pressable {
+            id,
+            child,
+            selected,
+        } => {
+            let s = if *selected { " selected" } else { "" };
+            out.push_str(&format!("{pad}pressable #{id}{s}\n"));
             line(child, depth + 1, out);
         }
         ShellNode::Text { text, .. } => out.push_str(&format!(

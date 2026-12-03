@@ -361,6 +361,18 @@ final class PanelStateTests: XCTestCase {
         XCTAssertEqual(s.phase, .collapsed)
     }
 
+    func testStaysOpenWhilePinned() {
+        var s = PanelState()
+        s.open()
+        s.pinned = true
+        XCTAssertFalse(s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 0))
+        XCTAssertFalse(s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 5))
+        XCTAssertEqual(s.phase, .expanded)
+        s.pinned = false
+        s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 10)
+        XCTAssertTrue(s.sample(inCollapsed: false, inExpanded: false, isKey: false, now: 10.3))
+    }
+
     func testStaysOpenWhileKey() {
         var s = PanelState()
         s.open()
