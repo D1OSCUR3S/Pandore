@@ -573,7 +573,7 @@ the level the first spike needs.
 | Node | Purpose | Events back to the addon |
 |---|---|---|
 | `column`, `row` | Stack children vertically or horizontally, with spacing. | none |
-| `scroll` | A scrollable region around one child. | none |
+| `scroll` | A scrollable region around one child. Optional `height` (1 to 400 points) fixes its visible height, so the page keeps its size and the child scrolls inside; absent, it grows with its child. | none |
 | `pressable` | One `child` the user clicks as a whole, drawn as a card, with an `id`. `selected` draws it as the chosen one (an open gauge). The child may hold buttons, which take their own clicks, but no `text-input`, `terminal` or other `pressable`. Not allowed in a wing. | `press` |
 | `text` | A run of text. Style limited to: size step (small, normal, large), weight (normal, bold), monospace or not, color from a small named palette. `marquee`: one line that scrolls sideways when too long. | none |
 | `button` | A labelled control. Optional `icon` (`play`, `pause`, `previous`, `next`, `add`, `back`, `copy`, `delete`, `pin`, `unpin`, `restart`, `forward`, `volume`, `volume-mute`, `brightness`, `expand`, `collapse`): the shell draws that symbol instead of the label, which stays the accessible name. | `press` |

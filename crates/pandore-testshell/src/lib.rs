@@ -620,7 +620,7 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
                 line(c, depth + 1, out);
             }
         }
-        ShellNode::Scroll { child } => {
+        ShellNode::Scroll { child, .. } => {
             out.push_str(&format!("{pad}scroll\n"));
             line(child, depth + 1, out);
         }

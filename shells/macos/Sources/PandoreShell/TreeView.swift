@@ -24,8 +24,9 @@ struct NodeView: View {
         case let .row(children):
             HStack(spacing: 8) { kids(children).environment(\.inColumn, false) }
                 .accessibilityElement(children: .contain)
-        case let .scroll(child):
+        case let .scroll(child, height):
             ScrollView(.vertical) { NodeView(node: child, cx: cx).frame(maxWidth: .infinity, alignment: .leading) }
+                .frame(height: height.map { CGFloat($0) })
         case let .pressable(id, child, selected):
             PressableView(selected: selected) { NodeView(node: child, cx: cx) } action: {
                 cx.send(WidgetEvent(node: id, kind: .press))
@@ -250,7 +251,7 @@ enum Morph {
         switch node {
         case let .image(path, data, size) where size != nil: return [Image(path: path, data: data)]
         case let .column(c), let .row(c): return c.flatMap(sized)
-        case let .scroll(child), let .pressable(_, child, _): return sized(child)
+        case let .scroll(child, _), let .pressable(_, child, _): return sized(child)
         default: return []
         }
     }
