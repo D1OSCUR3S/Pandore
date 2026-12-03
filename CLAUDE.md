@@ -64,7 +64,8 @@ Other documents (index: `docs/README.md`):
   `shells/linux/` and `shells/windows/` is allowed once DECISIONS.md records
   that shell's toolkit; until then only the READMEs exist there
   (`shells/README.md`).
-- The macOS shell uses documented Apple APIs only, no private API, and no
+- The macOS shell uses documented Apple APIs only, no private API other than
+  the exceptions in `docs/DECISIONS.md` (the notch overlay Space), and no
   Swift package without the owner's validation.
 - Never claim that something was built, run or tested unless it was run in the
   same session, with the command, its output and the machine.

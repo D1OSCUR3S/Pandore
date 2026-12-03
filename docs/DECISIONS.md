@@ -78,7 +78,8 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   next and previous to that player, only when `media.control` is granted
   (extended by the owner on 2026-11-29). The code is
   written for Pandore, nothing is taken from another project. The core and the
-  shells stay on documented APIs. It reads what any app plays, and Apple can
+  shells stay on documented APIs, except the notch overlay Space below. It
+  reads what any app plays, and Apple can
   close the route in any update. The route borrows the access of an
   Apple-signed tool, which weakens a macOS restriction; the owner accepted that
   cost (evidence in git: NATIVE-FINDINGS.md of Step 6).
@@ -88,9 +89,19 @@ Stated by the project owner on 2026-11-25, unless an entry gives another date.
   so that it can take the brightness keys from macOS. It stops handling those
   keys where the framework or its symbols are missing, and leaves them to the
   system. The code is written for Pandore, nothing is taken from another
-  project. The core and the shells stay on documented APIs. Apple can remove
+  project. The core and the shells stay on documented APIs, except the
+  notch overlay Space below. Apple can remove
   or change the framework in any update. The keyboard light (CoreBrightness)
   is not covered.
+- Exception, decided by the owner on 2026-12-03: the macOS shell may place the
+  notch panel in its own overlay Space through the private framework SkyLight,
+  loaded at runtime, so the notch stays fixed on screen while the user swipes
+  between Spaces and full-screen apps. With documented APIs only, the panel
+  leaves with the old Space and comes back with the new one. Where the
+  framework or its symbols are missing, the panel keeps the documented
+  behaviour. This is the only private API in the shell. The code is written
+  for Pandore, nothing is taken from another project. Apple can remove or
+  change the framework in any update.
 - Exception, decided by the owner on 2026-11-29 and extended to the settings
   window on 2026-11-30: to redo the look of the Pandore notch and of its
   settings window, the agent may observe how the vorssaint-utils notch looks and
