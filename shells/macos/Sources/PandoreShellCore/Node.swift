@@ -26,7 +26,8 @@ public indirect enum Node: Decodable, Equatable, Sendable {
 
     case column([Node])
     case row([Node])
-    case scroll(Node)
+    /// `height`: visible height in points; absent, it grows with its child.
+    case scroll(Node, height: Double?)
     /// One child the user clicks as a whole: a `press` event with `id`.
     /// `selected` draws it as the chosen one (an open gauge).
     case pressable(id: String, child: Node, selected: Bool)
@@ -52,7 +53,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     case keepOpen
 
     enum CodingKeys: String, CodingKey {
-        case type, children, child, text, size, weight, monospace, color
+        case type, children, child, text, size, height, weight, monospace, color
         case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name, selected, font
     }
 
@@ -61,7 +62,8 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         switch try c.decode(String.self, forKey: .type) {
         case "column": self = .column(try c.decode([Node].self, forKey: .children))
         case "row": self = .row(try c.decode([Node].self, forKey: .children))
-        case "scroll": self = .scroll(try c.decode(Node.self, forKey: .child))
+        case "scroll": self = .scroll(try c.decode(Node.self, forKey: .child),
+                                      height: try c.decodeIfPresent(Double.self, forKey: .height))
         case "pressable":
             self = .pressable(id: try c.decode(String.self, forKey: .id),
                               child: try c.decode(Node.self, forKey: .child),
@@ -112,7 +114,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         switch self {
         case .keepOpen: return true
         case let .column(c), let .row(c): return c.contains { $0.keepsOpen }
-        case let .scroll(child), let .pressable(_, child, _): return child.keepsOpen
+        case let .scroll(child, _), let .pressable(_, child, _): return child.keepsOpen
         default: return false
         }
     }
@@ -122,7 +124,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
         switch self {
         case .textInput, .terminal: return true
         case let .column(c), let .row(c): return c.contains { $0.hasTextInput }
-        case let .scroll(child), let .pressable(_, child, _): return child.hasTextInput
+        case let .scroll(child, _), let .pressable(_, child, _): return child.hasTextInput
         default: return false
         }
     }

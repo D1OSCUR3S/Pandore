@@ -4149,6 +4149,23 @@
         }
       }
     },
+    "tree.error.invalid-scroll-height": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a scroll height must be between 1 and 400"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la hauteur d'un défilement doit être entre 1 et 400"
+          }
+        }
+      }
+    },
     "tree.error.label-key-or-value": {
       "extractionState": "manual",
       "localizations": {

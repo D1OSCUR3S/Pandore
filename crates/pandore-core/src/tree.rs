@@ -113,6 +113,10 @@ pub enum Node {
     },
     Scroll {
         child: Box<Node>,
+        /// Visible height in points; the child scrolls inside it. Absent,
+        /// the region grows with its child.
+        #[serde(default)]
+        height: Option<f64>,
     },
     /// One child the user can click as a whole (a card, a chart). The child
     /// may hold buttons, which take their own clicks, but no text field,
@@ -216,6 +220,7 @@ pub enum ShellNode {
     },
     Scroll {
         child: Box<ShellNode>,
+        height: Option<f64>,
     },
     Pressable {
         id: String,
@@ -275,6 +280,8 @@ pub enum ShellNode {
 
 /// The largest `size` of an image, in points: the open panel is 560 wide.
 const MAX_IMAGE_SIZE: f64 = 400.0;
+/// The open panel is at most 400 points tall.
+const MAX_SCROLL_HEIGHT: f64 = 400.0;
 
 /// What a tree is checked against.
 pub struct TreeContext<'a> {
@@ -437,9 +444,15 @@ fn resolve_node(
         Node::Row { children: c } => ShellNode::Row {
             children: children(c, walk)?,
         },
-        Node::Scroll { child } => ShellNode::Scroll {
-            child: Box::new(resolve_node(child, cx, walk, depth + 1)?),
-        },
+        Node::Scroll { child, height } => {
+            if height.is_some_and(|h| !(1.0..=MAX_SCROLL_HEIGHT).contains(&h)) {
+                return Err(UserMessage::new("tree.error.invalid-scroll-height"));
+            }
+            ShellNode::Scroll {
+                child: Box::new(resolve_node(child, cx, walk, depth + 1)?),
+                height: *height,
+            }
+        }
         Node::Pressable {
             id: i,
             child,
@@ -582,7 +595,7 @@ impl ShellNode {
             ShellNode::Column { children } | ShellNode::Row { children } => {
                 children.iter().any(|c| c.has_id(wanted))
             }
-            ShellNode::Scroll { child } => child.has_id(wanted),
+            ShellNode::Scroll { child, .. } => child.has_id(wanted),
             ShellNode::Pressable { id, child, .. } => id == wanted || child.has_id(wanted),
             ShellNode::Button { id, .. }
             | ShellNode::TextInput { id, .. }
@@ -784,6 +797,16 @@ mod tests {
                 "tree.error.invalid-image-path",
             ),
             (r#"{"type":"image"}"#, true, "tree.error.invalid-image"),
+            (
+                r#"{"type":"scroll","child":{"type":"spacer"},"height":0}"#,
+                true,
+                "tree.error.invalid-scroll-height",
+            ),
+            (
+                r#"{"type":"scroll","child":{"type":"spacer"},"height":401}"#,
+                true,
+                "tree.error.invalid-scroll-height",
+            ),
             (
                 r#"{"type":"image","path":"a.png","data":"AA=="}"#,
                 true,
