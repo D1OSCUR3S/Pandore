@@ -2364,6 +2364,23 @@
         }
       }
     },
+    "shell.addons.setting.system-font": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System font"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Police du système"
+          }
+        }
+      }
+    },
     "shell.addons.title": {
       "extractionState": "manual",
       "localizations": {

@@ -12,7 +12,7 @@ Both tiers share three things:
 - **Events**: UTF-8 JSON objects with `type` first. `start`, `stop`,
   `grants-changed`, `settings` (with `values`), `timer` (with `timer`),
   `widget` (with `node`, `kind` among `press`, `change`, `submit`, `focus`,
-  `blur`, `input` and `resize`, and `value` for text), and for `net.http`: `http-head` (`request`,
+  `blur`, `input`, `resize` and `shortcut`, and `value` for text), and for `net.http`: `http-head` (`request`,
   `status`, `headers`), `http-chunk` (`request`, `data`), `http-end`
   (`request`), `http-error` (`request`, `reason`). Events reach an addon one
   at a time, in order.

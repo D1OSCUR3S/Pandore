@@ -148,7 +148,7 @@ final class MessageTests: XCTestCase {
     func testTerminalNodeAndOutputDecode() throws {
         let tree = #"{"Tree":{"id":"a","tree":{"type":"column","children":[{"type":"terminal","id":"term"}]}}}"#
         guard case let .tree(_, node) = try ShellMessage.decode(Data(tree.utf8)) else { return XCTFail() }
-        XCTAssertEqual(node, .column([.terminal(id: "term")]))
+        XCTAssertEqual(node, .column([.terminal(id: "term", font: nil)]))
         XCTAssertTrue(node.hasTextInput)
         let out = #"{"Terminal":{"id":"a","node":"term","data":"\u001b[1mhi"}}"#
         XCTAssertEqual(try ShellMessage.decode(Data(out.utf8)), .terminal(id: "a", node: "term", data: "\u{1b}[1mhi"))
@@ -156,6 +156,8 @@ final class MessageTests: XCTestCase {
         encoder.outputFormatting = .sortedKeys
         let keys = try encoder.encode(WidgetEvent(node: "term", kind: .resize, value: "80x24"))
         XCTAssertEqual(String(decoding: keys, as: UTF8.self), #"{"kind":"resize","node":"term","value":"80x24"}"#)
+        let tab = try encoder.encode(WidgetEvent(node: "term", kind: .shortcut, value: "next"))
+        XCTAssertEqual(String(decoding: tab, as: UTF8.self), #"{"kind":"shortcut","node":"term","value":"next"}"#)
     }
 
     @MainActor

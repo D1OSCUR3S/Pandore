@@ -462,7 +462,7 @@ public enum ShellMessage: Decodable, Equatable, Sendable {
 
 // MARK: - Inputs
 
-public enum WidgetEventKind: String, Encodable, Sendable { case press, change, submit, focus, blur, input, resize }
+public enum WidgetEventKind: String, Encodable, Sendable { case press, change, submit, focus, blur, input, resize, shortcut }
 
 public struct WidgetEvent: Encodable, Equatable, Sendable {
     public let node: String

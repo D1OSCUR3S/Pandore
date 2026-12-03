@@ -32,6 +32,9 @@ pub enum WidgetEventKind {
     Input,
     /// A `terminal`'s size changed: `value` is `<columns>x<rows>`.
     Resize,
+    /// A tab shortcut typed in a `terminal`: `value` is `new`, `close`,
+    /// `previous` or `next`.
+    Shortcut,
 }
 
 /// A user action on a node, by node `id`.
@@ -40,7 +43,7 @@ pub struct WidgetEvent {
     pub node: String,
     pub kind: WidgetEventKind,
     /// The new text for `change` and `submit`, the keys for `input`, the
-    /// size for `resize`.
+    /// size for `resize`, the tab action for `shortcut`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
 }

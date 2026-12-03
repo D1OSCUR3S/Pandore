@@ -35,7 +35,9 @@ public indirect enum Node: Decodable, Equatable, Sendable {
     case button(id: String, label: String, icon: String?)
     case textInput(TextInput)
     /// A terminal the shell draws; output comes as `ShellMessage.terminal`.
-    case terminal(id: String)
+    /// `font`: a font family name, the shell's monospaced font when nil or
+    /// not installed.
+    case terminal(id: String, font: String?)
     /// A package file (`path`) or base64 bytes (`data`); a square of `size` points if set.
     case image(path: String?, data: String?, size: Double?)
     case meter(Double)
@@ -51,7 +53,7 @@ public indirect enum Node: Decodable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case type, children, child, text, size, weight, monospace, color
-        case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name, selected
+        case id, label, value, placeholder, multiline, secure, path, data, active, icon, marquee, level, name, selected, font
     }
 
     public init(from decoder: Decoder) throws {
@@ -64,7 +66,9 @@ public indirect enum Node: Decodable, Equatable, Sendable {
             self = .pressable(id: try c.decode(String.self, forKey: .id),
                               child: try c.decode(Node.self, forKey: .child),
                               selected: try c.decodeIfPresent(Bool.self, forKey: .selected) ?? false)
-        case "terminal": self = .terminal(id: try c.decode(String.self, forKey: .id))
+        case "terminal":
+            self = .terminal(id: try c.decode(String.self, forKey: .id),
+                             font: try c.decodeIfPresent(String.self, forKey: .font))
         case "text":
             self = .text(try c.decode(String.self, forKey: .text), TextStyle(
                 size: try c.decode(TextSize.self, forKey: .size),

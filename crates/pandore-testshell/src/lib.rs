@@ -550,6 +550,12 @@ impl Harness {
         );
     }
 
+    /// A tab shortcut typed in a `terminal` node (`new`, `close`,
+    /// `previous`, `next`).
+    pub fn shortcut(&self, id: &str, node: &str, action: &str) {
+        self.widget(id, node, WidgetEventKind::Shortcut, Some(action));
+    }
+
     /// Waits until the output streamed to a `terminal` node, joined, holds
     /// `wanted`, and returns what was joined.
     pub fn terminal_output(&self, id: &str, wanted: &str) -> String {
@@ -632,7 +638,13 @@ fn line(node: &ShellNode, depth: usize, out: &mut String) {
             "{pad}text {text:?}{}\n",
             style(&["size", "weight", "monospace", "color", "marquee"])
         )),
-        ShellNode::Terminal { id } => out.push_str(&format!("{pad}terminal #{id}\n")),
+        ShellNode::Terminal { id, font } => {
+            out.push_str(&format!("{pad}terminal #{id}"));
+            if let Some(f) = font {
+                out.push_str(&format!(" font {f:?}"));
+            }
+            out.push('\n');
+        }
         ShellNode::Button { id, label, icon } => out.push_str(&format!(
             "{pad}button #{id} {label:?}{}\n",
             icon.map(|i| format!(" icon {i:?}")).unwrap_or_default()
