@@ -282,14 +282,17 @@ extension EnvironmentValues {
     @Entry var onScreen = true
 }
 
-/// A `text` with `marquee`: one line; when too long it waits, scrolls left
-/// until a second copy takes its place, and starts again. Edges fade while
-/// it scrolls. Still with Reduce Motion, cut with an ellipsis instead.
+/// A `text` with `marquee`: one line; when too long it waits once, then
+/// scrolls left without stopping, a second copy coming in from the right
+/// after a gap of half its width. Edges fade while it scrolls. Still with
+/// Reduce Motion, cut with an ellipsis instead.
 private struct MarqueeText: View {
     let text: String
     let font: Font
     let color: Color
     @State private var natural: CGFloat = 0
+    /// When the wait before the first pass began: shown, or the text changed.
+    @State private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.onScreen) private var onScreen
     @AppStorage(Motion.reduceKey) private var appReduceMotion = false
@@ -297,7 +300,7 @@ private struct MarqueeText: View {
 
     private static let gap: CGFloat = 36
     private static let speed: CGFloat = 30 // points per second
-    private static let wait = 2.0 // seconds still before each pass
+    private static let wait = 2.0 // seconds still before the first pass
 
     private var line: some View {
         Text(verbatim: text).font(font).foregroundStyle(color).lineLimit(1)
@@ -312,14 +315,13 @@ private struct MarqueeText: View {
                     let moves = natural > g.size.width + 0.5 && !reduceMotion
                     if moves {
                         TimelineView(.animation(minimumInterval: 1 / 30, paused: !onScreen)) { tl in
-                            let cycle = natural + Self.gap
-                            let period = Double(cycle / Self.speed) + Self.wait
-                            let phase = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
-                            let shift = CGFloat(max(0, phase - Self.wait)) * Self.speed
+                            let gap = max(Self.gap, g.size.width / 2)
+                            let moved = CGFloat(max(0, tl.date.timeIntervalSince(start) - Self.wait)) * Self.speed
+                            let shift = moved.truncatingRemainder(dividingBy: natural + gap)
                             // The leading edge fades in only once the line moves,
                             // so the first letter stays whole at rest.
-                            let lead = min(1, shift / max(1, g.size.width * 0.06))
-                            HStack(spacing: Self.gap) { measured; line.accessibilityHidden(true) }
+                            let lead = min(1, moved / max(1, g.size.width * 0.06))
+                            HStack(spacing: gap) { measured; line.accessibilityHidden(true) }
                                 .offset(x: -shift)
                                 .frame(width: g.size.width, alignment: .leading)
                                 .clipped()
@@ -336,6 +338,8 @@ private struct MarqueeText: View {
                     }
                 }
             }
+            .onAppear { start = .now }
+            .onChange(of: text) { start = .now }
     }
 
     /// The whole line at its natural width, measured.
