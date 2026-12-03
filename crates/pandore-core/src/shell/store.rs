@@ -360,6 +360,12 @@ impl Engine {
         }
     }
 
+    /// Imported and waiting for its first confirmation: not installed until
+    /// the user confirms it.
+    pub(super) fn pending_import(&self, id: &str, e: &Entry) -> bool {
+        !e.bundled && !self.persisted.addons.contains_key(id)
+    }
+
     fn listed(&self, source: &str, id: &str) -> Option<&IndexAddon> {
         let listing = self.store_state.listings.get(source)?;
         let index = listing.index.as_ref()?;
@@ -751,7 +757,11 @@ impl Engine {
                 continue;
             };
             for a in &index.addons {
-                let installed = self.addons.get(&a.id);
+                // An import waiting for its confirmation is not installed yet.
+                let installed = self
+                    .addons
+                    .get(&a.id)
+                    .filter(|e| !self.pending_import(&a.id, e));
                 let update = self
                     .update_for(&a.id)
                     .is_some_and(|(src, l)| src == s.id && l.version == a.version);
@@ -811,7 +821,17 @@ impl Engine {
                 official_present: self.source(OFFICIAL_SOURCE_ID).is_some(),
                 sources,
                 entries,
-                installing: st.installing.iter().cloned().collect(),
+                // A download waiting for its confirmation still reads as installing.
+                installing: st
+                    .installing
+                    .iter()
+                    .cloned()
+                    .chain(self.addons.iter().filter_map(|(id, e)| {
+                        let o = e.origin.as_ref()?;
+                        self.pending_import(id, e)
+                            .then(|| (o.source_id.clone(), id.clone()))
+                    }))
+                    .collect(),
                 check_updates: st.sources.check_updates,
                 auto_update: st.sources.auto_update,
             })));

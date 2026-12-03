@@ -1468,6 +1468,8 @@ impl Engine {
         let list = self
             .addons
             .iter()
+            // Nothing shows before the user confirms an import.
+            .filter(|(id, e)| !self.pending_import(id, e))
             .map(|(id, e)| AddonSummary {
                 id: id.clone(),
                 version: e.manifest.version.to_string(),

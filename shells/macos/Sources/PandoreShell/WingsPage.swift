@@ -63,14 +63,11 @@ struct WingsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text(verbatim: L.text("shell.settings.page.wings")).font(.title.bold())
-                VStack(alignment: .leading, spacing: 14) {
-                    WingsPreview(chosen: $chosen, here: here)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
-                        .background(Color.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Text(verbatim: L.text("shell.wings.hint")).font(.callout).foregroundStyle(.secondary)
-                }
-                .card()
+                WingsPreview(chosen: $chosen, here: here, drop: drop)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 28)
+                    .background(Color.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.line, lineWidth: 1))
                 if items.isEmpty {
                     Text(verbatim: L.text("shell.wings.empty")).foregroundStyle(.secondary).card()
                 } else {
@@ -176,6 +173,16 @@ struct WingsPage: View {
         return true
     }
 
+    /// A wing dropped on a slot of the picture: placed there and that slot
+    /// chosen. The core refuses a place where it does not fit.
+    private func drop(_ token: String, on slot: Slot) -> Bool {
+        guard let item = items.first(where: { $0.token == token }) else { return false }
+        chosen = slot
+        guard !(item.side == slot.side && item.slots?.lowerBound == slot.n), slot.n + item.wing.size - 1 <= 3 else { return false }
+        send(.setWingPlace(id: item.addon.id, wing: item.wing.id, place: slot.place))
+        return true
+    }
+
     static func parse(_ place: String) -> (side: String, slot: Int)? {
         let parts = place.split(separator: "-")
         guard parts.count == 2, let n = Int(parts[1]) else { return nil }
@@ -196,6 +203,8 @@ struct WingsPage: View {
 private struct WingsPreview: View {
     @Binding var chosen: WingsPage.Slot
     let here: (WingsPage.Slot) -> [WingsPage.Item]
+    let drop: (String, WingsPage.Slot) -> Bool
+    @State private var target: WingsPage.Slot?
 
     private let d: CGFloat = 28
     private let gap: CGFloat = 6
@@ -221,7 +230,7 @@ private struct WingsPreview: View {
         let wings = here(s)
         let selected = s == chosen
         let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        return Button { chosen = s } label: {
+        return Group {
             ZStack(alignment: .topTrailing) {
                 if let first = wings.first {
                     shape.fill(Color.cell)
@@ -242,15 +251,41 @@ private struct WingsPreview: View {
                         .foregroundStyle(Color.warmGrey)
                         .frame(width: d, height: d)
                 }
-                shape.strokeBorder(Color.bone, lineWidth: selected ? 2 : 0)
+                shape.strokeBorder(Color.bone, lineWidth: selected || target == s ? 2 : 0)
             }
             .frame(width: d, height: d)
+            .scaleEffect(target == s ? 1.15 : 1)
+            .animation(.easeOut(duration: 0.12), value: target)
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        // A tap, not a Button: a Button keeps the mouse-down a drag starts from.
+        .onTapGesture { chosen = s }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { chosen = s }
+        // Drag the first wing of a slot to another slot, or a wing from the lists below onto a slot.
+        .modifier(DragIf(token: wings.first?.token, preview: wings.first.map { AnyView(AddonIcon(addon: $0.addon, size: 16)) }))
+        .dropDestination(for: String.self) { tokens, _ in
+            tokens.first.map { drop($0, s) } ?? false
+        } isTargeted: { on in
+            if on { target = s } else if target == s { target = nil }
+        }
         .help(Text(verbatim: ([WingsPage.title(s.side, s.n...s.n)] + wings.map(\.wing.name)).joined(separator: " · ")))
         .accessibilityLabel(Text(verbatim: WingsPage.title(s.side, s.n...s.n)))
         .accessibilityValue(Text(verbatim: wings.map(\.wing.name).joined(separator: ", ")))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// `.draggable` only when there is something to drag.
+struct DragIf: ViewModifier {
+    let token: String?
+    let preview: AnyView?
+
+    func body(content: Content) -> some View {
+        if let token {
+            content.draggable(token) { preview.padding(8).background(Color.cellHover, in: Circle()).foregroundStyle(Color.bone) }
+        } else {
+            content
+        }
     }
 }

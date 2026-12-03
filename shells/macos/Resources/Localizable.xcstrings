@@ -2194,23 +2194,6 @@
         }
       }
     },
-    "shell.addon.circle.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Click a circle to put this addon in it, or to take it out."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cliquez sur un cercle pour y placer cette extension, ou pour l’en retirer."
-          }
-        }
-      }
-    },
     "shell.addon.circle.off": {
       "extractionState": "manual",
       "localizations": {
@@ -2224,23 +2207,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activez cette extension pour la placer dans un cercle."
-          }
-        }
-      }
-    },
-    "shell.addon.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Description"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Description"
           }
         }
       }
@@ -2330,23 +2296,6 @@
         }
       }
     },
-    "shell.addons.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No addon installed."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucune extension installée."
-          }
-        }
-      }
-    },
     "shell.addons.enable": {
       "extractionState": "manual",
       "localizations": {
@@ -2360,23 +2309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activer"
-          }
-        }
-      }
-    },
-    "shell.addons.imported.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No imported addon. Use Import Addon… below."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucune extension importée. Utilisez Importer une extension… plus bas."
           }
         }
       }
@@ -3452,23 +3384,6 @@
         }
       }
     },
-    "shell.settings.circles.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Click a circle to choose the module it opens."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cliquez sur un cercle pour choisir le module qu’il ouvre."
-          }
-        }
-      }
-    },
     "shell.settings.none": {
       "extractionState": "manual",
       "localizations": {
@@ -3979,23 +3894,6 @@
         }
       }
     },
-    "shell.store.updates.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only an addon installed from a source is updated, from that same source. An update that asks for new permissions always waits for your confirmation."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seul un addon installé depuis une source est mis à jour, depuis cette même source. Une mise à jour qui demande de nouvelles permissions attend toujours votre confirmation."
-          }
-        }
-      }
-    },
     "shell.text-input.label": {
       "extractionState": "manual",
       "localizations": {
@@ -4387,23 +4285,6 @@
         }
       }
     },
-    "shell.confirm.from-source": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From source"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depuis la source"
-          }
-        }
-      }
-    },
     "shell.confirm.third-party": {
       "extractionState": "manual",
       "localizations": {
@@ -4468,23 +4349,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun addon listé pour l'instant."
-          }
-        }
-      }
-    },
-    "shell.store.entry.line": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{version} · {tier} · {source}"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{version} · {tier} · {source}"
           }
         }
       }
@@ -4655,23 +4519,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utiliser {name}"
-          }
-        }
-      }
-    },
-    "shell.store.source.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A GitHub repository (owner/repo) that holds an index.json, or the https address of an index elsewhere. You are responsible for the sources you add."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un dépôt GitHub (propriétaire/dépôt) qui contient un index.json, ou l'adresse https d'un index ailleurs. Tu es responsable des sources que tu ajoutes."
           }
         }
       }
@@ -5271,23 +5118,6 @@
         }
       }
     },
-    "shell.wings.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Click a slot, then choose below what goes there. The shown wings sit next to each other from the notch outward. A conditional wing, dimmed, shows only while its addon has something to show, in place of the wings it covers."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cliquez sur un emplacement, puis choisissez en dessous ce qui y va. Les ailes affichées se suivent à partir de l'encoche. Une aile conditionnelle, atténuée, n'apparaît que quand son addon a quelque chose à montrer, à la place des ailes qu'elle couvre."
-          }
-        }
-      }
-    },
     "shell.wings.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -5726,6 +5556,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mises à jour"
+          }
+        }
+      }
+    },
+    "shell.settings.system": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Système"
+          }
+        }
+      }
+    },
+    "shell.common.close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer"
+          }
+        }
+      }
+    },
+    "shell.addon.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Description"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Description"
           }
         }
       }

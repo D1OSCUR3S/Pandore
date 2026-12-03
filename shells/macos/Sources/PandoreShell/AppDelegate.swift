@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchController?
     private var settingsWindow: NSWindow?
     private var confirmationWindow: NSWindow?
+    /// The request the confirmation window shows, until it is answered.
+    private var pendingConfirmation: UInt64?
     private let ink = InkDrop()
     /// Shell preference, not core state: which module each circle opens.
     private static let slotsKey = "circleSlots"
@@ -233,15 +235,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showConfirmation(_ request: ConfirmationRequest) {
+        // Replaced by a newer request: the old one is not cancelled by this close.
+        pendingConfirmation = nil
         confirmationWindow?.close()
         let view = ConfirmationView(request: request) { [weak self] confirm, ack in
-            self?.send(.answer(token: request.token, confirm: confirm, nativeAcknowledged: ack))
-            self?.model.confirmation = nil
-            self?.confirmationWindow?.close()
+            self?.answerConfirmation(confirm: confirm, ack: ack)
         }
         let w = window(L.text("shell.confirm.title", [("name", request.name)]), view)
+        // Black from edge to edge, like the settings: only the window buttons show.
+        w.styleMask.insert(.fullSizeContentView)
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        // Fixed size, like the settings.
+        w.styleMask.remove(.resizable)
+        w.delegate = self
         confirmationWindow = w
+        pendingConfirmation = request.token
         present(w)
+    }
+
+    /// Sends the answer once; the window then closes. Closing the window
+    /// without an answer cancels: the addon is not installed.
+    private func answerConfirmation(confirm: Bool, ack: Bool) {
+        guard let token = pendingConfirmation else { return }
+        pendingConfirmation = nil
+        send(.answer(token: token, confirm: confirm, nativeAcknowledged: ack))
+        model.confirmation = nil
+        confirmationWindow?.close()
     }
 
     private func showImportErrors(_ errors: [HostMessage]) {
@@ -283,6 +303,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate: NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        if notification.object as? NSWindow === confirmationWindow { answerConfirmation(confirm: false, ack: false) }
+    }
+
     /// The settings window goes back up into the notch as ink.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard sender === settingsWindow, Motion.inkDrop,

@@ -54,8 +54,9 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
-                // Just under the window buttons, not under the whole toolbar band.
-                .padding(.top, 40)
+                // The window buttons sit 19pt under the window top (unified
+                // toolbar); the first row sits the same 19pt under them.
+                .padding(.top, 52)
             }
             .ignoresSafeArea(edges: .top)
             // Pure black, not the grey sidebar material.
@@ -118,17 +119,11 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 title("shell.settings.page.notch")
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(verbatim: L.text("shell.settings.circles")).font(.headline)
+                SettingsGroup(title: L.text("shell.settings.circles")) {
                     CirclePreview(model: model, setSlot: setSlot)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
-                        .background(Color.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Text(verbatim: L.text("shell.settings.circles.hint"))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 28)
                 }
-                .card()
                 OpenTabCard(model: model, set: setOpenTab).card()
             }
             .padding(28)
@@ -141,9 +136,9 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 title("shell.settings.page.general")
-                UpdateCard(updater: Updater.shared).card()
-                LaunchAtLoginCard().card()
-                AnimationsCard().card()
+                UpdateCard(updater: Updater.shared)
+                SettingsGroup(title: L.text("shell.settings.system")) { LaunchAtLoginRow() }
+                AnimationsGroup()
             }
             .padding(28)
             .frame(maxWidth: 760, alignment: .leading)
@@ -155,9 +150,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 title("shell.addons.title")
-                AddonsView(model: model) { page = .addon($0) }
-                ActionRow(symbol: "square.and.arrow.down", key: "shell.menu.import", action: importAddon)
-                    .card(padding: 6)
+                AddonsView(model: model, open: { page = .addon($0) }, importAddon: importAddon)
             }
             .padding(28)
             .frame(maxWidth: 760, alignment: .leading)
@@ -207,30 +200,69 @@ private struct OpenTabCard: View {
     }
 }
 
-/// Pandore's own updates: where it stands, one button, and the automatic switch.
+/// Pandore's own updates: the app icon and version, where it stands, one
+/// button, and the automatic switch.
 private struct UpdateCard: View {
     let updater: Updater
     @AppStorage(Updater.autoKey) private var automatic = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Text(verbatim: L.text("shell.update.title")).font(.headline)
-                if updater.available != nil { UpdateBadge() }
-            }
-            HStack {
-                Text(verbatim: status).foregroundStyle(.secondary)
-                Spacer()
+        VStack(spacing: 12) {
+            HStack(spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 56, height: 56)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(verbatim: "Pandore").font(.title2.bold())
+                        Text(verbatim: Updater.current)
+                            .font(.caption.weight(.medium).monospacedDigit())
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Color.cellStrong, in: Capsule())
+                    }
+                    HStack(spacing: 6) {
+                        statusIcon
+                        Text(verbatim: status).font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 12)
                 if updater.available != nil {
                     Button { Task { await updater.install() } } label: { Text(verbatim: L.text("shell.update.install")) }
+                        .buttonStyle(BrandButton(prominent: true))
                         .disabled(updater.phase == .installing)
                 } else {
-                    Button { Task { await updater.check() } } label: { Text(verbatim: L.text("shell.update.check")) }
-                        .disabled(updater.phase == .checking)
+                    Button { Task { await updater.check() } } label: {
+                        Label { Text(verbatim: L.text("shell.update.check")) } icon: { Image(systemName: "arrow.clockwise") }
+                    }
+                    .buttonStyle(BrandButton())
+                    .disabled(updater.phase == .checking)
                 }
             }
-            Toggle(isOn: $automatic) { Text(verbatim: L.text("shell.update.automatic")) }
-                .toggleStyle(.switch)
+            .padding(16)
+            .background(
+                LinearGradient(colors: [Color.aegean.opacity(0.55), Color.well], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.line, lineWidth: 1))
+            SettingsGroup(title: L.text("shell.update.title")) {
+                PrefRow(symbol: "arrow.triangle.2.circlepath", title: L.text("shell.update.automatic"), tint: .verdigris) {
+                    RowSwitch(label: L.text("shell.update.automatic"), isOn: $automatic)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var statusIcon: some View {
+        switch updater.phase {
+        case .checking, .installing: ProgressView().controlSize(.mini)
+        case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.burntOchre)
+        case .idle, .upToDate:
+            if updater.available != nil {
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.yellowOchre)
+            } else {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.verdigris)
+            }
         }
     }
 
@@ -258,38 +290,42 @@ struct UpdateBadge: View {
 
 /// Opens Pandore when the user logs in. The state lives in macOS (System
 /// Settings > General > Login Items), so it is read back from there.
-private struct LaunchAtLoginCard: View {
+private struct LaunchAtLoginRow: View {
     @State private var on = SMAppService.mainApp.status == .enabled
 
     var body: some View {
-        Toggle(isOn: Binding(get: { on }, set: { want in
-            do {
-                if want { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            } catch {
-                NSLog("Pandore: login item: \(error)")
-            }
-            on = SMAppService.mainApp.status == .enabled
-        })) { Text(verbatim: L.text("shell.settings.login")).font(.headline) }
-            .toggleStyle(.switch)
+        PrefRow(symbol: "power", title: L.text("shell.settings.login")) {
+            RowSwitch(label: L.text("shell.settings.login"), isOn: Binding(get: { on }, set: { want in
+                do {
+                    if want { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                } catch {
+                    NSLog("Pandore: login item: \(error)")
+                }
+                on = SMAppService.mainApp.status == .enabled
+            }))
+        }
     }
 }
 
 /// The settings ink drop and the app-wide reduced motion. The ink toggle is
 /// off while motion is reduced, here or in the system.
-private struct AnimationsCard: View {
+private struct AnimationsGroup: View {
     @AppStorage(Motion.inkDropKey) private var inkDrop = true
     @AppStorage(Motion.reduceKey) private var reduce = false
     @Environment(\.accessibilityReduceMotion) private var systemReduce
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: L.text("shell.settings.animations")).font(.headline)
-            Toggle(isOn: $inkDrop) { Text(verbatim: L.text("shell.settings.animations.ink")) }
-                .disabled(reduce || systemReduce)
-            Toggle(isOn: $reduce) { Text(verbatim: L.text("shell.settings.animations.reduce")) }
-                .disabled(systemReduce)
+        SettingsGroup(title: L.text("shell.settings.animations")) {
+            PrefRow(symbol: "drop", title: L.text("shell.settings.animations.ink")) {
+                RowSwitch(label: L.text("shell.settings.animations.ink"), isOn: $inkDrop)
+            }
+            .disabled(reduce || systemReduce)
+            RowDivider()
+            PrefRow(symbol: "tortoise", title: L.text("shell.settings.animations.reduce"), tint: .cellStrong) {
+                RowSwitch(label: L.text("shell.settings.animations.reduce"), isOn: $reduce)
+            }
+            .disabled(systemReduce)
         }
-        .toggleStyle(.switch)
     }
 }
 
@@ -425,6 +461,7 @@ private struct SlotCircle: View {
     var focus: AddonSummary? = nil
     let d: CGFloat
     @State private var choosing = false
+    @State private var targeted = false
 
     private var addon: AddonSummary? {
         model.slots[slot.rawValue].flatMap { id in model.addons.first { $0.id == id } }
@@ -465,7 +502,7 @@ private struct SlotCircle: View {
     }
 
     private var chooserCircle: some View {
-        Button { choosing = true } label: {
+        Group {
             ZStack {
                 if let addon {
                     Circle().fill(.black)
@@ -475,11 +512,29 @@ private struct SlotCircle: View {
                     Circle().strokeBorder(Color.warmGrey, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                     Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.warmGrey)
                 }
+                Circle().strokeBorder(Color.bone, lineWidth: targeted ? 2 : 0)
             }
             .frame(width: d, height: d)
+            .scaleEffect(targeted ? 1.15 : 1)
+            .animation(.easeOut(duration: 0.12), value: targeted)
             .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        // A tap, not a Button: a Button keeps the mouse-down a drag starts from.
+        .onTapGesture { choosing = true }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { choosing = true }
+        // Drag a circle onto another to swap their modules.
+        .modifier(DragIf(token: addon.map { _ in Self.prefix + String(slot.rawValue) },
+                         preview: addon.map { AnyView(AddonIcon(addon: $0, size: 14)) }))
+        .dropDestination(for: String.self) { tokens, _ in
+            guard let token = tokens.first, token.hasPrefix(Self.prefix),
+                  let raw = Int(token.dropFirst(Self.prefix.count)), let from = CircleSlot(rawValue: raw), from != slot
+            else { return false }
+            let moved = model.slots[from.rawValue]
+            setSlot(from, model.slots[slot.rawValue])
+            setSlot(slot, moved)
+            return true
+        } isTargeted: { targeted = $0 }
         .help(Text(verbatim: L.text(slot.key)))
         .accessibilityLabel(Text(verbatim: L.text(slot.key)))
         .accessibilityValue(Text(verbatim: addon?.name ?? L.text("shell.settings.none")))
@@ -505,6 +560,9 @@ private struct SlotCircle: View {
             .frame(minWidth: 220, alignment: .leading)
         }
     }
+
+    /// What a dragged circle carries, before its slot number.
+    private static let prefix = "pandore.circle:"
 
     private func pick(_ id: String?) {
         setSlot(slot, id)

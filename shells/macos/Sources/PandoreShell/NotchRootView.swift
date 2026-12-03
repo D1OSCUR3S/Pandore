@@ -183,10 +183,6 @@ struct NotchRootView: View {
 
     private var moduleList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: L.text("shell.addons.title"))
-                .font(.system(size: 11, weight: .semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(Color.warmGrey)
             if model.pages.isEmpty {
                 Text(verbatim: L.text("shell.panel.empty")).foregroundStyle(Color.warmGrey)
             } else {

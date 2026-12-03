@@ -16,9 +16,9 @@ struct StorePage: View {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 if let store = model.store {
-                    group("shell.store.addons") { entries(store) }
-                    group("shell.store.updates", footer: "shell.store.updates.hint") { updates(store) }
-                    group("shell.store.sources", footer: "shell.store.source.hint") { sources(store) }
+                    entries(store)
+                    SettingsGroup(title: L.text("shell.store.updates")) { updates(store) }
+                    SettingsGroup(title: L.text("shell.store.sources")) { sources(store) }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -41,50 +41,42 @@ struct StorePage: View {
         }
     }
 
-    private func group<C: View>(_ key: String, footer: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: L.text(key)).font(.headline)
-            VStack(spacing: 0) { content() }.card(padding: 6)
-            if let footer {
-                Text(verbatim: L.text(footer)).font(.callout).foregroundStyle(.secondary)
-            }
-        }
-    }
-
+    /// The addons as a grid of cards.
     @ViewBuilder
     private func entries(_ store: StoreState) -> some View {
-        if store.entries.isEmpty {
-            Text(verbatim: L.text(store.sources.contains(where: \.fetching) ? "shell.store.fetching" : "shell.store.empty"))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-        }
-        ForEach(Array(store.entries.enumerated()), id: \.element.key) { i, entry in
-            if i > 0 { Divider().padding(.leading, 62) }
-            EntryRow(entry: entry, installing: store.isInstalling(entry),
-                     install: { send(.storeInstall(source: entry.source, id: entry.id)) },
-                     update: { send(.storeUpdate(id: entry.id)) })
+        SettingsGroup(title: L.text("shell.store.addons")) {
+            if store.entries.isEmpty {
+                Text(verbatim: L.text(store.sources.contains(where: \.fetching) ? "shell.store.fetching" : "shell.store.empty"))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 8)], spacing: 8) {
+                    ForEach(store.entries, id: \.key) { entry in
+                        EntryCard(entry: entry, installing: store.isInstalling(entry),
+                                  install: { send(.storeInstall(source: entry.source, id: entry.id)) },
+                                  update: { send(.storeUpdate(id: entry.id)) })
+                    }
+                }
+                .padding(4)
+            }
         }
     }
 
     /// The two update choices, sent together as the core keeps them.
     @ViewBuilder
     private func updates(_ store: StoreState) -> some View {
-        toggle("shell.store.updates.check", store.checkUpdates) {
-            send(.storeSetUpdates(check: $0, autoUpdate: store.autoUpdate))
+        PrefRow(symbol: "bell.badge", title: L.text("shell.store.updates.check")) {
+            RowSwitch(label: L.text("shell.store.updates.check"), isOn: Binding(get: { store.checkUpdates }, set: {
+                send(.storeSetUpdates(check: $0, autoUpdate: store.autoUpdate))
+            }))
         }
-        Divider().padding(.leading, 10)
-        toggle("shell.store.updates.auto", store.autoUpdate) {
-            send(.storeSetUpdates(check: store.checkUpdates, autoUpdate: $0))
+        RowDivider()
+        PrefRow(symbol: "arrow.down.circle", title: L.text("shell.store.updates.auto"), tint: .verdigris) {
+            RowSwitch(label: L.text("shell.store.updates.auto"), isOn: Binding(get: { store.autoUpdate }, set: {
+                send(.storeSetUpdates(check: store.checkUpdates, autoUpdate: $0))
+            }))
         }
-    }
-
-    private func toggle(_ key: String, _ on: Bool, _ set: @escaping (Bool) -> Void) -> some View {
-        Toggle(isOn: Binding(get: { on }, set: set)) { Text(verbatim: L.text(key)) }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
     }
 
     @ViewBuilder
@@ -147,9 +139,9 @@ private struct OfficialTag: View {
     }
 }
 
-/// One addon of one source. The source is in the subtitle, so the same id
-/// from two sources reads as two choices.
-private struct EntryRow: View {
+/// One addon of one source, as a card: icon, name, description and a small
+/// state mark. A click opens the sheet with everything and the action.
+private struct EntryCard: View {
     let entry: StoreState.Entry
     let installing: Bool
     let install: () -> Void
@@ -157,100 +149,184 @@ private struct EntryRow: View {
     @State private var showDetails = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            EntryIcon(svg: entry.icon, size: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: entry.name).font(.body.weight(.semibold))
-                if !entry.description.isEmpty {
-                    Text(verbatim: entry.description)
+        TileButton(highlight: entry.update, action: { showDetails = true }) {
+            HStack(alignment: .top, spacing: 12) {
+                EntryIcon(svg: entry.icon, size: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Text(verbatim: entry.name).font(.body.weight(.semibold)).lineLimit(1)
+                        if entry.official { OfficialSeal() }
+                        Spacer(minLength: 4)
+                        mark
+                    }
+                    Text(verbatim: entry.description.isEmpty ? entry.sourceName : entry.description)
                         .font(.callout).foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .help(entry.description)
-                }
-                HStack(spacing: 6) {
-                    Text(verbatim: L.text("shell.store.entry.line", [
-                        ("version", entry.version),
-                        ("tier", L.text(entry.tier == .wasm ? "shell.tier.wasm" : "shell.tier.native")),
-                        ("source", entry.sourceName),
-                    ]))
-                    .font(.caption).foregroundStyle(.secondary)
-                    if entry.official { OfficialTag() }
-                }
-                if entry.update, let installed = entry.installedVersion {
-                    Text(verbatim: L.text(entry.updateAsks ? "shell.store.update.asks" : "shell.store.update.from",
-                                          [("version", installed)]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2, reservesSpace: true)
+                        .multilineTextAlignment(.leading)
                 }
             }
-            Spacer()
-            HStack(spacing: 12) {
-            Button { showDetails = true } label: { Image(systemName: "info.circle") }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text(verbatim: L.text("shell.store.details")))
-                .popover(isPresented: $showDetails, arrowEdge: .bottom) { details }
-            action
-            }
-            .frame(minHeight: 40)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .accessibilityHint(Text(verbatim: L.text("shell.store.details")))
+        .sheet(isPresented: $showDetails) {
+            EntrySheet(entry: entry, installing: installing, install: install, update: update)
+        }
+    }
+
+    /// Installed, update available, or installing; nothing when not installed.
+    @ViewBuilder private var mark: some View {
+        if installing {
+            ProgressView().controlSize(.mini)
+        } else if entry.update {
+            Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.yellowOchre)
+                .help(Text(verbatim: L.text("shell.store.update", [("version", entry.version)])))
+                .accessibilityLabel(Text(verbatim: L.text("shell.store.update", [("version", entry.version)])))
+        } else if entry.installed {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.verdigris)
+                .help(Text(verbatim: L.text("shell.store.installed")))
+                .accessibilityLabel(Text(verbatim: L.text("shell.store.installed")))
+        }
+    }
+}
+
+private struct OfficialSeal: View {
+    var body: some View {
+        Image(systemName: "checkmark.seal.fill")
+            .font(.system(size: 11))
+            .foregroundStyle(Color.bone)
+            .help(Text(verbatim: L.text("shell.store.official")))
+            .accessibilityLabel(Text(verbatim: L.text("shell.store.official")))
+    }
+}
+
+/// One fact of the store sheet: a symbol, a small title over the value.
+private struct InfoTile: View {
+    let symbol: String
+    let title: String
+    let value: String
+    var link: URL? = nil
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Color.bone)
+                .frame(width: 26, height: 26)
+                .background(Color.aegean, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: title).font(.caption).foregroundStyle(.secondary)
+                Group {
+                    if let link {
+                        Link(destination: link) { Text(verbatim: value) }
+                    } else {
+                        Text(verbatim: value).textSelection(.enabled)
+                    }
+                }
+                .lineLimit(1)
+                .truncationMode(.middle)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.line, lineWidth: 1))
+    }
+}
+
+/// Everything about one store entry, and its install or update button.
+private struct EntrySheet: View {
+    let entry: StoreState.Entry
+    let installing: Bool
+    let install: () -> Void
+    let update: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                EntryIcon(svg: entry.icon, size: 52)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(verbatim: entry.name).font(.title2.bold())
+                        if entry.official { OfficialSeal() }
+                    }
+                    Text(verbatim: entry.sourceName).font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                action
+            }
+            .padding(16)
+            .background(
+                LinearGradient(colors: [Color.aegean.opacity(0.55), Color.well], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.line, lineWidth: 1))
+            if !entry.description.isEmpty {
+                Text(verbatim: entry.description).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
+            if entry.update, let installed = entry.installedVersion {
+                Flagged(text: L.text(entry.updateAsks ? "shell.store.update.asks" : "shell.store.update.from", [("version", installed)]),
+                        color: entry.updateAsks ? .burntOchre : .yellowOchre,
+                        symbol: entry.updateAsks ? "exclamationmark.triangle.fill" : "arrow.down.circle.fill")
+                    .font(.callout)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow {
+                    InfoTile(symbol: "number", title: L.text("shell.confirm.version"), value: entry.version)
+                    InfoTile(symbol: "cpu", title: L.text("shell.confirm.tier"),
+                             value: L.text(entry.tier == .wasm ? "shell.tier.wasm" : "shell.tier.native"))
+                }
+                GridRow {
+                    InfoTile(symbol: "tag", title: L.text("shell.confirm.id"), value: entry.id)
+                    // Declared by the source, shown as given (docs/specs/SOURCES.md).
+                    InfoTile(symbol: "link", title: L.text("shell.store.project"), value: entry.origin, link: URL(string: entry.origin))
+                }
+            }
+            HStack(spacing: 10) {
+                Text(verbatim: L.text("shell.confirm.badges"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.warmGrey)
+                BadgeRow(badges: entry.orderedBadges)
+            }
+            .padding(.horizontal, 4)
+            HStack {
+                Spacer()
+                Button { dismiss() } label: { Text(verbatim: L.text("shell.common.close")) }
+                    .buttonStyle(BrandButton())
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(18)
+        .frame(width: 520)
+        .background(Color.black)
+        .brandText()
+        .preferredColorScheme(.dark)
     }
 
     @ViewBuilder
     private var action: some View {
-        if entry.update && installing {
+        if installing {
             ProgressView().controlSize(.small)
         } else if entry.update {
             Button(action: update) { Text(verbatim: L.text("shell.store.update", [("version", entry.version)])) }
                 .buttonStyle(BrandButton(prominent: true))
-                .controlSize(.small)
         } else if entry.installed {
-            Text(verbatim: L.text(entry.installedFrom == entry.source ? "shell.store.installed" : "shell.store.installed-elsewhere"))
-                .font(.callout)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Color.cellHover, in: Capsule())
-        } else if installing {
-            ProgressView().controlSize(.small)
+            Label { Text(verbatim: L.text(entry.installedFrom == entry.source ? "shell.store.installed" : "shell.store.installed-elsewhere")) } icon: {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.verdigris)
+            }
+            .font(.callout)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.cellStrong, in: Capsule())
         } else if !entry.installableHere {
             Text(verbatim: L.text("shell.store.not-here")).font(.callout).foregroundStyle(.secondary)
         } else {
-            Button(action: install) { Text(verbatim: L.text("shell.store.install")) }
-                .buttonStyle(BrandButton(prominent: true))
-                .controlSize(.small)
+            Button(action: install) {
+                Label { Text(verbatim: L.text("shell.store.install")) } icon: { Image(systemName: "arrow.down") }
+            }
+            .buttonStyle(BrandButton(prominent: true))
         }
-    }
-
-    private var details: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                EntryIcon(svg: entry.icon, size: 36)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: entry.name).font(.headline)
-                    Text(verbatim: entry.id).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                }
-            }
-            if !entry.description.isEmpty {
-                Text(verbatim: entry.description).fixedSize(horizontal: false, vertical: true)
-            }
-            LabeledContent { Text(verbatim: entry.sourceName).textSelection(.enabled) } label: {
-                Text(verbatim: L.text("shell.confirm.from-source"))
-            }
-            LabeledContent {
-                // Declared by the source, shown as given (docs/specs/SOURCES.md).
-                if let url = URL(string: entry.origin) {
-                    Link(destination: url) { Text(verbatim: entry.origin).lineLimit(1).truncationMode(.middle) }
-                } else {
-                    Text(verbatim: entry.origin)
-                }
-            } label: {
-                Text(verbatim: L.text("shell.store.project"))
-            }
-            Text(verbatim: L.text("shell.confirm.badges")).font(.headline)
-            BadgeRow(badges: entry.orderedBadges)
-        }
-        .padding(16)
-        .frame(width: 420, alignment: .leading)
     }
 }
 
