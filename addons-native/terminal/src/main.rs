@@ -10,11 +10,10 @@
 //! command and whose last output was seen, is closed after the delay the
 //! user set (`idle-close`, minutes).
 
-use std::ffi::{CStr, OsStr};
+use std::ffi::CStr;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
-use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -92,16 +91,7 @@ impl Session {
         }
         // Helpers a prompt starts detached (p10k's gitstatusd) are not the
         // shell's children, so they do not count.
-        let mut pids = [0 as libc::pid_t; 4];
-        // SAFETY: the buffer and its size in bytes match.
-        let n = unsafe {
-            libc::proc_listchildpids(
-                c.id() as _,
-                pids.as_mut_ptr().cast(),
-                std::mem::size_of_val(&pids) as _,
-            )
-        };
-        n > 0
+        has_children(c.id())
     }
 
     fn kill(&mut self) {
@@ -278,8 +268,33 @@ fn set_size(master: &File, (cols, rows): (u16, u16)) {
     unsafe { libc::ioctl(master.as_raw_fd(), libc::TIOCSWINSZ as _, &size) };
 }
 
+/// Whether a process has a child process.
+#[cfg(target_os = "macos")]
+fn has_children(pid: u32) -> bool {
+    let mut pids = [0 as libc::pid_t; 4];
+    // SAFETY: the buffer and its size in bytes match.
+    let n = unsafe {
+        libc::proc_listchildpids(
+            pid as _,
+            pids.as_mut_ptr().cast(),
+            std::mem::size_of_val(&pids) as _,
+        )
+    };
+    n > 0
+}
+
+/// Whether a process has a child process (CI builds the addon on Linux).
+#[cfg(not(target_os = "macos"))]
+fn has_children(pid: u32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/task/{pid}/children"))
+        .is_ok_and(|c| !c.trim().is_empty())
+}
+
 /// The working directory of a running process.
+#[cfg(target_os = "macos")]
 fn cwd(pid: u32) -> Option<PathBuf> {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
     // SAFETY: a plain struct of integers and bytes, filled by the call.
     let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
     let size = std::mem::size_of_val(&info) as libc::c_int;
@@ -299,6 +314,12 @@ fn cwd(pid: u32) -> Option<PathBuf> {
     // SAFETY: the kernel ends the path with a NUL inside the buffer.
     let path = unsafe { CStr::from_ptr(info.pvi_cdir.vip_path.as_ptr().cast()) };
     Some(PathBuf::from(OsStr::from_bytes(path.to_bytes())))
+}
+
+/// The working directory of a running process (CI builds the addon on Linux).
+#[cfg(not(target_os = "macos"))]
+fn cwd(pid: u32) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
 }
 
 /// Opens a pseudo-terminal and starts the login shell on it, in its own
