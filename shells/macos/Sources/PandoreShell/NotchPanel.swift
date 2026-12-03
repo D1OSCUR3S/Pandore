@@ -23,6 +23,13 @@ final class NotchPanel: NSPanel {
         setAccessibilityLabel(L.text("shell.panel.label"))
     }
 
+    /// Ordering in puts the window back in the current Space, so it rejoins
+    /// the overlay Space each time (DECISIONS.md, 2026-12-03 exception).
+    override func orderFrontRegardless() {
+        super.orderFrontRegardless()
+        OverlaySpace.shared?.adopt(self)
+    }
+
     override var canBecomeKey: Bool { allowsKey }
     override var canBecomeMain: Bool { false }
 }

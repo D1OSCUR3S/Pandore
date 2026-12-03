@@ -119,7 +119,9 @@ Its look is the reference for [design/IDENTITY.md](design/IDENTITY.md).
   screen without one, as a notch-like shape at the top centre. It opens on
   hover or click, grows to fit its content, shows circles around it (settings,
   addon list, and addons the user assigns), and hides on sleep, user switching and
-  full screen on a screen without a notch. Documented APIs only.
+  full screen on a screen without a notch. Documented APIs only, except the
+  SkyLight overlay Space that keeps the panel fixed during Space swipes
+  (DECISIONS.md), with the documented behaviour as fallback.
 - It renders the resolved widget tree in SwiftUI under the notch and the
   wings the core places beside the camera housing, sends widget events back by
   node `id`, and provides `ui.text-input`, `clipboard.write`, `storage.secret`
