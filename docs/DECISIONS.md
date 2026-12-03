@@ -580,6 +580,10 @@ NC6, NS1 to NS3), with the owner's choices of 2026-11-28, written here on
   Pandore cannot limit it.
 - Native packages are folders. Music and terminal are bundled in the app;
   other native packages are imported.
+- Pandore.app carries `NSCalendarsFullAccessUsageDescription`, so a native
+  addon it starts can read calendars with EventKit: macOS asks in Pandore's
+  name, once, and the access then covers every native addon. Decided by the
+  owner on 2026-12-03 for the Apple Calendar addon of the marketplace.
 - Dependency: `libc` 0.2.191 (`MIT OR Apache-2.0`), native tier only.
 - Reference addon ids: `org.pandore.terminal`, `org.pandore.music`. The
   `org.pandore` prefix assumes a domain the project is not known to own.
