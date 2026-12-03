@@ -41,6 +41,8 @@ struct NodeView: View {
                 .foregroundStyle(color(style.color))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
+                // In a row or a wing, plain text gets its width before a marquee sibling.
+                .layoutPriority(1)
         case let .button(id, label, icon):
             if let icon, let symbol = IconButton.symbols[icon] {
                 IconButton(symbol: symbol, label: label, prominent: icon == "play" || icon == "pause") {
