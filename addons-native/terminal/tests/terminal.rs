@@ -82,8 +82,9 @@ fn streams_shells_to_terminal_tabs() {
     closed(&h, "term-2");
     h.tree_where(ID, |t| t.contains("terminal #term-3"));
 
-    // A shell that ends offers a restart in the same tab.
-    h.input(ID, "term-3", "exit\r");
+    // A shell that ends offers a restart in the same tab, in the folder it
+    // was in (seen once a second).
+    h.input(ID, "term-3", "cd /tmp; sleep 2; exit\r");
     h.tree_where(ID, |t| {
         t.contains("The shell ended.") && t.contains("Restart")
     });
@@ -92,8 +93,43 @@ fn streams_shells_to_terminal_tabs() {
     h.tree_where(ID, |t| {
         t.contains("terminal #term-4") && !t.contains("The shell ended.")
     });
-    h.input(ID, "term-4", "echo again-$((1+1))\r");
-    h.terminal_output(ID, "again-2");
+    h.input(ID, "term-4", "echo again-$((1+1)) $(pwd -P)\r");
+    h.terminal_output(ID, "again-2 /private/tmp");
+
+    // Closing a terminal that runs a command asks first.
+    h.input(ID, "term-4", "echo go-$((1+1)); sleep 30\r");
+    h.terminal_output(ID, "go-2");
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    h.press(ID, "close");
+    h.tree_where(ID, |t| t.contains("button #close-confirm"));
+    h.press(ID, "close-cancel");
+    h.tree_where(ID, |t| {
+        !t.contains("#close-confirm") && t.contains("terminal #term-4")
+    });
+    h.press(ID, "close");
+    h.tree_where(ID, |t| t.contains("button #close-confirm"));
+    h.press(ID, "close-confirm");
+    closed(&h, "term-4");
+    h.tree_where(ID, |t| {
+        t.contains("terminal #term-5") && !t.contains("#close-confirm")
+    });
+
+    // Tab shortcuts typed in the terminal act as the buttons.
+    h.shortcut(ID, "term-5", "new");
+    h.tree_where(ID, |t| {
+        t.contains("terminal #term-6") && t.contains("\"2/2\"")
+    });
+    h.shortcut(ID, "term-6", "previous");
+    h.tree_where(ID, |t| {
+        t.contains("terminal #term-5") && t.contains("\"1/2\"")
+    });
+    h.shortcut(ID, "term-5", "next");
+    h.tree_where(ID, |t| t.contains("terminal #term-6"));
+    h.shortcut(ID, "term-6", "close");
+    closed(&h, "term-6");
+    h.tree_where(ID, |t| {
+        t.contains("terminal #term-5") && t.contains("\"1/1\"")
+    });
     h.core.send(ShellInput::Disable { id: ID.into() });
     h.state(ID, AddonState::Disabled);
 }

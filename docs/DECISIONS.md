@@ -163,8 +163,10 @@ Decided by the owner on 2026-11-30.
   not provide it. A package that declares a capability its stored grants lack
   is confirmed again before it starts. Decided by the owner on 2026-11-30.
 - Addon settings: a manifest declares `[[settings]]` (`toggle`, `choice`,
-  `number`, `text`), each with a required default (specs/MANIFEST.md section
-  2). The core checks and stores the values per addon, and sends them to the
+  `number`, `text`, `font`), each with a required default (specs/MANIFEST.md
+  section 2). A `font` setting is drawn as a menu of the monospaced font
+  families installed, after the shell's own font (an empty value); added by
+  the owner on 2026-12-03. The core checks and stores the values per addon, and sends them to the
   addon in a `settings` event after `start` and after each change. The shell
   draws them on the addon's page in the settings window. Decided by the owner
   on 2026-11-30.
@@ -243,7 +245,7 @@ These ideas are still valid. Their details are written in
   first: `start`, `stop`, `grants-changed`, `settings` (with `values`), or
   `widget` with `node`, `kind`
   (`press`, `change`, `submit`, `focus`, `blur`, and for a `terminal`
-  `input` and `resize`) and `value` for text. Step 4
+  `input`, `resize` and `shortcut`) and `value` for text. Step 4
   adds `timer` and, for `net.http`, `http-head`, `http-chunk`, `http-end` and
   `http-error`, also with `type` first.
 - An identical tree is not sent to the shell again. An event for an `id` that
@@ -267,10 +269,18 @@ These ideas are still valid. Their details are written in
   tree.
 - Terminal addon: one tab per shell, at most 5, in a row at the top of its
   page (arrows and `2/3` on the left, to go to the terminal on either side, with
-  wrap-around; new terminal and closing the shown one on the right). It has no wing. A tab that is not shown and whose shell runs no command (its
-  foreground process group is the shell's) closes after the `idle-close`
-  setting, in minutes from 0 (never) to 10, 1 by default. Closing the last tab opens a
-  new one. Decided by the owner on 2026-11-30.
+  wrap-around, then a dot when another tab has output not seen yet; new
+  terminal and closing the shown one on the right). It has no wing. A new terminal starts in the shown shell's
+  folder, and a restart in the folder the ended shell was last seen in
+  (checked each second). A shell runs a command when its terminal's
+  foreground process group is not the shell's or when the shell has a child
+  process (a job in the background or stopped). Closing a tab whose shell
+  runs a command asks for a confirmation first. A tab that is not shown,
+  whose shell runs no command and that has no command output written while
+  it was hidden and not shown since, closes after the `idle-close` setting,
+  a choice of never, 1, 5, 10, 30 or 60 minutes, 10 by default. Closing the last tab opens
+  a new one. Decided by the owner on 2026-11-30, changed by the owner on
+  2026-12-03.
 - A `terminal` node is a terminal the shell draws (decided by the owner on
   2026-11-30). The addon owns the program and its pseudo-terminal; it streams
   the program's output as text with the host call `terminal_write` (node,
@@ -282,7 +292,16 @@ These ideas are still valid. Their details are written in
   size; the panel shows only the top rows in use and grows when there is more
   (design/IDENTITY.md section 4), so it does not open at its largest. Like `text-input`, it needs
   `ui.text-input`. A program cannot set the clipboard through it (OSC 52 is
-  refused).
+  refused). Command-K clears its history and sends Control-L to the program,
+  which redraws its screen. Command-T, Command-W, Command-Shift-[ and
+  Command-Shift-] typed in it reach the addon as a `shortcut` event with the
+  value `new`, `close`, `previous` or `next`, for its tabs; the terminal
+  addon treats them as its buttons (a close still asks first when a command
+  runs). Decided by the owner on 2026-12-03. Its optional `font` names an
+  installed font family (absent, empty or not installed: the shell's own
+  monospaced font), so a prompt that needs a Nerd Font can be drawn; the
+  terminal addon takes it from its `font` setting, empty by default.
+  Decided by the owner on 2026-12-03.
 
 ### Wings
 
