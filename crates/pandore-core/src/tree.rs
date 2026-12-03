@@ -127,6 +127,9 @@ pub enum Node {
         /// Drawn as the chosen one of its kind (an open gauge).
         #[serde(default)]
         selected: bool,
+        /// Drawn as its child alone, without the card (a list row).
+        #[serde(default)]
+        plain: bool,
     },
     Text {
         text: Label,
@@ -226,6 +229,7 @@ pub enum ShellNode {
         id: String,
         child: Box<ShellNode>,
         selected: bool,
+        plain: bool,
     },
     Text {
         text: String,
@@ -457,6 +461,7 @@ fn resolve_node(
             id: i,
             child,
             selected,
+            plain,
         } => {
             let id = id(i)?;
             walk.in_pressable = true;
@@ -466,6 +471,7 @@ fn resolve_node(
                 id,
                 child: Box::new(child?),
                 selected: *selected,
+                plain: *plain,
             }
         }
         Node::Text {
@@ -959,7 +965,7 @@ mod tests {
         assert!(out.has_id("cpu"));
         assert_eq!(
             serde_json::to_value(&out).unwrap(),
-            serde_json::json!({"type":"pressable","id":"cpu","child":{"type":"spacer"},"selected":false})
+            serde_json::json!({"type":"pressable","id":"cpu","child":{"type":"spacer"},"selected":false,"plain":false})
         );
         let with_button = r#"{"type":"pressable","id":"p","child":{"type":"button","id":"b","label":{"value":"x"}}}"#;
         let out = resolve(&parse(with_button), &c).unwrap();

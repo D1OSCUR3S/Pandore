@@ -27,8 +27,8 @@ struct NodeView: View {
         case let .scroll(child, height):
             ScrollView(.vertical) { NodeView(node: child, cx: cx).frame(maxWidth: .infinity, alignment: .leading) }
                 .frame(height: height.map { CGFloat($0) })
-        case let .pressable(id, child, selected):
-            PressableView(selected: selected) { NodeView(node: child, cx: cx) } action: {
+        case let .pressable(id, child, selected, plain):
+            PressableView(selected: selected, plain: plain) { NodeView(node: child, cx: cx) } action: {
                 cx.send(WidgetEvent(node: id, kind: .press))
             }
         case let .text(text, style) where style.color == .error:
@@ -253,7 +253,7 @@ enum Morph {
         switch node {
         case let .image(path, data, size) where size != nil: return [Image(path: path, data: data)]
         case let .column(c), let .row(c): return c.flatMap(sized)
-        case let .scroll(child, _), let .pressable(_, child, _): return sized(child)
+        case let .scroll(child, _), let .pressable(_, child, _, _): return sized(child)
         default: return []
         }
     }
@@ -409,6 +409,8 @@ private struct TextButton: View {
 /// selected. The child's text is the accessible name.
 private struct PressableView<Content: View>: View {
     let selected: Bool
+    /// No card: the child as is, dimmed a little under the pointer.
+    let plain: Bool
     @ViewBuilder let content: Content
     let action: () -> Void
     @State private var hovering = false
@@ -419,9 +421,10 @@ private struct PressableView<Content: View>: View {
         Button(action: action) {
             content
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(shape.fill(fill))
-                .contentShape(shape)
+                .padding(plain ? 0 : 10)
+                .background(shape.fill(plain ? .clear : fill))
+                .opacity(plain && hovering ? 0.7 : 1)
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressScale(scale: 0.98))
         .modifier(PointingHand())
