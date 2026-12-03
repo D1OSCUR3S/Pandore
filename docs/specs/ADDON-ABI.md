@@ -1,7 +1,7 @@
 # Addon ABI
 
 How an addon talks to the host, for both tiers. Unstable 0.x: the host API
-is `0.1.0` until a first release (DECISIONS.md, "WASM tier from Step 4").
+version is the Pandore version (DECISIONS.md, "Core rules from Step 3").
 The manifest, capabilities and widget vocabulary are in
 [MANIFEST.md](MANIFEST.md); the rules behind them are in
 [../DECISIONS.md](../DECISIONS.md). If this file and the code differ, the

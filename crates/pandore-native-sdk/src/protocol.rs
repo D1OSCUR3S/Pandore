@@ -13,8 +13,8 @@ pub const PROTOCOL: u64 = 1;
 /// The value of `binaries[].entry` for this contract.
 pub const ENTRY: &str = "pandore-process-1";
 
-/// The host API version this SDK is built for (W4: `0.1.0` until a release).
-pub const API: &str = "0.1.0";
+/// The host API version this SDK is built for: the Pandore version.
+pub const API: &str = env!("CARGO_PKG_VERSION");
 
 /// Reads one frame. `Ok(None)` at a clean end of input before a frame.
 pub fn read_frame(r: &mut impl Read, max: usize) -> io::Result<Option<Vec<u8>>> {

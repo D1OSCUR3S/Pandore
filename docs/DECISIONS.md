@@ -433,7 +433,10 @@ Validated by the owner on 2026-11-25 (W1 to W13), written here on
   owns the policy (scope, limits, events) and the shell the transport.
 - Base API timers: `timer_set` and `timer_clear`, at most 4 per addon, an
   interval of at least 250 ms.
-- The host API stays `0.1.0` until a first release.
+- The host API version is the Pandore version. An addon that needs a node,
+  field or call added in Pandore `0.1.x` names `>=0.1.x` as its lowest `api`
+  version, so an older Pandore shows it as incompatible instead of refusing
+  its tree.
 - `clipboard.write` works only while the addon handles a `press` event.
 - HTTP bodies are text only.
 - No spacing property and no preferred size in the tree: the shell chooses.

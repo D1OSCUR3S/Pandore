@@ -1,6 +1,6 @@
 /*
  * C ABI for Pandore native addons (docs/specs/ADDON-ABI.md).
- * Unstable 0.x ABI, versioned by the host API (0.1.0).
+ * Unstable 0.x ABI, versioned by the host API (the Pandore version).
  *
  * A native addon is an executable that Pandore starts as a child process.
  * This library, libpandore_native_sdk.a, speaks the wire protocol on stdin
