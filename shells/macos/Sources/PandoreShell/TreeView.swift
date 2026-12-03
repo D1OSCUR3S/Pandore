@@ -315,14 +315,19 @@ private struct MarqueeText: View {
                             let cycle = natural + Self.gap
                             let period = Double(cycle / Self.speed) + Self.wait
                             let phase = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
+                            let shift = CGFloat(max(0, phase - Self.wait)) * Self.speed
+                            // The leading edge fades in only once the line moves,
+                            // so the first letter stays whole at rest.
+                            let lead = min(1, shift / max(1, g.size.width * 0.06))
                             HStack(spacing: Self.gap) { measured; line.accessibilityHidden(true) }
-                                .offset(x: -CGFloat(max(0, phase - Self.wait)) * Self.speed)
+                                .offset(x: -shift)
+                                .frame(width: g.size.width, alignment: .leading)
+                                .clipped()
+                                .mask(LinearGradient(stops: [.init(color: .black.opacity(1 - lead), location: 0),
+                                                             .init(color: .black, location: 0.06),
+                                                             .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
+                                                     startPoint: .leading, endPoint: .trailing))
                         }
-                        .frame(width: g.size.width, alignment: .leading)
-                        .clipped()
-                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
-                                                     .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
-                                             startPoint: .leading, endPoint: .trailing))
                     } else {
                         ZStack(alignment: .leading) {
                             measured.opacity(0).accessibilityHidden(true)
