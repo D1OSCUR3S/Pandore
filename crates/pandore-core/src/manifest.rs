@@ -29,9 +29,10 @@ pub const MANIFEST_VERSION: i64 = 1;
 /// Largest icon file accepted, in bytes. The shell parses it as SVG.
 pub const MAX_ICON_BYTES: u64 = 64 * 1024;
 
-/// Host API version for addons (docs/DECISIONS.md, "Core rules from Step 3").
+/// Host API version for addons: the Pandore version (docs/DECISIONS.md,
+/// "Core rules from Step 3").
 pub fn host_api() -> Version {
-    Version::new(0, 1, 0)
+    Version::parse(env!("CARGO_PKG_VERSION")).expect("workspace version is semver")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

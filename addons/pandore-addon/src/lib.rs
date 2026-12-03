@@ -249,6 +249,14 @@ impl Node {
     pub fn selected(self) -> Node {
         self.set("selected", true.into())
     }
+    /// A `pressable` drawn as its child alone, without the card. Pandore 0.1.8.
+    pub fn plain(self) -> Node {
+        self.set("plain", true.into())
+    }
+    /// A `scroll` with a fixed visible height in points. Pandore 0.1.7.
+    pub fn height(self, points: f64) -> Node {
+        self.set("height", points.into())
+    }
     pub fn multiline(self) -> Node {
         self.set("multiline", true.into())
     }
