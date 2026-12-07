@@ -258,6 +258,9 @@ final class NotchController {
                                    now: ProcessInfo.processInfo.systemUptime)
         if changed {
             apply()
+            // Only here: the pointer opened or closed the panel without a
+            // click, so the trackpad has not already tapped.
+            Haptic.tap(state.phase == .expanded ? Haptic.opened : Haptic.closed)
         }
         if state.idle {
             sampler?.invalidate()

@@ -16,3 +16,21 @@ enum Motion {
         !reduced && (UserDefaults.standard.object(forKey: inkDropKey) as? Bool ?? true)
     }
 }
+
+/// Trackpad taps for changes that no click of the user's just caused, so they
+/// never double the trackpad's own click. Only felt with a finger on a Force
+/// Touch trackpad.
+@MainActor
+enum Haptic {
+    static let opened = [0, 0.09]
+    static let closed = [0.0]
+
+    /// A rhythm: one tap per delay, in seconds.
+    static func tap(_ delays: [Double]) {
+        for d in delays {
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) {
+                NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            }
+        }
+    }
+}

@@ -203,6 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             let played = ink.play(notch: n, window: w.frame, opening: true) { [weak self] in
                 // The real window takes over from the ink.
+                Haptic.tap(Haptic.opened)
                 w.alphaValue = 0
                 self?.present(w)
                 w.animator().alphaValue = 1
@@ -314,7 +315,7 @@ extension AppDelegate: NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard sender === settingsWindow, Motion.inkDrop,
               let n = notch?.housing,
-              ink.play(notch: n, window: sender.frame, opening: false, done: { [weak self] in self?.ink.finish() })
+              ink.play(notch: n, window: sender.frame, opening: false, done: { [weak self] in Haptic.tap(Haptic.closed); self?.ink.finish() })
         else { return true }
         // The ink is drawn over the window first, then the window goes.
         DispatchQueue.main.async { sender.orderOut(nil) }
