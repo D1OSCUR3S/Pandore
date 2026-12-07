@@ -62,7 +62,8 @@ struct NodeView: View {
         case let .wave(level):
             WaveView(level: min(max(level, 0), 1))
         case let .meter(value):
-            ProgressView(value: min(max(value, 0), 1))
+            MeterView(value: min(max(value, 0), 1))
+                .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: cx.addonName))
                 .accessibilityValue(Text(verbatim: L.text("shell.meter.value", [("percent", "\(Int((value * 100).rounded()))")])))
         case let .icon(name):
@@ -363,6 +364,7 @@ private struct IconButton: View {
                           "delete": "trash", "pin": "pin", "unpin": "pin.fill",
                           "restart": "arrow.clockwise", "forward": "chevron.right",
                           "volume": "speaker.wave.2.fill", "volume-mute": "speaker.slash.fill",
+                          "volume-low": "speaker.wave.1.fill", "volume-high": "speaker.wave.3.fill",
                           "brightness": "sun.max.fill",
                           "expand": "chevron.down", "collapse": "chevron.up"]
     let symbol: String
@@ -468,6 +470,28 @@ private struct PressScale: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
             .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+/// `meter`: a bone capsule on a cell track, as wide as its place allows. Not
+/// the system bar: its Aegean tint is too dark to read on black.
+private struct MeterView: View {
+    let value: Double
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @AppStorage(Motion.reduceKey) private var appReduceMotion = false
+
+    var body: some View {
+        Capsule().fill(Color.cellStrong)
+            .overlay(alignment: .leading) {
+                GeometryReader { g in
+                    // Never narrower than its height, so a low value stays a dot.
+                    Capsule().fill(Color.bone)
+                        .frame(width: value > 0 ? max(g.size.height, g.size.width * value) : 0)
+                }
+            }
+            .frame(height: 4)
+            .frame(minWidth: 24, maxWidth: .infinity)
+            .animation(systemReduceMotion || appReduceMotion ? nil : .easeOut(duration: 0.15), value: value)
     }
 }
 

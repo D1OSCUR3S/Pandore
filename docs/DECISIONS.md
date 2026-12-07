@@ -607,7 +607,7 @@ Decided by the owner on 2026-12-01.
   the shown one. Nothing is shown while the panel is open. Native tier only
   today.
 - An `icon` node draws a named symbol from the button icon set, which gains
-  `volume`, `volume-mute` and `brightness`.
+  `volume`, `volume-low`, `volume-high`, `volume-mute` and `brightness`.
 - `input.media-keys` (catch the volume, mute and brightness keys, which needs
   the Accessibility permission), `audio.volume` (read and set the output
   volume and mute) and `display.brightness` (read and set the built-in display
