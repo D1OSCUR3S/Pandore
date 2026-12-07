@@ -153,6 +153,8 @@ struct NotchRootView: View {
         if let cx = context(for: id) {
             HStack(spacing: 6) { ForEach(nodes.indices, id: \.self) { NodeView(node: nodes[$0], cx: cx) } }
                 .padding(.horizontal, 10)
+                // Digits of one width: a changing value does not shake its side.
+                .monospacedDigit()
         }
     }
 

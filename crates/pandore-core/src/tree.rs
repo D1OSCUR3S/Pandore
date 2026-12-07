@@ -66,8 +66,11 @@ pub enum ButtonIcon {
     Restart,
     /// The way ahead, the opposite of `back` (a next page or tab).
     Forward,
-    /// Output volume, and its muted state.
+    /// Output volume (a middle level), a low and a high level, and its
+    /// muted state.
     Volume,
+    VolumeLow,
+    VolumeHigh,
     VolumeMute,
     /// Display brightness.
     Brightness,

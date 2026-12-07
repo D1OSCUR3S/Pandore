@@ -153,6 +153,11 @@ func show(icon: String, level: Float) {
     ])
 }
 
+/// The speaker with one, two or three waves, by thirds; crossed out at zero.
+func volumeIcon(_ level: Float) -> String {
+    level <= 0 ? "volume-mute" : level < 1.0 / 3 ? "volume-low" : level < 2.0 / 3 ? "volume" : "volume-high"
+}
+
 /// What the tap decided. Touched on the tap thread only.
 nonisolated(unsafe) var owned = Swift.Set<Int>()
 nonisolated(unsafe) var brightnessAllowed = false
@@ -169,7 +174,7 @@ func handle(_ key: MediaKey) -> Bool {
             let muted = !Volume.muted(device)
             Volume.setMuted(device, muted)
             let level = Volume.level(device) ?? 0
-            ui.async { show(icon: muted ? "volume-mute" : "volume", level: muted ? 0 : level) }
+            ui.async { show(icon: volumeIcon(muted ? 0 : level), level: muted ? 0 : level) }
             return true
         }
         guard Volume.settable(device, kAudioHardwareServiceDeviceProperty_VirtualMainVolume),
@@ -180,7 +185,7 @@ func handle(_ key: MediaKey) -> Bool {
         Volume.setLevel(device, level)
         // A volume key unmutes, as in macOS.
         if Volume.settable(device, kAudioDevicePropertyMute), Volume.muted(device) { Volume.setMuted(device, false) }
-        ui.async { show(icon: level == 0 ? "volume-mute" : "volume", level: level) }
+        ui.async { show(icon: volumeIcon(level), level: level) }
         return true
     case .brightnessUp, .brightnessDown:
         guard brightnessAllowed, let setter = Brightness.setter, let display = Brightness.display(),

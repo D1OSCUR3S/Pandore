@@ -201,6 +201,11 @@ The shells look the same here with three allowed variants:
 `text` colors in the widget tree: `default` is bone, `secondary` is warm
 grey, `error` is bone after a Pompeian red icon.
 
+The `meter` node is a capsule 4 high, as wide as its place allows: a cell
+strong track, a bone fill never narrower than 4 above zero. A change eases
+out in 0.15 s, not at all with reduced motion. A transient's digits are
+monospaced.
+
 The `terminal` node is black with bone text in a 12 point system monospaced
 font; programs choose their own colors inside it. It is always 320 high for
 the program, but the panel shows only its top rows in use, at least 6: the
