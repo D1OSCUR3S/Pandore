@@ -1,12 +1,16 @@
 # Porting Pandore to Linux and Windows
 
 What Step 7 has to build, what already works on every OS, and what is still
-open. The toolkit for each shell is not chosen (DECISIONS.md, "Linux and
-Windows shells"): this file names options, it decides nothing. The look is
-fixed: every shell follows [design/IDENTITY.md](design/IDENTITY.md).
+open. The Windows toolkit is decided (DECISIONS.md, "Windows shell"). The
+Linux toolkit is not (DECISIONS.md, "Linux shell"): for Linux this file names
+options and decides nothing. The look is fixed: every shell follows
+[design/IDENTITY.md](design/IDENTITY.md), and the closed state on Windows is
+its section 9.
 
-Nothing on Linux or Windows has been built or run. Every statement about
-those systems below is unverified until a step's findings say otherwise.
+Nothing on Linux has been built or run. On Windows only the overlay spike of
+2026-12-15 has run (section 3.6); the core, the services and the shell are
+unverified there. Every other statement about those systems below is
+unverified until a step's findings say otherwise.
 
 ## 1. What is shared and what a shell owns
 
@@ -33,8 +37,10 @@ core, not in the shell.
    workspace, without taking focus? Wayland first (least certain), then X11,
    then Windows. Record per compositor what works. A system where it cannot
    work gets "does not work" or a fallback, shown by its badge, never hidden.
+   Done for Windows on 2026-12-15.
 2. **Choose the toolkits** with the owner and write the answer in
-   DECISIONS.md. The rule "rendering is native per OS" applies.
+   DECISIONS.md. The rule "rendering is native per OS" applies. Done for
+   Windows on 2026-12-15.
 3. **Core changes** of section 4, each with tests, run on the target OS.
 4. **The shell**, section 3, in `shells/linux/` and `shells/windows/`, with a
    build script like `shells/macos/build.sh`.
@@ -158,31 +164,35 @@ from the tree, in the `Wings` message.
 ### 3.6 Notch behaviour
 
 What the user must get, whatever the API. The macOS column says how macOS
-does it; the other columns are candidates to try in the spike.
+does it; the Linux column is candidates to try in the spike. The Windows
+column is what the spike of 2026-12-15 did, run by the agent on Windows 11
+(build 26200, x86_64, 2880 x 1800 at 200 %) with the owner watching the
+screen. A cell that says "not run" was not tried.
 
-| Behaviour | Expected | macOS | Linux candidates | Windows candidates |
+| Behaviour | Expected | macOS | Linux candidates | Windows |
 |---|---|---|---|---|
-| Placement | On the notch if the screen has one, else a 180 wide notch-like shape, top centre | safe area and auxiliary top areas | layer-shell anchored top (wlroots, KDE); override-redirect on X11; GNOME has no layer-shell | layered topmost popup at the top edge |
-| Which screen | First screen with a notch, else the primary one | `NSScreen` | output list | `EnumDisplayMonitors`, primary monitor |
-| Window | Above the top bar, no focus taken, no taskbar or dock entry | non-activating panel, status bar level, accessory app | layer `overlay` or `top`, keyboard interactivity on demand | `WS_EX_TOPMOST`, `WS_EX_NOACTIVATE`, `WS_EX_TOOLWINDOW` |
-| Every workspace | Stays on every workspace and over full-screen apps on a notch screen | `canJoinAllSpaces`, `fullScreenAuxiliary` | layer-shell surfaces are per output | topmost windows show on every virtual desktop only if pinned; unverified |
-| Open and close | Hover 0.1 s or click opens; leaving 0.3 s closes unless typing | tracking area, pointer sampling | pointer enter and leave on the surface | `WM_MOUSEMOVE`, `TrackMouseEvent` |
-| First click | One click works on a closed or inactive panel | `acceptsFirstMouse` | default | `WM_MOUSEACTIVATE` returns `MA_NOACTIVATE` |
-| Keep open | While the shown page has a `keep-open` node, the pointer leaving, clicks elsewhere and a Space change (a full-screen app included) do not close the panel; Escape still does | shell state | same | same |
-| Click elsewhere | Closes the panel | global mouse-down monitor | not possible on Wayland without focus; to study | low-level mouse hook or focus change |
-| Keyboard | Only while open with a text field; Escape closes | `canBecomeKey` while a text field is shown | `keyboard_interactivity` on demand | activate only then |
-| Displays change | Recompute and collapse | screen parameters notification | output added or removed | `WM_DISPLAYCHANGE`, `WM_DPICHANGED` |
-| Sleep, session switch | Collapse and hide; back on return | workspace notifications | logind signals | `WM_POWERBROADCAST`, `WTS_SESSION_*` |
-| Reduced motion | No animation | accessibility setting | toolkit or portal setting | `SPI_GETCLIENTAREAANIMATION` |
+| Placement | On the notch if the screen has one, else a 180 wide notch-like shape, top centre (Windows: the shadow) | safe area and auxiliary top areas | layer-shell anchored top (wlroots, KDE); override-redirect on X11; GNOME has no layer-shell | layered topmost window drawn with Direct2D into a bitmap with per-pixel alpha, shown with `UpdateLayeredWindow`. Works. The closed state is the shadow of IDENTITY.md section 9, not a notch-like shape |
+| Which screen | First screen with a notch, else the primary one | `NSScreen` | output list | `MonitorFromPoint` for the primary monitor. Ran with two monitors connected and used the primary. The DPI of a second monitor: not run |
+| Window | Above the top bar, no focus taken, no taskbar or dock entry | non-activating panel, status bar level, accessory app | layer `overlay` or `top`, keyboard interactivity on demand | `WS_EX_LAYERED`, `WS_EX_TOPMOST`, `WS_EX_NOACTIVATE`, `WS_EX_TOOLWINDOW`. Takes no focus when shown, no taskbar button |
+| Every workspace | Stays on every workspace and over full-screen apps on a notch screen | `canJoinAllSpaces`, `fullScreenAuxiliary` | layer-shell surfaces are per output | stays on every virtual desktop and over a full-screen browser or video, with no workaround (`IsWindowOnCurrentVirtualDesktop` never reported false). Direct3D exclusive full screen: not run |
+| Open and close | Hover 0.1 s or click opens; leaving 0.3 s closes unless typing | tracking area, pointer sampling | pointer enter and leave on the surface | pointer sampled on each timer tick (`GetCursorPos`). Opens when it rests 0.35 s in a 6 px strip at the top edge, closes 0.3 s after it leaves. Works |
+| First click | One click works on a closed or inactive panel | `acceptsFirstMouse` | default | `WM_MOUSEACTIVATE` returns `MA_NOACTIVATE`. Works |
+| Keep open | While the shown page has a `keep-open` node, the pointer leaving, clicks elsewhere and a Space change (a full-screen app included) do not close the panel; Escape still does | shell state | same | not run (the spike has no `keep-open` node) |
+| Click elsewhere | Closes the panel | global mouse-down monitor | not possible on Wayland without focus; to study | low-level mouse hook (`WH_MOUSE_LL`) posts to the UI thread. Works |
+| Keyboard | Only while open with a text field; Escape closes | `canBecomeKey` while a text field is shown | `keyboard_interactivity` on demand | on a click in the open panel, drop `WS_EX_NOACTIVATE`, take the foreground, and put both back on Escape or on losing activation. Typed characters arrived and the previous foreground window came back |
+| Displays change | Recompute and collapse | screen parameters notification | output added or removed | `WM_DISPLAYCHANGE`, `WM_DPICHANGED`. Handlers written, not triggered |
+| Sleep, session switch | Collapse and hide; back on return | workspace notifications | logind signals | `WM_WTSSESSION_CHANGE`: lock hides, unlock shows again, works. `WM_POWERBROADCAST` (sleep): handler written, not run |
+| Reduced motion | No animation | accessibility setting | toolkit or portal setting | `SPI_GETCLIENTAREAANIMATION`, read again on `WM_SETTINGCHANGE`. Works, also while running |
 | No menu bar item | The panel is the only entry point | accessory app | no tray icon | no tray icon |
 
 Keyboard and screen reader access to the panel is an open question for every
 OS (DECISIONS.md, "Keyboard and VoiceOver access to the panel").
 
-On Linux and Windows there is no notch: the closed shape is always the
-fallback shape. Its height on macOS is the menu bar height; on a desktop
-without a top bar (Windows, some Linux desktops), the height is to decide in
-the spike (IDENTITY.md keeps 180 wide, radius 10).
+On Linux there is no notch: the closed shape is always the fallback shape. Its
+height on macOS is the menu bar height; on a desktop without a top bar (some
+Linux desktops), the height is to decide in the spike (IDENTITY.md keeps 180
+wide, radius 10). On Windows the closed state is the shadow of IDENTITY.md
+section 9, with no closed height to decide.
 
 ### 3.7 Settings, import and confirmation
 
