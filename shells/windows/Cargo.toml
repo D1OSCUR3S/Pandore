@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+pandore-core.workspace = true
+pandore-wasm.workspace = true
 
 # Win32 code is under cfg(windows); the rest of the crate builds everywhere.
 [target.'cfg(windows)'.dependencies]
@@ -20,6 +22,7 @@ features = [
     "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_DirectWrite",
     "Win32_Graphics_Dxgi_Common",
+    "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_System_LibraryLoader",
     "Win32_System_Registry",
