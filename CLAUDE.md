@@ -119,3 +119,9 @@ Other rules:
   Example: `docs(roadmap): rewrite around the Rust core`.
 - Branch names follow conventional branches, for example `docs/clean-break`.
 - Do not commit unless asked. Do not add a co-author trailer.
+- Work goes through `dev`: no commit on `main` except a hotfix, no merge
+  without a pull request, and nothing is written directly on `dev`. Each topic
+  has its own branch, started from `dev`, never from another topic branch.
+  The pull request targets `dev`; once merged, the next branch starts from
+  `dev` again. Several topic branches may be open at once if their subjects
+  differ, to avoid conflicts.
