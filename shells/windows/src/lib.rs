@@ -7,6 +7,7 @@
 pub mod blur;
 pub mod geometry;
 pub mod hover;
+pub mod inbox;
 pub mod palette;
 pub mod panel;
 pub mod spring;
