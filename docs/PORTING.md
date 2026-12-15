@@ -214,12 +214,14 @@ section 9, with no closed height to decide.
 
 ## 4. Core changes Linux and Windows need
 
-Found while building the native tier; none is done.
+Found while building the native tier. Done for Windows: the binary check, the
+storage rename and the log sink; the rest is not done.
 
-- **Binary check** (`crates/pandore-core/src/binary.rs`): checks Mach-O only.
-  For Linux and Windows it returns "ok" without reading the file. Add ELF
-  (Linux) and PE (Windows) header checks with the local architecture, from
-  the format specifications, with crafted-header tests so no foreign binary
+- **Binary check** (`crates/pandore-core/src/binary.rs`): checks Mach-O and,
+  for Windows, PE (the `MZ` header, the PE signature, the machine, and that
+  the image is an executable and not a DLL), with crafted-header tests. For
+  Linux it still returns "ok" without reading the file: add an ELF check with
+  the local architecture, from the format specification, so no foreign binary
   ever runs.
 - **Native process** (`crates/pandore-native/src/lib.rs`): process group,
   group kill, signal report, executable bit and `setrlimit` are under
@@ -231,12 +233,17 @@ Found while building the native tier; none is done.
   `SystemRoot`, `PATH`, and so on), to decide.
 - **Terminal addon**: POSIX pseudo-terminal. Windows needs ConPTY, or the
   addon ships no Windows binary and reads "no binary" there.
-- **Storage**: atomic write by rename. On Windows a rename over an open file
-  can fail; test it.
+- **Storage**: atomic write by rename. Tested on Windows 11: a rename over a
+  file that another handle of the same process holds open works. A file held
+  open by another program without delete sharing (a virus scanner, an
+  indexer) was not tested and can still make the rename fail.
 - **Badge reason parameters**: `os` and `arch` reach the user as raw values
   (`macos`, `arm64`). Add host keys for OS names before a second OS shows them.
-- **Logging**: the core logs to standard error. A log sink in `Platform` would
-  let each shell route it to the system log (journald, Event Log).
+- **Logging**: `Platform::log` receives every diagnostic line of the core and
+  of the addons. It writes to standard error by default. A shell with no
+  standard error overrides it: the Windows shell writes a file. The FFI
+  layer's own messages (bad config, cannot start the core) still go to
+  standard error.
 
 ## 5. Build, signing, distribution
 
