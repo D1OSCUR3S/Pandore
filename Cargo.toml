@@ -30,7 +30,7 @@ pandore-native-sdk = { path = "crates/pandore-native-sdk" }
 serde = { version = "=1.0.229", features = ["derive"] }
 toml = "=1.2.3"
 semver = "=1.0.28"
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # Default features pull the text format parser; not needed. `validate` gates
 # Module::new (docs/DECISIONS.md, "WASM runtime").
 wasmi = { version = "=2.0.3", default-features = false, features = ["std", "validate", "auto-dispatch"] }
