@@ -3,8 +3,8 @@
 A shell is the native app of one OS. It links the Rust core through the C ABI,
 draws what the core sends, reports input back and provides platform services.
 It holds no addon logic. The macOS shell (`macos/`) exists and is the working
-reference. The Linux (`linux/`) and Windows (`windows/`) shells are Step 7 and
-are not started.
+reference. The Linux (`linux/`) and Windows (`windows/`) shells are Step 7. The Windows
+toolkit is decided and it has no shell code yet; Linux is not started.
 
 ## Read first, in this order
 
@@ -25,8 +25,9 @@ Each step ends with a pull request to `main`.
    repository or in a draft pull request that is not merged. Write what works,
    per desktop or compositor, in the pull request description.
 2. **Toolkit decision**. Propose the toolkit and the overlay approach to the
-   owner. Once agreed, write it in DECISIONS.md: move "Linux and Windows
-   shells" from "Open questions" to "Decided", with the date. Code in
+   owner. Once agreed, write it in DECISIONS.md: move that shell's entry
+   from "Open questions" to "Decided", with the date (done for Windows, "Windows
+   shell"). Code in
    `shells/linux/` or `shells/windows/` is allowed only after that entry
    exists (CLAUDE.md, "Rules").
 3. **Core changes** of PORTING.md section 4 that the OS needs, with tests,
