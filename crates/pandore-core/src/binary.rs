@@ -41,6 +41,23 @@ const CPU_TYPE_X86_64: u32 = 0x0100_0007;
 /// A fat header names at most this many slices here; more is not a real binary.
 const MAX_FAT_SLICES: usize = 16;
 
+// PE constants, from the Microsoft PE format specification.
+const PE_DOS_MAGIC: u16 = 0x5a4d; // "MZ"
+const PE_SIGNATURE: u32 = 0x0000_4550; // "PE\0\0"
+const PE_MACHINE_AMD64: u16 = 0x8664;
+const PE_MACHINE_ARM64: u16 = 0xaa64;
+/// Offset of `e_lfanew` in the DOS header.
+const PE_LFANEW_AT: usize = 0x3c;
+/// `Characteristics` flags of the COFF header.
+const PE_EXECUTABLE_IMAGE: u16 = 0x0002;
+const PE_DLL: u16 = 0x2000;
+/// The PE header is read when it starts within this many bytes. Linkers put it
+/// at a few hundred bytes; a larger offset is refused as not a real binary.
+const PE_MAX_HEADER_AT: usize = 4096;
+/// How many bytes `check` reads: enough for a fat Mach-O header and for the
+/// PE signature and COFF header at the largest accepted offset.
+const HEAD_LEN: usize = PE_MAX_HEADER_AT + 24;
+
 /// Checks the file at `path` is a regular file that holds code for `os` and
 /// `arch`. A symbolic link is refused, so the file cannot point outside the
 /// package.
@@ -49,17 +66,15 @@ pub fn check(path: &Path, os: Os, arch: Arch) -> Result<(), BinaryProblem> {
     if !meta.is_file() {
         return Err(BinaryProblem::NotAFile);
     }
-    let mut head = Vec::with_capacity(8 + MAX_FAT_SLICES * 32);
+    let mut head = Vec::with_capacity(HEAD_LEN);
     std::fs::File::open(path)
-        .and_then(|f| {
-            f.take((8 + MAX_FAT_SLICES * 32) as u64)
-                .read_to_end(&mut head)
-        })
+        .and_then(|f| f.take(HEAD_LEN as u64).read_to_end(&mut head))
         .map_err(|_| BinaryProblem::NotAFile)?;
     match os {
         Os::Macos => mach_o(&head, arch),
-        // shortcut: ELF and PE are checked in Step 7, with their shells.
-        Os::Linux | Os::Windows => Ok(()),
+        Os::Windows => pe(&head, arch),
+        // shortcut: ELF is checked with the Linux shell (Step 7).
+        Os::Linux => Ok(()),
     }
 }
 
@@ -70,6 +85,11 @@ fn u32_at(b: &[u8], at: usize, big_endian: bool) -> Option<u32> {
     } else {
         u32::from_le_bytes(bytes)
     })
+}
+
+fn u16_at(b: &[u8], at: usize) -> Option<u16> {
+    let bytes: [u8; 2] = b.get(at..at + 2)?.try_into().ok()?;
+    Some(u16::from_le_bytes(bytes))
 }
 
 fn cpu(arch: Arch) -> u32 {
@@ -106,6 +126,34 @@ fn mach_o(head: &[u8], arch: Arch) -> Result<(), BinaryProblem> {
         }
     }
     Err(BinaryProblem::WrongArch)
+}
+
+/// A PE executable: the DOS header says "MZ" and points at the PE signature,
+/// then the COFF header names the machine and says whether it is an
+/// executable image and not a DLL.
+fn pe(head: &[u8], arch: Arch) -> Result<(), BinaryProblem> {
+    if u16_at(head, 0) != Some(PE_DOS_MAGIC) {
+        return Err(BinaryProblem::WrongFormat);
+    }
+    let at = u32_at(head, PE_LFANEW_AT, false).ok_or(BinaryProblem::WrongFormat)? as usize;
+    if at > PE_MAX_HEADER_AT || u32_at(head, at, false) != Some(PE_SIGNATURE) {
+        return Err(BinaryProblem::WrongFormat);
+    }
+    let coff = at + 4;
+    let machine = u16_at(head, coff).ok_or(BinaryProblem::WrongFormat)?;
+    let flags = u16_at(head, coff + 18).ok_or(BinaryProblem::WrongFormat)?;
+    if flags & PE_EXECUTABLE_IMAGE == 0 || flags & PE_DLL != 0 {
+        return Err(BinaryProblem::WrongFormat);
+    }
+    let want = match arch {
+        Arch::Arm64 => PE_MACHINE_ARM64,
+        Arch::X86_64 => PE_MACHINE_AMD64,
+    };
+    if machine == want {
+        Ok(())
+    } else {
+        Err(BinaryProblem::WrongArch)
+    }
 }
 
 #[cfg(test)]
@@ -183,6 +231,101 @@ mod tests {
         assert_eq!(
             check(&dir.join("missing"), Os::Macos, Arch::Arm64),
             Err(BinaryProblem::NotAFile)
+        );
+    }
+
+    /// A minimal PE image: DOS header pointing at `at`, the signature, and a
+    /// COFF header with `machine` and `flags`.
+    fn pe_image(at: usize, machine: u16, flags: u16) -> Vec<u8> {
+        let mut b = vec![0u8; at + 24];
+        b[..2].copy_from_slice(&PE_DOS_MAGIC.to_le_bytes());
+        b[PE_LFANEW_AT..PE_LFANEW_AT + 4].copy_from_slice(&(at as u32).to_le_bytes());
+        b[at..at + 4].copy_from_slice(&PE_SIGNATURE.to_le_bytes());
+        b[at + 4..at + 6].copy_from_slice(&machine.to_le_bytes());
+        b[at + 4 + 18..at + 4 + 20].copy_from_slice(&flags.to_le_bytes());
+        b
+    }
+
+    #[test]
+    fn a_pe_executable_matches_its_architecture_only() {
+        let p = file(
+            "pe-x64",
+            &pe_image(0x80, PE_MACHINE_AMD64, PE_EXECUTABLE_IMAGE),
+        );
+        assert_eq!(check(&p, Os::Windows, Arch::X86_64), Ok(()));
+        assert_eq!(
+            check(&p, Os::Windows, Arch::Arm64),
+            Err(BinaryProblem::WrongArch)
+        );
+        let p = file(
+            "pe-arm",
+            &pe_image(0x100, PE_MACHINE_ARM64, PE_EXECUTABLE_IMAGE),
+        );
+        assert_eq!(check(&p, Os::Windows, Arch::Arm64), Ok(()));
+        // An i386 image is a PE for this OS without code for either architecture.
+        let p = file("pe-i386", &pe_image(0x80, 0x014c, PE_EXECUTABLE_IMAGE));
+        assert_eq!(
+            check(&p, Os::Windows, Arch::X86_64),
+            Err(BinaryProblem::WrongArch)
+        );
+    }
+
+    #[test]
+    fn a_pe_header_far_in_the_file_is_read() {
+        let p = file(
+            "pe-far",
+            &pe_image(PE_MAX_HEADER_AT, PE_MACHINE_AMD64, PE_EXECUTABLE_IMAGE),
+        );
+        assert_eq!(check(&p, Os::Windows, Arch::X86_64), Ok(()));
+        let p = file(
+            "pe-too-far",
+            &pe_image(PE_MAX_HEADER_AT + 8, PE_MACHINE_AMD64, PE_EXECUTABLE_IMAGE),
+        );
+        assert_eq!(
+            check(&p, Os::Windows, Arch::X86_64),
+            Err(BinaryProblem::WrongFormat)
+        );
+    }
+
+    #[test]
+    fn what_is_not_a_pe_executable_is_refused_on_windows() {
+        let bad = |name: &str, bytes: &[u8]| {
+            let p = file(name, bytes);
+            assert_eq!(
+                check(&p, Os::Windows, Arch::X86_64),
+                Err(BinaryProblem::WrongFormat),
+                "{name}"
+            );
+        };
+        bad("pe-script", b"#!/bin/sh\necho hi\n");
+        bad("pe-short", b"MZ");
+        bad("pe-macho", &thin(CPU_TYPE_X86_64));
+        // A DLL is not something to run.
+        bad(
+            "pe-dll",
+            &pe_image(0x80, PE_MACHINE_AMD64, PE_EXECUTABLE_IMAGE | PE_DLL),
+        );
+        // Not an executable image at all (an object file).
+        bad("pe-obj", &pe_image(0x80, PE_MACHINE_AMD64, 0));
+        // "MZ" but no PE signature where the DOS header points.
+        let mut b = pe_image(0x80, PE_MACHINE_AMD64, PE_EXECUTABLE_IMAGE);
+        b[0x80] = 0;
+        bad("pe-no-signature", &b);
+        // A DOS header that points past what is read.
+        let mut b = pe_image(0x80, PE_MACHINE_AMD64, PE_EXECUTABLE_IMAGE);
+        b[PE_LFANEW_AT..PE_LFANEW_AT + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        bad("pe-huge-offset", &b);
+    }
+
+    #[test]
+    fn a_macho_is_not_a_pe_and_the_reverse() {
+        let p = file(
+            "pe-on-mac",
+            &pe_image(0x80, PE_MACHINE_ARM64, PE_EXECUTABLE_IMAGE),
+        );
+        assert_eq!(
+            check(&p, Os::Macos, Arch::Arm64),
+            Err(BinaryProblem::WrongFormat)
         );
     }
 
