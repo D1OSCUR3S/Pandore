@@ -1,8 +1,9 @@
 # Windows shell
 
 Step 7, Windows. The overlay spike is done and the toolkit is decided
-(DECISIONS.md, "Windows shell"). The shell crate has its logic outside Win32;
-the window, the drawing and the link to the core are still to do. Start with
+(DECISIONS.md, "Windows shell"). The shell crate has its logic outside Win32,
+and the window with its drawing. The link to the core, the widget tree and the
+`Addons` page are still to do. Start with
 [../README.md](../README.md), then [docs/PORTING.md](../../docs/PORTING.md).
 
 ## Decided
@@ -52,6 +53,20 @@ Win32 is plain Rust and tests on every OS:
 - `hover`: when the panel opens and closes, and when a timer is needed.
 - `palette`: the colors from the Windows theme, accent and transparency.
 - `panel`: the shape's state and its size at each frame.
+- `blur`: the blur of the desktop copy under the open panel.
+
+`win32/` holds what calls Windows, under `cfg(windows)`:
+
+- `system`: reads the theme, accent, transparency, message font and the
+  animation setting.
+- `render`: draws the shadow, the wings and the panel with Direct2D, and gives
+  the pixels to the layered window.
+- `window`: the window, the mouse hook, the frame and hover timers, and the
+  message loop.
+
+The executable takes `--demo-wings` (show the wings with placeholder icons),
+`--seconds N` (quit after N seconds) and `--log FILE`. It has no other way to
+quit yet.
 
 The resource rule is in DECISIONS.md: nothing runs while nothing changes.
 
@@ -59,8 +74,7 @@ The resource rule is in DECISIONS.md: nothing runs while nothing changes.
 
 - `build.ps1` with `build`, `test` and `package` (contract in
   [../README.md](../README.md)). CI turns on when it exists.
-- The window, the drawing, the link to `pandore-core`, the widget tree and the
-  `Addons` page; the tests and the translations of the host keys
+- The link to `pandore-core`, the widget tree and the `Addons` page; the tests and the translations of the host keys
   (English and French), with a localization check.
 - `.gitignore` entries for `shells/windows/build` and the toolkit's build
   folders, in the root `.gitignore`.
