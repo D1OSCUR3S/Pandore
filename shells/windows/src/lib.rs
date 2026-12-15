@@ -5,4 +5,5 @@
 //! and the palette. The window and the drawing come on top of it.
 
 pub mod geometry;
+pub mod hover;
 pub mod spring;
