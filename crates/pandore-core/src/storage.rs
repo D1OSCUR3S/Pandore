@@ -55,6 +55,9 @@ fn io_err(path: &Path) -> impl FnOnce(io::Error) -> StorageError + '_ {
 pub struct Loaded<T> {
     pub value: T,
     pub corrupt: bool,
+    /// For the diagnostic log: which file was set aside, and why. Set exactly
+    /// when `corrupt` is.
+    pub detail: Option<String>,
 }
 
 /// One installed addon, as persisted.
@@ -173,10 +176,15 @@ impl Store {
         let dir = self.root.join("addons").join(id);
         std::fs::create_dir_all(&dir).map_err(io_err(&dir))?;
         let path = dir.join("kv.json");
-        let Loaded { value, corrupt } = read_json::<BTreeMap<String, String>>(&path)?;
+        let Loaded {
+            value,
+            corrupt,
+            detail,
+        } = read_json::<BTreeMap<String, String>>(&path)?;
         Ok(Loaded {
             value: KvStore { path, map: value },
             corrupt,
+            detail,
         })
     }
 }
@@ -317,6 +325,7 @@ fn read_json<T: DeserializeOwned + Default>(path: &Path) -> Result<Loaded<T>, St
             return Ok(Loaded {
                 value: T::default(),
                 corrupt: false,
+                detail: None,
             });
         }
         Err(e) => return Err(io_err(path)(e)),
@@ -325,18 +334,19 @@ fn read_json<T: DeserializeOwned + Default>(path: &Path) -> Result<Loaded<T>, St
         Ok(value) => Ok(Loaded {
             value,
             corrupt: false,
+            detail: None,
         }),
         Err(e) => {
             let aside = path.with_extension("json.corrupt");
             std::fs::rename(path, &aside).map_err(io_err(path))?;
-            eprintln!(
-                "pandore-core: {} is corrupt ({e}), moved to {}",
-                path.display(),
-                aside.display()
-            );
             Ok(Loaded {
                 value: T::default(),
                 corrupt: true,
+                detail: Some(format!(
+                    "pandore-core: {} is corrupt ({e}), moved to {}",
+                    path.display(),
+                    aside.display()
+                )),
             })
         }
     }
