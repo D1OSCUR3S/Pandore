@@ -10,3 +10,6 @@ pub mod hover;
 pub mod palette;
 pub mod panel;
 pub mod spring;
+
+#[cfg(windows)]
+pub mod win32;
