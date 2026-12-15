@@ -42,6 +42,12 @@ core, not in the shell.
    DECISIONS.md. The rule "rendering is native per OS" applies. Done for
    Windows on 2026-12-15.
 3. **Core changes** of section 4, each with tests, run on the target OS.
+   Done for Windows on 2026-12-15, on Windows 11 x86_64: the PE binary check,
+   the storage rename test, the log sink, OS name keys, and the Windows CI job
+   (format, lints, debug and release tests). Not done: the native process
+   (job object, environment) and the test shell, whose host OS and
+   architecture are fixed to macOS arm64, so `pandore-native-tests` still runs
+   on macOS only.
 4. **The shell**, section 3, in `shells/linux/` and `shells/windows/`, with a
    build script like `shells/macos/build.sh`.
 5. **Badge table**: fill `crates/pandore-core/data/platforms.toml` for the OS,
