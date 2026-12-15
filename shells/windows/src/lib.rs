@@ -9,6 +9,7 @@ pub mod geometry;
 pub mod hover;
 pub mod inbox;
 pub mod log;
+pub mod model;
 pub mod palette;
 pub mod panel;
 pub mod platform;
