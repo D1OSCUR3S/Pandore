@@ -99,6 +99,18 @@ pub fn wing_slot(side: Side, shape_width: f32) -> LogicalRect {
     }
 }
 
+/// A wing slot on the screen, for the shape `shape` (from `shape_rect`): the
+/// zone the shell hit-tests the pointer against.
+pub fn wing_rect(shape: Rect, side: Side, shape_width: f32, scale: f32) -> Rect {
+    let s = wing_slot(side, shape_width);
+    Rect {
+        left: shape.left + px(s.left, scale),
+        top: shape.top + px(s.top, scale),
+        right: shape.left + px(s.right, scale),
+        bottom: shape.top + px(s.bottom, scale),
+    }
+}
+
 /// 0 for the idle shadow, 1 for the shadow with wings: how far the shadow has
 /// grown to show them. `width` is the shape's logical width.
 pub fn wings_progress(width: f32) -> f32 {
@@ -190,6 +202,19 @@ mod tests {
         // Mirror images around the centre, 8 apart.
         assert_eq!(170.0 - l.right, r.left - 170.0);
         assert_eq!(r.left - l.right, 8.0);
+    }
+
+    #[test]
+    fn a_wing_rect_is_the_slot_on_the_screen() {
+        let shape = shape_rect(SCREEN, WINGS, 2.0);
+        let l = wing_rect(shape, Side::Left, WINGS.w, 2.0);
+        let r = wing_rect(shape, Side::Right, WINGS.w, 2.0);
+        // Shape: left 1100, top 0. Slots at 130..166 and 174..210, 8..32 high.
+        assert_eq!((l.left, l.top, l.right, l.bottom), (1360, 16, 1432, 64));
+        assert_eq!((r.left, r.top, r.right, r.bottom), (1448, 16, 1520, 64));
+        assert!(l.contains(1360, 16));
+        assert!(!l.contains(1432, 16));
+        assert!(!l.contains(1440, 30), "the gap between the two is nobody's");
     }
 
     #[test]

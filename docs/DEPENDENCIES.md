@@ -6,7 +6,8 @@ every version pinned exactly, every package in both lock files checked, not
 only the ones that are built.
 
 Generated on 2026-12-01 from `cargo metadata --format-version 1 --offline`,
-run from the repository root and from `addons/`. Run it again after any change
+run from the repository root and from `addons/`; extended on 2026-12-15 with
+the Windows shell packages. Run it again after any change
 to a `Cargo.lock` and update this file in the same change.
 
 ## Direct dependencies
@@ -26,6 +27,8 @@ Pinned in the root `Cargo.toml` (`[workspace.dependencies]`) and, for
 | sha2 | 0.11.3 | MIT OR Apache-2.0 | core, addon sources | Package hash check; no SHA-256 in std |
 | tar | 0.4.46, defaults off | MIT OR Apache-2.0 | core, testshell (tests) | Unpacking `.tar.gz` packages from sources |
 | flate2 | 1.1.11, `rust_backend`, defaults off | MIT OR Apache-2.0 | core, testshell (tests) | Gzip for `.tar.gz`; no deflate in std |
+| windows | 0.101.0, Win32 features only (see `shells/windows/Cargo.toml`) | MIT OR Apache-2.0 | Windows shell, `cfg(windows)` | Win32, Direct2D and DirectWrite bindings (validated by the owner, 2026-12-15) |
+| windows-numerics | 0.101.0 | MIT OR Apache-2.0 | Windows shell, `cfg(windows)` | The vector and matrix types Direct2D takes |
 
 The `wasmi`, `wasmi_core`, `wasmi_ir` and `wasmi_collections` crates ship no
 license file. Their license field says `MIT/Apache-2.0`, and the
@@ -64,7 +67,7 @@ repository at tag `v2.0.3` on 2026-11-25.
 | simd-adler32 | 0.3.10 | MIT |
 | spin | 0.9.9 | MIT |
 | string-interner | 0.19.0 | MIT/Apache-2.0 |
-| syn | 3.0.10 | MIT OR Apache-2.0 |
+| syn | 2.0.119, 3.0.10 | MIT OR Apache-2.0 |
 | toml_datetime | 1.1.3 | MIT OR Apache-2.0 |
 | toml_parser | 1.1.7 | MIT OR Apache-2.0 |
 | toml_writer | 1.2.0 | MIT OR Apache-2.0 |
@@ -75,6 +78,7 @@ repository at tag `v2.0.3` on 2026-11-25.
 | wasmi_collections, wasmi_core, wasmi_ir | 2.0.3 | MIT/Apache-2.0 |
 | wasmparser | 0.228.0, 0.263.0 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | wast | 263.0.0 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| windows-collections, windows-core, windows-future, windows-implement, windows-interface, windows-link, windows-reference, windows-result, windows-strings, windows-threading, windows-time | 0.101.0 | MIT OR Apache-2.0 |
 | winnow | 1.0.5 | MIT |
 | zmij | 1.0.23 | MIT |
 

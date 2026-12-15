@@ -42,6 +42,9 @@ libc = "=0.2.191"
 sha2 = "=0.11.3"
 tar = { version = "=0.4.46", default-features = false }
 flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+# Windows shell only: Win32, Direct2D and DirectWrite bindings (validated 2026-12-15).
+windows = "=0.101.0"
+windows-numerics = "=0.101.0"
 
 # Decided: builds that run addons use opt-level 3. At "s" the first spike's fuel
 # test overflowed the host stack and aborted the process.

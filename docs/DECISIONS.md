@@ -852,6 +852,14 @@ Left open after the spike ("Windows shell" above).
   whole system. The option is one small window per wing, which gives the right
   pointer and accessibility, for more code. The pointer stays an arrow over a
   wing until then.
+- How the pointer reaches the shell. To follow the pointer with no polling,
+  the window layer uses the same low-level mouse hook as the wings: the hook
+  only compares the position with a few rectangles and posts a message when
+  the pointer enters or leaves one (and for each move inside the hot strip).
+  The shell is not woken for any other move. The cost is the one of the hook
+  above, a context switch per mouse event. Options: keep it; drop the hover
+  and open only by a wing click or a hot key; a small window over the hot
+  strip, which takes the click and has to forward it to the app below.
 - Reading the desktop. With transparency effects on, the shell copies the
   zone under the open panel once per opening, with Pandore's own window
   excluded from the capture (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 version 2004

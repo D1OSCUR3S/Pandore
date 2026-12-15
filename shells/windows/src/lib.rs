@@ -4,8 +4,12 @@
 //! on every OS: the spring that moves the shape, the geometry, the hover rules
 //! and the palette. The window and the drawing come on top of it.
 
+pub mod blur;
 pub mod geometry;
 pub mod hover;
 pub mod palette;
 pub mod panel;
 pub mod spring;
+
+#[cfg(windows)]
+pub mod win32;
