@@ -303,7 +303,7 @@ impl AddonHost {
         self.kv_ready()?;
         let kv = self.cx.kv.as_mut().unwrap();
         kv.set(key, value).map_err(|e| {
-            eprintln!("pandore-core: {}: kv: {e}", self.cx.manifest.id);
+            (self.cx.log)(&format!("pandore-core: {}: kv: {e}", self.cx.manifest.id));
             CallError::Storage
         })
     }
@@ -383,7 +383,10 @@ impl AddonHost {
     }
 
     fn platform_error(&self, e: crate::services::ServiceError) -> CallError {
-        eprintln!("pandore-core: {}: service: {}", self.cx.manifest.id, e.0);
+        (self.cx.log)(&format!(
+            "pandore-core: {}: service: {}",
+            self.cx.manifest.id, e.0
+        ));
         CallError::Platform
     }
 

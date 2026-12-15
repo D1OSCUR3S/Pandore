@@ -29,6 +29,8 @@ pub struct AddonContext {
     pub sender: AddonSender,
     pub limits: HostLimits,
     pub tree: TreeLimits,
+    /// The diagnostic log of the platform, for what the host handles by itself.
+    pub log: Arc<dyn Fn(&str) + Send + Sync>,
 }
 
 impl AddonContext {

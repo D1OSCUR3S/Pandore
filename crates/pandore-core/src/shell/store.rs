@@ -102,11 +102,14 @@ impl Engine {
             Ok(loaded) => {
                 self.store_state.sources = loaded.value;
                 if loaded.corrupt {
+                    if let Some(detail) = &loaded.detail {
+                        self.log(detail.clone());
+                    }
                     self.notice(None, UserMessage::new("storage.corrupt"));
                 }
             }
             Err(e) => {
-                eprintln!("pandore-core: cannot read sources: {e}");
+                self.log(format!("pandore-core: cannot read sources: {e}"));
                 self.notice(None, e.user_message());
             }
         }
@@ -216,7 +219,7 @@ impl Engine {
 
     fn save_sources(&mut self) {
         if let Err(e) = self.store.save_sources(&self.store_state.sources) {
-            eprintln!("pandore-core: cannot save sources: {e}");
+            self.log(format!("pandore-core: cannot save sources: {e}"));
             self.notice(None, e.user_message());
         }
     }
@@ -259,7 +262,7 @@ impl Engine {
                 listing.fetched_at = Some(at);
             }
             // A cache written by a newer Pandore, or damaged: ignored.
-            Err(e) => eprintln!("pandore-core: cached index of {source}: {}", e.key),
+            Err(e) => self.log(format!("pandore-core: cached index of {source}: {}", e.key)),
         }
     }
 
@@ -329,7 +332,7 @@ impl Engine {
                         listing.fetched_at = Some(now);
                         listing.error = None;
                         if let Err(e) = self.store.save_index(&source, &bytes) {
-                            eprintln!("pandore-core: cannot cache index of {source}: {e}");
+                            self.log(format!("pandore-core: cannot cache index of {source}: {e}"));
                         }
                         self.found_updates(&source);
                     }
@@ -704,7 +707,9 @@ impl Engine {
                 })
             });
         if let Err(err) = swapped {
-            eprintln!("pandore-core: {id}: cannot replace the package: {err}");
+            self.log(format!(
+                "pandore-core: {id}: cannot replace the package: {err}"
+            ));
             let _ = std::fs::remove_dir_all(&entry.package);
             return self.store_error(UserMessage::new("store.error.cannot-write"));
         }

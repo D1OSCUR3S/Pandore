@@ -26,6 +26,8 @@ struct FakeShell {
     bundled: Option<PathBuf>,
     now: AtomicU64,
     messages: Mutex<Vec<ShellMessage>>,
+    /// The diagnostic log, through `Platform::log`.
+    lines: Mutex<Vec<String>>,
     arrived: Condvar,
 }
 
@@ -36,6 +38,7 @@ impl FakeShell {
             bundled,
             now: AtomicU64::new(1_000),
             messages: Mutex::new(Vec::new()),
+            lines: Mutex::new(Vec::new()),
             arrived: Condvar::new(),
         })
     }
@@ -116,6 +119,9 @@ impl Platform for FakeShell {
         assert_ne!(std::thread::current().name(), Some("main"));
         self.messages.lock().unwrap().push(message);
         self.arrived.notify_all();
+    }
+    fn log(&self, line: &str) {
+        self.lines.lock().unwrap().push(line.to_string());
     }
 }
 
@@ -594,6 +600,12 @@ fn corrupt_state_is_reported() {
         Arc::new(Counters::default()),
     );
     s.shell.notice("storage.corrupt");
+    // The detail goes to the platform log, not to standard error.
+    let lines = s.shell.lines.lock().unwrap();
+    assert!(
+        lines.iter().any(|l| l.contains("state.json is corrupt")),
+        "{lines:?}"
+    );
 }
 
 #[test]
