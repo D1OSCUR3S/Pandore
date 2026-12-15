@@ -237,8 +237,10 @@ storage rename and the log sink; the rest is not done.
   file that another handle of the same process holds open works. A file held
   open by another program without delete sharing (a virus scanner, an
   indexer) was not tested and can still make the rename fail.
-- **Badge reason parameters**: `os` and `arch` reach the user as raw values
-  (`macos`, `arm64`). Add host keys for OS names before a second OS shows them.
+- **Badge reason parameters**: the `os` parameter is a host key
+  (`shell.os.macos`, `shell.os.linux`, `shell.os.windows`), so a shell
+  translates it like any parameter that is a key and must have those three
+  strings. `arch` stays a raw value (`arm64`, `x86_64`).
 - **Logging**: `Platform::log` receives every diagnostic line of the core and
   of the addons. It writes to standard error by default. A shell with no
   standard error overrides it: the Windows shell writes a file. The FFI

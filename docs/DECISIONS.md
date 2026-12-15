@@ -924,9 +924,11 @@ Reported in the findings of those steps, not decided, not re-checked since.
 - A corrupt `state.json` makes the core forget every installed addon:
   bundled ones are disabled again, imported ones need a new import. Options:
   accept; keep a second copy of the install list.
-- Badge reason parameters reach the user as raw values (`macos`, `arm64`, a
-  joined capability list). Options: host keys for OS names; a list
-  parameter type. Needed before a second OS shows them.
+- Badge reason parameters reach the user as raw values for the architecture
+  (`arm64`) and for a joined capability list. Option: a list parameter type.
+  OS names are host keys (`shell.os.macos`, `shell.os.linux`,
+  `shell.os.windows`), which a shell translates as any parameter that is a
+  key.
 - A failure reason can lose its own parameters (a bad tree's `limit` or
   `id`), so the shell shows the placeholder.
 - `power.battery` is in the catalog but has no host call or service, so no
