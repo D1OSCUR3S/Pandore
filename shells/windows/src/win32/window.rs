@@ -7,7 +7,7 @@
 //! exists only while the shape moves (one frame per tick) and for the one
 //! pending hover deadline. See docs/DECISIONS.md, "Windows shell".
 
-use std::{cell::Cell, fs::File, io::Write, path::PathBuf, time::Instant};
+use std::{cell::Cell, fs::File, io::Write, path::PathBuf, sync::Arc, time::Instant};
 
 use windows::{
     Win32::{
@@ -46,11 +46,17 @@ use windows::{
     core::{Error, Result, w},
 };
 
+use pandore_core::Core;
+
 use crate::{
     geometry::{self, Rect, Side, Size},
     hover::{Command, Hover, Sample},
+    inbox::Inbox,
+    log::FileLog,
+    model::Model,
     palette::Look,
     panel::{OPEN_MAX_HEIGHT, Panel},
+    platform::{self, ShellPlatform},
     win32::{
         render::{Renderer, Scene},
         system,
@@ -68,12 +74,17 @@ pub struct Options {
     pub seconds: Option<u32>,
     /// Write what happens to this file.
     pub log: Option<PathBuf>,
+    /// Where the core keeps its files, instead of `%APPDATA%\pandore`.
+    pub data_dir: Option<PathBuf>,
+    /// The folder of bundled addons, instead of `addons` beside the executable.
+    pub addons: Option<PathBuf>,
 }
 
 const WM_POINTER: u32 = WM_APP + 1;
 const WM_ELSEWHERE: u32 = WM_APP + 2;
 const WM_STRIP_CLICK: u32 = WM_APP + 3;
 const WM_WING_CLICK: u32 = WM_APP + 4;
+const WM_CORE: u32 = WM_APP + 5;
 
 const TIMER_FRAME: usize = 1;
 const TIMER_HOVER: usize = 2;
@@ -259,6 +270,12 @@ struct Shell {
     /// Our window is kept out of screen captures, so the backdrop can be read.
     can_capture: bool,
     log: Option<File>,
+    inbox: Arc<Inbox>,
+    model: Model,
+    /// Held to keep the core running; dropped before the window's state.
+    core: Option<Core>,
+    /// Wings are shown for the demo, whatever the core says.
+    demo_wings: bool,
 }
 
 impl Shell {
@@ -492,6 +509,29 @@ impl Shell {
         }
     }
 
+    /// The core has messages: take them all and show what changed.
+    fn on_core(&mut self) {
+        let mut changed = crate::model::Changed::default();
+        for message in self.inbox.drain() {
+            changed.merge(self.model.apply(message));
+        }
+        if changed.addons {
+            let n = self.model.addons.len();
+            self.log(&format!("addons: {n}"));
+        }
+        if changed.wings {
+            let wings = self.demo_wings || self.has_wings();
+            self.panel.set_wings(wings);
+        }
+        if changed.any() {
+            self.frame(0.0);
+        }
+    }
+
+    fn has_wings(&self) -> bool {
+        !self.model.wings.left.is_empty() || !self.model.wings.right.is_empty()
+    }
+
     fn on_settings(&mut self) {
         let look = system::read_look();
         let reduced = system::reduced_motion();
@@ -564,6 +604,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             | WM_ELSEWHERE
             | WM_STRIP_CLICK
             | WM_WING_CLICK
+            | WM_CORE
             | WM_SETTINGCHANGE
             | WM_DISPLAYCHANGE
             | WM_DPICHANGED
@@ -599,6 +640,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 s.schedule_hover();
             }
             WM_WING_CLICK => s.open("wing click"),
+            WM_CORE => s.on_core(),
             WM_SETTINGCHANGE => s.on_settings(),
             WM_DISPLAYCHANGE | WM_DPICHANGED => {
                 s.refresh_monitor();
@@ -626,6 +668,34 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     }
     // SAFETY: the default handling of a message we were given.
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+}
+
+/// Starts the core with this machine's folders. If it cannot start, the notch
+/// stays up without addons and the log says why.
+fn start_core(s: &mut Shell, inbox: Arc<Inbox>, options: &Options) {
+    let data_dir = options
+        .data_dir
+        .clone()
+        .unwrap_or_else(|| platform::data_dir(|k| std::env::var_os(k)));
+    let bundled_dir = options.addons.clone().or_else(|| {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| platform::bundled_dir(&exe))
+    });
+    let platform = Arc::new(ShellPlatform {
+        log: FileLog::open(&data_dir.join("pandore.log")),
+        data_dir: data_dir.clone(),
+        bundled_dir,
+        locales: system::user_locales(),
+        provided: Vec::new(),
+        inbox,
+    });
+    match platform::start(platform) {
+        Ok(core) => s.core = Some(core),
+        Err(e) => s.log(&format!("the core did not start: {e}")),
+    }
+    let dir = data_dir.display();
+    s.log(&format!("core started: {}, data {dir}", s.core.is_some()));
 }
 
 /// Opens the notch and runs until the window is closed.
@@ -670,6 +740,18 @@ pub fn run(options: Options) -> Result<()> {
     };
 
     let now = Instant::now();
+    let wake_target = hwnd.0 as isize;
+    let inbox = Arc::new(Inbox::new(move || {
+        // SAFETY: posting to a window that may be gone only fails.
+        unsafe {
+            let _ = PostMessageW(
+                Some(HWND(wake_target as *mut _)),
+                WM_CORE,
+                WPARAM(0),
+                LPARAM(0),
+            );
+        }
+    }));
     let mut panel = Panel::new();
     panel.set_reduced_motion(system::reduced_motion());
     if options.demo_wings {
@@ -695,6 +777,10 @@ pub fn run(options: Options) -> Result<()> {
         hidden: false,
         can_capture: false,
         log,
+        inbox: inbox.clone(),
+        model: Model::new(),
+        core: None,
+        demo_wings: options.demo_wings,
     });
     // SAFETY: affinity on our own window; Windows 10 version 2004 or later.
     state.can_capture = unsafe { SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) }.is_ok();
@@ -717,6 +803,7 @@ pub fn run(options: Options) -> Result<()> {
     let s = shell(hwnd).expect("just stored");
     s.sync_view();
     s.frame(0.0);
+    start_core(s, inbox, &options);
 
     // SAFETY: hooks, session notice and timers on our own thread and window;
     // all are undone below.
@@ -756,7 +843,11 @@ pub fn run(options: Options) -> Result<()> {
         let _ = WTSUnRegisterSessionNotification(hwnd);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
         VIEW.set(HookView::NONE);
-        drop(Box::from_raw(ptr));
+        let mut state = Box::from_raw(ptr);
+        // Stop the addons and join the core thread first: nothing waits for
+        // the UI thread, and the window is gone.
+        drop(state.core.take());
+        drop(state);
     }
     Ok(())
 }

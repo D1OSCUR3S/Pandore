@@ -2,9 +2,9 @@
 
 Step 7, Windows. The overlay spike is done and the toolkit is decided
 (DECISIONS.md, "Windows shell"). The shell crate has its logic outside Win32,
-and the window with its drawing. The link to the core, the widget tree and the
-`Addons` page are still to do. Start with
-[../README.md](../README.md), then [docs/PORTING.md](../../docs/PORTING.md).
+and the window with its drawing. The core is linked and runs, with the WASM
+runtime only; the widget tree and the `Addons` page are still to do. Start
+with [../README.md](../README.md), then [docs/PORTING.md](../../docs/PORTING.md).
 
 ## Decided
 
@@ -54,6 +54,12 @@ Win32 is plain Rust and tests on every OS:
 - `palette`: the colors from the Windows theme, accent and transparency.
 - `panel`: the shape's state and its size at each frame.
 - `blur`: the blur of the desktop copy under the open panel.
+- `platform`: `Platform` for the core, which the shell links as a Rust crate,
+  the data folder (`%APPDATA%\pandore`) and the bundled addons folder.
+- `inbox`: the core's messages, queued for the UI thread (one wake per batch).
+- `model`: the addon list, pages, wings and notices, and what each message
+  changed.
+- `log`: the diagnostic log, a file of at most two parts of 512 KiB.
 
 `win32/` holds what calls Windows, under `cfg(windows)`:
 
@@ -65,7 +71,8 @@ Win32 is plain Rust and tests on every OS:
   message loop.
 
 The executable takes `--demo-wings` (show the wings with placeholder icons),
-`--seconds N` (quit after N seconds) and `--log FILE`. It has no other way to
+`--seconds N` (quit after N seconds), `--log FILE`, `--data-dir DIR` and
+`--addons DIR` (the folder of bundled addon packages). It has no other way to
 quit yet.
 
 The resource rule is in DECISIONS.md: nothing runs while nothing changes.
@@ -74,7 +81,8 @@ The resource rule is in DECISIONS.md: nothing runs while nothing changes.
 
 - `build.ps1` with `build`, `test` and `package` (contract in
   [../README.md](../README.md)). CI turns on when it exists.
-- The link to `pandore-core`, the widget tree and the `Addons` page; the tests and the translations of the host keys
+- The widget tree and the `Addons` page; the tests and the translations of the
+  host keys
   (English and French), with a localization check.
 - `.gitignore` entries for `shells/windows/build` and the toolkit's build
   folders, in the root `.gitignore`.

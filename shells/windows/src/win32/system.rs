@@ -10,6 +10,7 @@ use std::ffi::c_void;
 
 use windows::{
     Win32::{
+        Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME},
         Graphics::Gdi::LOGFONTW,
         System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
         UI::{
@@ -67,6 +68,42 @@ pub fn read_look() -> Look {
         accent,
         transparency,
     }
+}
+
+/// The user's display languages, most preferred first, as BCP 47 tags
+/// (`fr-FR`). Empty if Windows does not say.
+pub fn user_locales() -> Vec<String> {
+    let mut count = 0u32;
+    let mut len = 0u32;
+    // SAFETY: the first call only asks for the buffer length.
+    let sized =
+        unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut len) };
+    if sized.is_err() || len == 0 {
+        return Vec::new();
+    }
+    let mut buffer = vec![0u16; len as usize];
+    // SAFETY: `buffer` holds `len` units, as the first call asked.
+    let read = unsafe {
+        GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut count,
+            Some(windows::core::PWSTR(buffer.as_mut_ptr())),
+            &mut len,
+        )
+    };
+    if read.is_err() {
+        return Vec::new();
+    }
+    split_languages(&buffer)
+}
+
+/// A multi-string: tags each ended by a NUL, the list by an empty one.
+fn split_languages(buffer: &[u16]) -> Vec<String> {
+    buffer
+        .split(|&c| c == 0)
+        .take_while(|s| !s.is_empty())
+        .map(String::from_utf16_lossy)
+        .collect()
 }
 
 /// The user turned "Animation effects" off: the shape jumps instead of moving.
@@ -161,6 +198,18 @@ mod tests {
         assert!(font.size > 4.0 && font.size < 40.0, "size {}", font.size);
         assert!((100..=900).contains(&font.weight), "weight {}", font.weight);
         let _ = reduced_motion();
+    }
+
+    #[test]
+    fn the_language_list_splits_on_nuls() {
+        let b: Vec<u16> = "fr-FR\0en-US\0\0".encode_utf16().collect();
+        assert_eq!(split_languages(&b), ["fr-FR", "en-US"]);
+        assert!(split_languages(&[0, 0]).is_empty());
+    }
+
+    #[test]
+    fn the_user_has_at_least_one_language() {
+        assert!(!user_locales().is_empty());
     }
 
     #[test]
