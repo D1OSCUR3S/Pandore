@@ -184,6 +184,25 @@ Decided by the owner on 2026-12-15, after a spike on Windows 11 (x86_64,
   system Acrylic.
 - No halo, soft rim or shadow around the open panel (owner, 2026-12-15, after
   trying a feathered rim): the 1 px stroke is its only edge.
+- The shell links the core as a Rust crate: it depends on `pandore-core` and
+  implements `Platform`, so it receives `ShellMessage` values and sends
+  `ShellInput` values without JSON and without the C ABI of `pandore-ffi`
+  (owner, 2026-12-15, to use as few resources as possible). The rules of the
+  bridge about threads still hold: `deliver` runs on the core thread and the
+  shell hops to its UI thread, and `Core` is dropped off the UI thread.
+- Resource rule for the Windows shell: nothing runs while nothing changes. No
+  timer at rest, frames only while the shape moves (the spring is solved in
+  closed form, so a frame costs a few operations), no polling of the screen.
+- Layout (the owner asked the agent to choose, 2026-12-15; to review): the
+  shell is a member of the root Cargo workspace, `shells/windows`, with one
+  `Cargo.lock` and the pinned versions of the core. Its logic outside Win32 is
+  plain Rust that tests on every OS; Win32 code is under `cfg(windows)`. The
+  macOS shell stays Swift and uses `pandore-ffi`. When the Linux shell needs
+  the same logic (panel state, hover rules, widget tree model), it moves to a
+  shared crate then, not before.
+- Binding crate: `windows` and `windows-numerics`, both `=0.101.0` (MIT OR
+  Apache-2.0), validated by the owner on 2026-12-15. They are listed in
+  [DEPENDENCIES.md](DEPENDENCIES.md) with the change that first uses them.
 - What the spike showed (PORTING.md section 3.6): the window shows on every
   virtual desktop and over a full-screen browser or video without any
   workaround, takes no focus, and takes the keyboard after a click in the
@@ -847,10 +866,6 @@ Left open after the spike ("Windows shell" above).
   code and may need another binding. The light tint and the text colors are
   not measured on a real Windows light flyout, and the cell surfaces and the
   Aegean blue of section 4 were not tried on the Windows panel.
-- Binding crate for the Win32 and Direct2D calls: `windows` (MIT OR
-  Apache-2.0) or `windows-sys`. The spike used `windows` 0.101.0. The owner
-  validates the crate before it goes into the workspace and
-  [DEPENDENCIES.md](DEPENDENCIES.md).
 - Not verified: Direct3D exclusive full screen, sleep and resume, a display or
   DPI change while running, a second monitor with another DPI, a taskbar at
   the top of the screen, a high-contrast theme, Windows 10, ARM64.
