@@ -404,6 +404,45 @@ mod tests {
         assert!(!s.load_state().unwrap().corrupt);
     }
 
+    // On Windows a rename over a file that another handle holds open can fail
+    // (access denied) where Unix replaces it. These run on every OS and are
+    // checked on a real Windows machine.
+    #[test]
+    fn saving_over_a_file_held_open_replaces_it() {
+        let s = store();
+        let mut kv = s.kv("org.example.a").unwrap().value;
+        kv.set("k", "1").unwrap();
+        let _held = std::fs::File::open(s.root.join("addons/org.example.a/kv.json")).unwrap();
+        kv.set("k", "2").unwrap();
+        assert_eq!(s.kv("org.example.a").unwrap().value.get("k"), Some("2"));
+        // The state file goes through the same write.
+        s.save_state(&CoreState::default()).unwrap();
+        let _held_state = std::fs::File::open(s.root.join("state.json")).unwrap();
+        s.save_state(&CoreState::default()).unwrap();
+    }
+
+    #[test]
+    fn a_corrupt_file_held_open_is_still_set_aside() {
+        let s = store();
+        let path = s.root.join("state.json");
+        std::fs::write(&path, b"{ not json").unwrap();
+        let _held = std::fs::File::open(&path).unwrap();
+        assert!(s.load_state().unwrap().corrupt);
+        assert!(s.root.join("state.json.corrupt").exists());
+    }
+
+    #[test]
+    fn a_second_corrupt_file_replaces_the_first_set_aside() {
+        let s = store();
+        std::fs::write(s.root.join("state.json.corrupt"), b"older").unwrap();
+        std::fs::write(s.root.join("state.json"), b"{ newer").unwrap();
+        assert!(s.load_state().unwrap().corrupt);
+        assert_eq!(
+            std::fs::read(s.root.join("state.json.corrupt")).unwrap(),
+            b"{ newer"
+        );
+    }
+
     #[test]
     fn markers() {
         let s = store();
