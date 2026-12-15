@@ -27,7 +27,7 @@ pandore-wasm = { path = "crates/pandore-wasm" }
 pandore-testshell = { path = "crates/pandore-testshell" }
 pandore-native = { path = "crates/pandore-native" }
 pandore-native-sdk = { path = "crates/pandore-native-sdk" }
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 toml = "=1.2.3"
 semver = "=1.0.28"
 serde_json = "=1.0.154"
