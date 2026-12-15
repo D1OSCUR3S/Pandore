@@ -9,6 +9,12 @@ and uses the closest value it can.
 Change a value here and in the macOS shell in the same change. A new shell
 copies values from this file, not from Swift code.
 
+One exception: Microsoft Windows has no camera inside the screen to merge with,
+so its closed state is the shadow of section 9, not the black shape of
+section 3, and its notch takes the theme, accent color, font and
+transparency of the OS instead of the palette of section 4. Everything else
+in this file applies to it unchanged.
+
 Units are points on macOS: logical pixels, before the screen's scale factor.
 On Linux and Windows read them as logical pixels (device-independent pixels
 on Windows, scaled pixels on Wayland and X11).
@@ -18,7 +24,8 @@ on Windows, scaled pixels on Wayland and X11).
 - **The notch is a black object.** The panel is pure black (`#000000`), flush
   with the top edge of the screen, with no border, no shadow and no blur
   behind it. It reads as the hardware notch made bigger. It is black in light
-  and dark mode.
+  and dark mode. Microsoft Windows differs: closed, it is a shadow, and open,
+  a panel in the colors of the OS (section 9).
 - **One shape grows and shrinks.** Open and closed are the same shape at two
   sizes, with the same centre. Nothing slides in from the side.
 - **Content is bone on black.** Grouping comes from spacing and faint bone
@@ -27,7 +34,8 @@ on Windows, scaled pixels on Wayland and X11).
   (section 4). No shell uses the OS accent color or the OS system colors.
   The settings and confirmation windows use the native controls and fonts of
   each OS, always in their dark variant, with the structure in section 7.
-  Only the notch surface is the same pixel for pixel.
+  Only the notch surface is the same pixel for pixel. The notch of Microsoft
+  Windows is the exception: it takes the OS theme and accent color (section 9).
 - **Own look only.** Nothing is taken from vorssaint-utils: no accent color,
   constant set, view structure, name, asset or string (DECISIONS.md, "Project
   and license"). Its warm coral red accent is never used.
@@ -82,7 +90,7 @@ Rules:
 | Value | Size |
 |---|---|
 | Shape on a screen with a notch | Exactly the camera housing: the gap between the two top areas beside it, and the height of the top safe area |
-| Shape on a screen without a notch | 180 wide, top bar height (menu bar on macOS), centred at the top |
+| Shape on a screen without a notch | 180 wide, top bar height (menu bar on macOS), centred at the top. Not on Microsoft Windows: see section 9. |
 | Bottom corner radius | 10 |
 | Top corners | Square, flush with the screen edge |
 | Wing slot | 36 wide; 3 per side; a wing of `size` n is n × 36 |
@@ -190,10 +198,12 @@ Wings are part of the closed shape: black, no fill of their own, bone items.
 The shells look the same here with three allowed variants:
 
 - Height and vertical centre follow the OS top bar (menu bar on macOS, the
-  closed height decided in the Windows spike, the panel or compositor bar on
-  Linux). Slot width 36 and the transient's 88 do not change.
+  panel or compositor bar on Linux). Slot width 36 and the transient's 88 do
+  not change. Microsoft Windows has no top bar: its wings sit inside the
+  shadow (section 9).
 - Where the OS has no notch, the shape between the wings is the 180 wide
-  black block of section 3, not a drawn camera.
+  black block of section 3, not a drawn camera. This does not apply to
+  Microsoft Windows.
 - On the Wings page of settings, slots are cell, the housing is cell hover,
   the chosen slot has a bone border 2 wide, empty slots are the dashed warm
   grey outline. A conditional wing's icon is bone 55 %.
@@ -250,7 +260,7 @@ them, plain circular corners otherwise.
 ### Type
 
 The OS UI font everywhere (San Francisco on macOS, the desktop's UI font on
-Linux, Segoe UI Variable on Windows). No bundled font.
+Linux, the system message font on Windows). No bundled font.
 
 | Widget tree style | macOS text style |
 |---|---|
@@ -293,7 +303,7 @@ keeping the order small < normal < large.
 
 | Moment | Motion |
 |---|---|
-| Open on hover | after the pointer rests 0.1 s on the closed shape |
+| Open on hover | after the pointer rests 0.1 s on the closed shape (on Microsoft Windows: 0.35 s in the hot strip, section 9) |
 | Close on leave | 0.3 s after the pointer leaves the open shape, unless the panel has the keyboard |
 | Open, shape | spring, 0.34 s, bounce 0.1 (well damped, no visible overshoot) |
 | Open, content and circles | after 0.12 s, ease out 0.2 s: content fades in and its blur (radius 6) clears; circles fade in from 85 % scale |
@@ -363,4 +373,128 @@ On each new shell, compare side by side with the macOS shell:
 6. Named icons of section 5 all present.
 7. App icon built from `pandore-logo.png`.
 
-The owner reports the result of these checks.
+On Microsoft Windows, checks 1 and 2 are replaced by the checks at the end of
+section 9. The owner reports the result of these checks.
+
+## 9. Microsoft Windows: shadow and system look
+
+Decided by the owner on 2026-12-15, from a spike on Windows 11. Two decisions.
+
+On macOS the black shape merges with the camera housing. On a PC the camera
+sits in the bezel, outside the screen, so a black block at the top edge merges
+with nothing: the closed state is a shadow.
+
+The notch must pass for a part of Windows, not for an outside app. It takes
+the app theme, the accent color, the UI font and the transparency setting
+from the OS, and does not use the D1OSCUR3S palette. The content of the open
+panel, its structure, the icons and the motion are unchanged. The values below
+are Windows only: the macOS shell does not use them.
+
+### Closed: the shadow
+
+A soft halo that starts at the top edge, centred, with no edge, border or fill
+of its own. It is meant to go unnoticed until an addon shows a wing.
+
+| Value | Idle | Wings shown |
+|---|---|---|
+| Width | 200 | 340 |
+| Height | 20 | 56 |
+| Peak opacity | 10 % | 48 % |
+
+- Color: the Windows accent color, whatever the background. It follows a
+  change of accent at once.
+- Shape: half an ellipse centred on the top edge, radius half the width
+  across and the full height down. It is a radial gradient: the peak opacity
+  at the centre, 55 % of it at 40 % of the radius, 15 % at 75 %, nothing at the
+  edge. Between the two sizes, width, height and opacity move together.
+- It takes no clicks and reserves no screen space. Only the wing icons take
+  clicks (below). Every other point of it passes the click to the app below.
+- It stays on every virtual desktop and over a full-screen app.
+
+### The open panel follows Windows
+
+| Part | Dark app theme | Light app theme |
+|---|---|---|
+| Tint | `#2D2E30` | `#ECECEE` |
+| Primary text | `#FFFFFF` | `#1A1A1A` |
+| Secondary text | `#C5C5C5` | `#5F5F5F` |
+| Stroke, 1 physical px | white at 6 % | black at 9 % |
+
+- The dark tint and stroke were measured on a screenshot of the Windows 11
+  Quick Settings flyout (the flyout is about `#28292B` over a black desktop,
+  with a stroke 8 levels brighter). The light values and all text colors are
+  the Windows 11 ones as best known, not measured on the machine.
+- Geometry is section 3: flush with the top edge, 560 wide, radius 28 at the
+  bottom. No halo, soft rim or shadow around it. The stroke is its only edge.
+- Font: the system message font (`SPI_GETNONCLIENTMETRICS`), face, size and
+  weight as Windows reports them (Segoe UI, 12 px, 400 on the owner's
+  machine). Not the Pandore palette's bone and warm grey.
+- The app theme is the "app mode" setting. A change of theme, of accent or of
+  transparency applies without restarting.
+
+### Transparency effects
+
+The panel follows the "Transparency effects" setting.
+
+- On: the tint is at 88 % over a blurred copy of the desktop behind the
+  panel, so a colored window under it shows through slightly, as in the
+  Windows flyouts.
+- Off: the tint is solid and nothing is copied from the screen.
+- The copy is made once, as the panel starts to open: the zone of the open
+  panel (560 by 180) from the screen, without Pandore's own window, shrunk to a
+  quarter and blurred with a box filter (radius 3, three passes, about 24 px
+  at full size). It is a still image: it does not follow what changes under
+  the panel while it is open.
+- This is not the system Acrylic, which needs an undocumented API. The noise
+  and luminosity layers of Acrylic are not reproduced.
+
+### Wings
+
+- Where wings are shown, the shadow grows to its "wings shown" size and the
+  wings sit inside it. A wing is its icon alone: no pill, no border, no fill.
+- Position: a slot 36 wide and 24 high, 8 under the top edge. The left slot
+  runs from 40 to 4 left of the centre, the right slot from 4 to 40 right of it.
+- Icon color: white, or near black (`#000000`) when the accent's luminance
+  (`0.2126 R + 0.7152 G + 0.0722 B`, values from 0 to 1) is above 0.6. 80 %
+  opacity, 100 % under the pointer. The shadow behind it gives the contrast.
+  A wing that runs shows the visualizer bars of section 5.
+- A click on a wing opens the panel on the page of its addon, and the click
+  does not reach the app below. The pointer keeps its shape over a wing.
+- How more than one slot per side fits is open (DECISIONS.md, "Windows shell,
+  left open").
+
+### Opening and closing
+
+Apps put tabs and title bars at the top edge, so the panel must not open on
+every pass of the pointer.
+
+| Moment | Rule |
+|---|---|
+| Open | the pointer rests in the hot strip for 0.35 s: it moves at most 6 px in that time. The strip is the top 6, 180 wide, centred on the screen. |
+| A click in the hot strip | goes to the app below, and blocks opening for 1.5 s |
+| Open, shadow to panel | the shadow fades out as the panel grows; the panel fades in over the first quarter of the growth |
+| Close | as in section 6: 0.3 s after the pointer leaves the open panel unless it has the keyboard; a click elsewhere closes it |
+
+Wings appear and go with the spring of section 6 (0.34 s, bounce 0.1) on the
+width and the height; going back takes a spring of 0.26 s with no bounce. With
+reduced motion there is no animation, the bars stand at 9 tall, and the color
+changes at once.
+
+### What to check on Windows
+
+In place of checks 1 and 2 of section 8:
+
+1. Idle shadow: in the accent color, faint enough to pass unnoticed on a dark
+   and on a light background, with no visible edge.
+2. Change the accent in Windows settings: the shadow and the wing icons follow
+   without restarting. Change the app theme: the panel follows.
+3. Clicking a tab or a title bar at the top centre works, and does not open
+   the panel.
+4. The panel opens after the pointer rests in the top 6 and not before.
+5. Wings shown: icons readable on a light and on a dark accent, brighter under
+   the pointer, and a click on one opens its addon's page.
+6. The open panel is 560 wide, radius 28, flush with the top, in the grey of a
+   Windows flyout with a 1 px stroke, and its text is in the system font. Put
+   it beside the Quick Settings flyout: it must not stand out.
+7. Turn Transparency effects off: the panel becomes solid. Turn it on over a
+   colored window: the color shows through, blurred.

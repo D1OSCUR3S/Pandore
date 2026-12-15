@@ -5,8 +5,7 @@ Not started (Step 7). Start with [../README.md](../README.md), then
 
 ## Open for Linux
 
-- Toolkit: GTK, Qt or another native one (DECISIONS.md, "Linux and Windows
-  shells").
+- Toolkit: GTK, Qt or another native one (DECISIONS.md, "Linux shell").
 - Overlay: layer-shell on wlroots and KDE, nothing equivalent on GNOME,
   override-redirect on X11. The spike decides, per compositor, what works and
   what the badge says where it does not.

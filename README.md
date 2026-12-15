@@ -61,7 +61,9 @@ Step status lives in [docs/ROADMAP.md](docs/ROADMAP.md). In short:
   (terminal in Rust, music in Swift). Steps 3 and 4 and the findings of
   Step 5 are reviewed. Step 6 awaits review.
 - The shell and the native tier also await manual checks on a real Mac.
-- Step 7 (Linux and Windows) is not started. Contributors start at
+- Step 7 (Linux and Windows): Windows has an overlay spike and a toolkit
+  (Win32 with Direct2D, in Rust) and no shell code yet; Linux is not started.
+  Contributors start at
   [shells/README.md](shells/README.md). What it has to build is in
   [docs/PORTING.md](docs/PORTING.md), and the look every shell keeps is in
   [docs/design/IDENTITY.md](docs/design/IDENTITY.md).
@@ -167,8 +169,8 @@ git push origin v0.1.0
 
 - **Core logic in Rust**: addon host, manifest, event bus, storage,
   permissions, lifecycle, crash guard.
-- **Rendering is native per OS**: the macOS shell is Swift. The Linux and
-  Windows shells are not chosen yet.
+- **Rendering is native per OS**: the macOS shell is Swift. The Windows shell
+  will be Rust with Win32 and Direct2D. The Linux shell is not chosen yet.
 - **Compatibility badges**: the host shows one per OS next to each addon.
 
 ## Documents

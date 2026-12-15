@@ -13,7 +13,7 @@ listed with its options in its open questions.
 The core and the WASM tier exist (Steps 3 and 4, reviewed). The macOS shell
 exists (Step 5, findings reviewed, awaiting manual checks) and the native tier
 exists (Step 6, awaiting manual checks and review). The Linux and Windows shells do not
-(Step 7, not started). See "Core crates", "WASM tier",
+(Step 7: Windows has a spike and a toolkit, no shell code; Linux is not started). See "Core crates", "WASM tier",
 "macOS shell" and "Native tier" below for what is true today.
 
 ## Goals
@@ -33,7 +33,7 @@ exists (Step 6, awaiting manual checks and review). The Linux and Windows shells
 +------------------------------+-------------------------------+
 | Shell (native, one per OS)   |                               |
 |   macOS: Swift               |  Linux: not chosen            |
-|                              |  Windows: not chosen          |
+|                              |  Windows: Rust, Win32+Direct2D|
 +------------------------------+-------------------------------+
 | Core (Rust, shared)                                          |
 |   addon host, manifest, event bus, storage, permissions,     |
@@ -168,9 +168,11 @@ reports user input and system events back.
 - **macOS:** Swift. The notch window behaviour is the main risk. Reference notes
   on how another project handles it are in
   [reference/vorssaint-notch.md](reference/vorssaint-notch.md).
-- **Linux and Windows:** not chosen. Whether a top-of-screen overlay is possible
-  on Wayland is unknown. [PORTING.md](PORTING.md) lists the contract and the
-  options.
+- **Windows:** Rust with Win32, Direct2D and DirectWrite (DECISIONS.md,
+  "Windows shell"). A spike showed the overlay window works; the closed state
+  is a shadow, not the black shape. No shell code yet.
+- **Linux:** not chosen. Whether a top-of-screen overlay is possible on Wayland
+  is unknown. [PORTING.md](PORTING.md) lists the contract and the options.
 
 ## Addon tiers
 
@@ -214,7 +216,7 @@ specification ([specs/MANIFEST.md](specs/MANIFEST.md), sections 2 to 7 decided):
 ## Open points
 
 See the open questions in [DECISIONS.md](DECISIONS.md). They cover the widget
-vocabulary details for WASM addons, the Linux and Windows shells, what is left
+vocabulary details for WASM addons, the Linux shell and the Windows wings, what is left
 of the build entry point for the shells, license enforcement, the
 long-term WASM runtime, keyboard access to the
 panel, HTTP headers and blocking services, package format and trust, and a few

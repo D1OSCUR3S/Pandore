@@ -372,9 +372,9 @@ specification").
 Derived from what the reference addons need. `net.http` and `storage.secret`
 come from the removed AI chat addon and stay in the catalog. Plausibility means
 that a documented OS interface is believed to exist. It is **unverified** for Pandore in
-every cell, since nothing has run. "Unknown" means nobody has looked. Linux and
-Windows shells are not chosen, so every shell-provided capability there also
-depends on that choice.
+every cell, since nothing has run. "Unknown" means nobody has looked. The Linux
+shell is not chosen, and the Windows shell has no code yet, so every
+shell-provided capability there also depends on them.
 
 #### Storage
 

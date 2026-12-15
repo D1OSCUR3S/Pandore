@@ -27,7 +27,7 @@ is in DECISIONS.md, ARCHITECTURE.md and the specs.
 | 4. WASM tier | Implemented, reviewed by the owner on 2026-11-29 |
 | 5. macOS shell | Implemented, findings reviewed by the owner on 2026-11-29; awaiting manual verification |
 | 6. Native tier | Implemented, awaiting manual verification and review by the owner |
-| 7. Linux and Windows | Not started |
+| 7. Linux and Windows | Windows: overlay spike and toolkit done on 2026-12-15, no shell code yet. Linux: not started |
 
 ---
 
@@ -104,6 +104,8 @@ confirmation. Reference addons: terminal (Rust) and music (Swift).
 Spikes on the overlay window, Wayland first, then the choice of toolkits, the
 core changes, the shells and their badges. The work list is
 [PORTING.md](PORTING.md); the look is [design/IDENTITY.md](design/IDENTITY.md).
+The Windows overlay spike and the Windows toolkit are done (2026-12-15,
+DECISIONS.md, "Windows shell"); the core changes and the shell are next there.
 
 - Needs: the core and the capability model stable enough to be implemented a
   second and third time.

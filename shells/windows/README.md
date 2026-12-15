@@ -1,17 +1,27 @@
 # Windows shell
 
-Not started (Step 7). Start with [../README.md](../README.md), then
-[docs/PORTING.md](../../docs/PORTING.md).
+Step 7, Windows. The overlay spike is done and the toolkit is decided
+(DECISIONS.md, "Windows shell"). No shell code exists yet. Start with
+[../README.md](../README.md), then [docs/PORTING.md](../../docs/PORTING.md).
+
+## Decided
+
+- Toolkit: Win32 with Direct2D and DirectWrite, in Rust.
+- Overlay: one layered topmost window (`WS_EX_LAYERED`, `WS_EX_TOPMOST`,
+  `WS_EX_NOACTIVATE`, `WS_EX_TOOLWINDOW`). What the spike verified, and what it
+  did not, is in PORTING.md section 3.6.
+- Look: the closed state is a shadow in the Windows accent color, not the
+  black shape of macOS, and the open panel follows the Windows theme, font
+  and transparency setting. Its values are in
+  [design/IDENTITY.md](../../docs/design/IDENTITY.md) section 9.
 
 ## Open for Windows
 
-- Toolkit: Win32, WinUI or another native one (DECISIONS.md, "Linux and
-  Windows shells").
-- Overlay: a layered topmost popup at the top edge (`WS_EX_TOPMOST`,
-  `WS_EX_NOACTIVATE`, `WS_EX_TOOLWINDOW`). Whether it shows on every virtual
-  desktop is unverified. Windows has no top bar: the closed height is to decide
-  in the spike (IDENTITY.md keeps 180 wide, radius 10).
-- Packaging and signing: zip, MSI or MSIX; Authenticode or none.
+- Wings beyond one slot, how a wing takes its click, reading the desktop and
+  the OS look, the binding crate and the cases not verified: DECISIONS.md,
+  "Windows shell, left open".
+- Packaging and signing: zip, MSI or MSIX; Authenticode or none (DECISIONS.md,
+  "Build entry point for the shells").
 
 ## Core and addons on Windows
 
