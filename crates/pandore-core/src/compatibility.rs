@@ -99,7 +99,7 @@ pub fn badge(
         if !for_os {
             return one(
                 BadgeState::NoBinary,
-                UserMessage::new("badge.reason.no-binary").with("os", os.as_str()),
+                UserMessage::new("badge.reason.no-binary").with("os", os.name_key()),
             );
         }
         if let Some(arch) = arch
@@ -111,7 +111,7 @@ pub fn badge(
             return one(
                 BadgeState::NoBinary,
                 UserMessage::new("badge.reason.no-binary-for-arch")
-                    .with("os", os.as_str())
+                    .with("os", os.name_key())
                     .with("arch", arch.as_str()),
             );
         }
@@ -132,7 +132,7 @@ pub fn badge(
     let Some(provided) = provided else {
         return one(
             BadgeState::Unknown,
-            UserMessage::new("badge.reason.unknown-platform").with("os", os.as_str()),
+            UserMessage::new("badge.reason.unknown-platform").with("os", os.name_key()),
         );
     };
     // Row 3: host API.
@@ -370,6 +370,21 @@ mod tests {
             Catalog::builtin(),
         );
         assert_eq!(b.reasons[0].key, "badge.reason.missing-optional");
+    }
+
+    #[test]
+    fn reasons_name_the_os_by_host_key() {
+        let cat = Catalog::builtin();
+        let native = manifest(Tier::Native, &[], &[], &[(Os::Macos, Arch::Arm64)]);
+        let b = badge(&native, Os::Windows, None, None, cat);
+        assert_eq!(b.reasons[0].param("os"), Some("shell.os.windows"));
+        let b = badge(&native, Os::Macos, Some(Arch::X86_64), None, cat);
+        assert_eq!(b.reasons[0].key, "badge.reason.no-binary-for-arch");
+        assert_eq!(b.reasons[0].param("os"), Some("shell.os.macos"));
+        assert_eq!(b.reasons[0].param("arch"), Some("x86_64"));
+        let wasm = manifest(Tier::Wasm, &["storage.kv"], &[], &[]);
+        let b = badge(&wasm, Os::Linux, None, None, cat);
+        assert_eq!(b.reasons[0].param("os"), Some("shell.os.linux"));
     }
 
     #[test]

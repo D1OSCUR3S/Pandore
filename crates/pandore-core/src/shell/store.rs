@@ -396,7 +396,7 @@ impl Engine {
         let Some(artifact) = addon.artifact_for(self.local.os, self.local.arch).cloned() else {
             return self.store_error(
                 UserMessage::new("store.error.no-artifact")
-                    .with("os", self.local.os.as_str())
+                    .with("os", self.local.os.name_key())
                     .with("arch", self.local.arch.as_str()),
             );
         };
