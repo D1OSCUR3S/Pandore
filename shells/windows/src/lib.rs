@@ -11,6 +11,7 @@ pub mod inbox;
 pub mod log;
 pub mod palette;
 pub mod panel;
+pub mod platform;
 pub mod spring;
 
 #[cfg(windows)]
