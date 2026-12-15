@@ -59,6 +59,10 @@ core, not in the shell.
 
 ### 3.1 Linking the core
 
+A shell written in Rust (Windows) depends on `pandore-core` and implements
+`Platform`: no JSON, no C ABI (DECISIONS.md, "Windows shell"). The rest of
+this section is for the shells in other languages.
+
 Build `pandore-ffi` as a static library (as macOS does) or a shared one, and
 call the functions of `crates/pandore-ffi/include/pandore.h`:
 

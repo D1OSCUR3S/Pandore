@@ -1,0 +1,11 @@
+//! Pandore shell for Microsoft Windows (docs/design/IDENTITY.md section 9).
+//!
+//! This part holds the shell's logic and no Win32 call, so it builds and tests
+//! on every OS: the spring that moves the shape, the geometry, the hover rules
+//! and the palette. The window and the drawing come on top of it.
+
+pub mod geometry;
+pub mod hover;
+pub mod palette;
+pub mod panel;
+pub mod spring;

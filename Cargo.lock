@@ -241,6 +241,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pandore-shell-windows"
+version = "0.1.11"
+
+[[package]]
 name = "pandore-terminal"
 version = "0.1.11"
 dependencies = [

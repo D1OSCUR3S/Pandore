@@ -470,7 +470,7 @@ every pass of the pointer.
 
 | Moment | Rule |
 |---|---|
-| Open | the pointer rests in the hot strip for 0.35 s: it moves at most 6 px in that time. The strip is the top 6, 180 wide, centred on the screen. |
+| Open | the pointer rests in the hot strip for 0.35 s: it moves at most 6 physical pixels in that time. The strip is the top 6, 180 wide, centred on the screen. |
 | A click in the hot strip | goes to the app below, and blocks opening for 1.5 s |
 | Open, shadow to panel | the shadow fades out as the panel grows; the panel fades in over the first quarter of the growth |
 | Close | as in section 6: 0.3 s after the pointer leaves the open panel unless it has the keyboard; a click elsewhere closes it |

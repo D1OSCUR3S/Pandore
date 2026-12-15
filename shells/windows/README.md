@@ -1,7 +1,8 @@
 # Windows shell
 
 Step 7, Windows. The overlay spike is done and the toolkit is decided
-(DECISIONS.md, "Windows shell"). No shell code exists yet. Start with
+(DECISIONS.md, "Windows shell"). The shell crate has its logic outside Win32;
+the window, the drawing and the link to the core are still to do. Start with
 [../README.md](../README.md), then [docs/PORTING.md](../../docs/PORTING.md).
 
 ## Decided
@@ -18,34 +19,48 @@ Step 7, Windows. The overlay spike is done and the toolkit is decided
 ## Open for Windows
 
 - Wings beyond one slot, how a wing takes its click, reading the desktop and
-  the OS look, the binding crate and the cases not verified: DECISIONS.md,
-  "Windows shell, left open".
+  the OS look and the cases not verified: DECISIONS.md, "Windows shell, left
+  open".
 - Packaging and signing: zip, MSI or MSIX; Authenticode or none (DECISIONS.md,
   "Build entry point for the shells").
 
 ## Core and addons on Windows
 
-The CI job `core-windows` builds and tests the core on `windows-latest` and
-passes, without the terminal addon and `pandore-native-tests`. That does not
-cover this list, which is still to do (PORTING.md section 4):
+The CI job `core-windows` checks the format and the lints, and tests the core
+in debug and release on `windows-latest`, without the terminal addon and
+`pandore-native-tests`. The PE binary check, the storage rename and the log
+sink are done. That does not cover this list, which is still to do
+(PORTING.md section 4):
 
 - `crates/pandore-native`: process group, kill, exit report and `setrlimit`
   are `cfg(unix)`. Windows needs a job object, and its own environment allow
   list (`USERPROFILE`, `TEMP`, `TMP`, `SystemRoot`, `PATH`, to decide).
-- `crates/pandore-core/src/binary.rs`: add the PE header check with the local
-  architecture, with crafted-header tests.
-- Storage writes by rename: test a rename over an open file.
 - `addons-native/terminal` depends on `libc` and a POSIX pseudo-terminal: port
   it to ConPTY, or ship no Windows binary. The CI job excludes it for now.
 
 When the terminal addon builds on Windows, remove `--exclude pandore-terminal`
 from `core-windows` in `.github/workflows/ci.yml`.
 
+## The crate
+
+`pandore-shell-windows` is a member of the root workspace. The logic outside
+Win32 is plain Rust and tests on every OS:
+
+- `spring`: the closed-form spring that moves the shape.
+- `geometry`: sizes, the hot strip, wing slots, the fade between shadow and
+  panel.
+- `hover`: when the panel opens and closes, and when a timer is needed.
+- `palette`: the colors from the Windows theme, accent and transparency.
+- `panel`: the shape's state and its size at each frame.
+
+The resource rule is in DECISIONS.md: nothing runs while nothing changes.
+
 ## Files to add
 
 - `build.ps1` with `build`, `test` and `package` (contract in
   [../README.md](../README.md)). CI turns on when it exists.
-- The shell sources, its tests and its translations of the host keys
+- The window, the drawing, the link to `pandore-core`, the widget tree and the
+  `Addons` page; the tests and the translations of the host keys
   (English and French), with a localization check.
 - `.gitignore` entries for `shells/windows/build` and the toolkit's build
   folders, in the root `.gitignore`.
