@@ -50,6 +50,13 @@ pub trait Platform: Send + Sync + 'static {
     fn services(&self) -> Services {
         Services::default()
     }
+    /// A line for the diagnostic log: a failure the core handles by itself, or
+    /// a line an addon wrote. Called on the core thread. The default writes to
+    /// standard error. A shell with no standard error (an application with a
+    /// graphical subsystem on Windows) keeps the lines in a file instead.
+    fn log(&self, line: &str) {
+        eprintln!("{line}");
+    }
 }
 
 /// Host settings. Defaults: docs/DECISIONS.md, "WASM tier from Step 4".
@@ -210,6 +217,11 @@ struct Engine {
 }
 
 impl Engine {
+    /// One line for the diagnostic log, through the platform.
+    fn log(&self, line: String) {
+        self.platform.log(&line);
+    }
+
     fn new(
         platform: Arc<dyn Platform>,
         store: Store,
@@ -290,11 +302,14 @@ impl Engine {
             Ok(loaded) => {
                 self.persisted = loaded.value;
                 if loaded.corrupt {
+                    if let Some(detail) = &loaded.detail {
+                        self.log(detail.clone());
+                    }
                     self.notice(None, UserMessage::new("storage.corrupt"));
                 }
             }
             Err(e) => {
-                eprintln!("pandore-core: cannot read state: {e}");
+                self.log(format!("pandore-core: cannot read state: {e}"));
                 self.notice(None, e.user_message());
             }
         }
@@ -307,7 +322,7 @@ impl Engine {
         ) {
             Ok(list) => list.into_iter().map(|f| f.id).collect(),
             Err(e) => {
-                eprintln!("pandore-core: crash markers: {e}");
+                self.log(format!("pandore-core: crash markers: {e}"));
                 Vec::new()
             }
         };
@@ -397,7 +412,7 @@ impl Engine {
                 }
                 Err(issues) => {
                     for i in &issues {
-                        eprintln!("pandore-core: bundled {}: {i}", package.display());
+                        self.log(format!("pandore-core: bundled {}: {i}", package.display()));
                     }
                     let name = package
                         .file_name()
@@ -420,16 +435,16 @@ impl Engine {
                 Ok(v)
             }
             Ok(v) => {
-                eprintln!(
+                self.log(format!(
                     "pandore-core: {} now declares id {}",
                     package.display(),
                     v.manifest.id
-                );
+                ));
                 Err(())
             }
             Err(issues) => {
                 for i in &issues {
-                    eprintln!("pandore-core: {}: {i}", package.display());
+                    self.log(format!("pandore-core: {}: {i}", package.display()));
                 }
                 Err(())
             }
@@ -438,7 +453,7 @@ impl Engine {
 
     fn log_warnings(&self, v: &Validated) {
         for w in &v.warnings {
-            eprintln!("pandore-core: {}: {w}", v.manifest.id);
+            self.log(format!("pandore-core: {}: {w}", v.manifest.id));
         }
     }
 
@@ -479,6 +494,9 @@ impl Engine {
         let stored = match self.store.settings(&id) {
             Ok(loaded) => {
                 if loaded.corrupt {
+                    if let Some(detail) = &loaded.detail {
+                        self.log(detail.clone());
+                    }
                     self.notice(
                         Some(&id),
                         UserMessage::new("storage.corrupt").with("id", &id),
@@ -487,7 +505,7 @@ impl Engine {
                 loaded.value
             }
             Err(err) => {
-                eprintln!("pandore-core: {id}: {err}");
+                self.log(format!("pandore-core: {id}: {err}"));
                 SettingValues::new()
             }
         };
@@ -586,7 +604,10 @@ impl Engine {
         let inspection = match inspector.inspect(&path, &e.package) {
             Ok(i) => Some(i),
             Err(err) => {
-                eprintln!("pandore-core: {id}: cannot inspect the binary: {}", err.0);
+                self.log(format!(
+                    "pandore-core: {id}: cannot inspect the binary: {}",
+                    err.0
+                ));
                 None
             }
         };
@@ -754,7 +775,9 @@ impl Engine {
                 std::fs::rename(&e.package, &target)
             });
             if let Err(err) = moved {
-                eprintln!("pandore-core: {id}: cannot keep the package: {err}");
+                self.log(format!(
+                    "pandore-core: {id}: cannot keep the package: {err}"
+                ));
                 self.discard(&id);
                 self.notice(None, UserMessage::new("store.error.cannot-write"));
                 self.publish();
@@ -894,7 +917,7 @@ impl Engine {
         self.stop_instance(id);
         let _ = self.store.clear_marker(id);
         if let Err(err) = self.store.remove_addon_data(id) {
-            eprintln!("pandore-core: {id}: {err}");
+            self.log(format!("pandore-core: {id}: {err}"));
             return self.notice(Some(id), err.user_message());
         }
         // A store package is ours to delete; a picked folder never is.
@@ -907,7 +930,10 @@ impl Engine {
         if let Some(dir) = store_package
             && let Err(err) = std::fs::remove_dir_all(&dir)
         {
-            eprintln!("pandore-core: {id}: cannot delete {}: {err}", dir.display());
+            self.log(format!(
+                "pandore-core: {id}: cannot delete {}: {err}",
+                dir.display()
+            ));
         }
         self.persisted.addons.remove(id);
         self.persisted.wings.retain(|p| p.addon != id);
@@ -933,13 +959,15 @@ impl Engine {
             .iter()
             .any(|d| d.id == setting && d.accepts(&value))
         {
-            eprintln!("pandore-core: {id}: invalid value for setting {setting}, dropped");
+            self.log(format!(
+                "pandore-core: {id}: invalid value for setting {setting}, dropped"
+            ));
             return;
         }
         let mut values = (*e.settings).clone();
         values.insert(setting.to_string(), value);
         if let Err(err) = self.store.save_settings(id, &values) {
-            eprintln!("pandore-core: {id}: {err}");
+            self.log(format!("pandore-core: {id}: {err}"));
             return self.notice(Some(id), err.user_message());
         }
         let values = Arc::new(values);
@@ -962,14 +990,16 @@ impl Engine {
             return;
         };
         if !live.tree.as_ref().is_some_and(|t| t.has_id(&event.node)) {
-            eprintln!(
+            self.log(format!(
                 "pandore-core: {id}: event for unknown node {}, dropped",
                 event.node
-            );
+            ));
             return;
         }
         if live.sender.send_widget(event) == Err(SendError::Full) {
-            eprintln!("pandore-core: {id}: event queue full, widget event dropped");
+            self.log(format!(
+                "pandore-core: {id}: event queue full, widget event dropped"
+            ));
         }
     }
 
@@ -1016,6 +1046,9 @@ impl Engine {
             match self.store.kv(id) {
                 Ok(loaded) => {
                     if loaded.corrupt {
+                        if let Some(detail) = &loaded.detail {
+                            self.platform.log(detail);
+                        }
                         self.platform.deliver(ShellMessage::Notice {
                             id: Some(id.to_string()),
                             message: UserMessage::new("storage.corrupt").with("id", id),
@@ -1024,7 +1057,7 @@ impl Engine {
                     Some(loaded.value)
                 }
                 Err(err) => {
-                    eprintln!("pandore-core: {id}: {err}");
+                    self.platform.log(&format!("pandore-core: {id}: {err}"));
                     None
                 }
             }
@@ -1044,6 +1077,10 @@ impl Engine {
             sender: sender.clone(),
             limits: self.settings.host,
             tree: self.settings.tree,
+            log: {
+                let platform = self.platform.clone();
+                Arc::new(move |line: &str| platform.log(line))
+            },
         };
         let sink = ReportSink {
             id: Arc::from(id),
@@ -1051,7 +1088,9 @@ impl Engine {
             tx: self.tx.clone(),
         };
         if let Err(err) = self.store.set_marker(id) {
-            eprintln!("pandore-core: {id}: cannot set crash marker: {err}");
+            self.platform.log(&format!(
+                "pandore-core: {id}: cannot set crash marker: {err}"
+            ));
         }
         match runtime.load(context, receiver, sink) {
             Ok(instance) => {
@@ -1187,13 +1226,13 @@ impl Engine {
                     Err(reason) => self.fail(id, Failure::BadTree(reason)),
                 }
             }
-            Report::Log(line) => eprintln!("[{id}] {line}"),
+            Report::Log(line) => self.log(format!("[{id}] {line}")),
             Report::Failed(failure) => self.fail(id, failure),
         }
     }
 
     fn fail(&mut self, id: &str, failure: Failure) {
-        eprintln!("pandore-core: {id} failed: {failure:?}");
+        self.log(format!("pandore-core: {id} failed: {failure:?}"));
         self.stop_instance(id);
         let _ = self.store.clear_marker(id);
         if !self.transition(id, Event::Failure) {
@@ -1233,7 +1272,7 @@ impl Engine {
                 true
             }
             Err(refused) => {
-                eprintln!("pandore-core: {id}: {refused}");
+                self.log(format!("pandore-core: {id}: {refused}"));
                 false
             }
         }
@@ -1253,7 +1292,7 @@ impl Engine {
         match self.store.save_state(&self.persisted) {
             Ok(()) => true,
             Err(err) => {
-                eprintln!("pandore-core: cannot save state: {err}");
+                self.log(format!("pandore-core: cannot save state: {err}"));
                 self.notice(None, err.user_message());
                 false
             }

@@ -42,6 +42,12 @@ core, not in the shell.
    DECISIONS.md. The rule "rendering is native per OS" applies. Done for
    Windows on 2026-12-15.
 3. **Core changes** of section 4, each with tests, run on the target OS.
+   Done for Windows on 2026-12-15, on Windows 11 x86_64: the PE binary check,
+   the storage rename test, the log sink, OS name keys, and the Windows CI job
+   (format, lints, debug and release tests). Not done: the native process
+   (job object, environment) and the test shell, whose host OS and
+   architecture are fixed to macOS arm64, so `pandore-native-tests` still runs
+   on macOS only.
 4. **The shell**, section 3, in `shells/linux/` and `shells/windows/`, with a
    build script like `shells/macos/build.sh`.
 5. **Badge table**: fill `crates/pandore-core/data/platforms.toml` for the OS,
@@ -214,12 +220,14 @@ section 9, with no closed height to decide.
 
 ## 4. Core changes Linux and Windows need
 
-Found while building the native tier; none is done.
+Found while building the native tier. Done for Windows: the binary check, the
+storage rename and the log sink; the rest is not done.
 
-- **Binary check** (`crates/pandore-core/src/binary.rs`): checks Mach-O only.
-  For Linux and Windows it returns "ok" without reading the file. Add ELF
-  (Linux) and PE (Windows) header checks with the local architecture, from
-  the format specifications, with crafted-header tests so no foreign binary
+- **Binary check** (`crates/pandore-core/src/binary.rs`): checks Mach-O and,
+  for Windows, PE (the `MZ` header, the PE signature, the machine, and that
+  the image is an executable and not a DLL), with crafted-header tests. For
+  Linux it still returns "ok" without reading the file: add an ELF check with
+  the local architecture, from the format specification, so no foreign binary
   ever runs.
 - **Native process** (`crates/pandore-native/src/lib.rs`): process group,
   group kill, signal report, executable bit and `setrlimit` are under
@@ -231,12 +239,19 @@ Found while building the native tier; none is done.
   `SystemRoot`, `PATH`, and so on), to decide.
 - **Terminal addon**: POSIX pseudo-terminal. Windows needs ConPTY, or the
   addon ships no Windows binary and reads "no binary" there.
-- **Storage**: atomic write by rename. On Windows a rename over an open file
-  can fail; test it.
-- **Badge reason parameters**: `os` and `arch` reach the user as raw values
-  (`macos`, `arm64`). Add host keys for OS names before a second OS shows them.
-- **Logging**: the core logs to standard error. A log sink in `Platform` would
-  let each shell route it to the system log (journald, Event Log).
+- **Storage**: atomic write by rename. Tested on Windows 11: a rename over a
+  file that another handle of the same process holds open works. A file held
+  open by another program without delete sharing (a virus scanner, an
+  indexer) was not tested and can still make the rename fail.
+- **Badge reason parameters**: the `os` parameter is a host key
+  (`shell.os.macos`, `shell.os.linux`, `shell.os.windows`), so a shell
+  translates it like any parameter that is a key and must have those three
+  strings. `arch` stays a raw value (`arm64`, `x86_64`).
+- **Logging**: `Platform::log` receives every diagnostic line of the core and
+  of the addons. It writes to standard error by default. A shell with no
+  standard error overrides it: the Windows shell writes a file. The FFI
+  layer's own messages (bad config, cannot start the core) still go to
+  standard error.
 
 ## 5. Build, signing, distribution
 

@@ -157,6 +157,16 @@ impl Os {
     pub fn parse(s: &str) -> Option<Os> {
         Os::ALL.into_iter().find(|o| o.as_str() == s)
     }
+
+    /// The host localization key of the OS's display name. A message passes it
+    /// as a parameter value and the shell translates it.
+    pub fn name_key(self) -> &'static str {
+        match self {
+            Os::Macos => "shell.os.macos",
+            Os::Linux => "shell.os.linux",
+            Os::Windows => "shell.os.windows",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -305,6 +315,13 @@ mod tests {
             name: name.into(),
             scope: None,
             reason: None,
+        }
+    }
+
+    #[test]
+    fn an_os_name_is_a_host_key_the_shells_translate() {
+        for os in Os::ALL {
+            assert_eq!(os.name_key(), format!("shell.os.{}", os.as_str()));
         }
     }
 

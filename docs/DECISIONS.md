@@ -433,6 +433,13 @@ no longer exists.
 
 Validated by the owner for Step 3 and used by the code in `crates/`.
 
+- Diagnostic lines of the core and of the addons go through `Platform::log`,
+  which writes to standard error by default. A shell with no standard error
+  overrides it (the Windows shell, which writes a file in its data directory).
+  Added for Step 7.
+- The native binary check reads a PE header on Windows (signature, machine,
+  executable and not a DLL), as it reads a Mach-O on macOS. ELF on Linux is
+  not checked yet.
 - Addon strings: one flat TOML file per locale, `<locale>.toml`, in
   `localization.resources`, string values only.
 - Host API for addons starts at `0.1.0`. For a 0.x lowest version, the `api`
@@ -917,15 +924,18 @@ Reported in the findings of those steps, not decided, not re-checked since.
 - A corrupt `state.json` makes the core forget every installed addon:
   bundled ones are disabled again, imported ones need a new import. Options:
   accept; keep a second copy of the install list.
-- Badge reason parameters reach the user as raw values (`macos`, `arm64`, a
-  joined capability list). Options: host keys for OS names; a list
-  parameter type. Needed before a second OS shows them.
+- Badge reason parameters reach the user as raw values for the architecture
+  (`arm64`) and for a joined capability list. Option: a list parameter type.
+  OS names are host keys (`shell.os.macos`, `shell.os.linux`,
+  `shell.os.windows`), which a shell translates as any parameter that is a
+  key.
 - A failure reason can lose its own parameters (a bad tree's `limit` or
   `id`), so the shell shows the placeholder.
 - `power.battery` is in the catalog but has no host call or service, so no
   shell can provide it.
-- The core logs to standard error. Option: a log sink in `Platform`, so each
-  shell routes logs to the system log.
+- The messages of `pandore-ffi` itself (bad config, cannot start the core, bad
+  input, cannot encode) still go to standard error: no core exists yet to
+  route them. Option: a log callback in the start configuration.
 
 ### Addon sources, left open
 
