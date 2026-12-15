@@ -16,6 +16,8 @@ fn main() {
             "--demo-wings" => options.demo_wings = true,
             "--seconds" => options.seconds = args.next().and_then(|v| v.parse().ok()),
             "--log" => options.log = args.next().map(Into::into),
+            "--data-dir" => options.data_dir = args.next().map(Into::into),
+            "--addons" => options.addons = args.next().map(Into::into),
             _ => {}
         }
     }
