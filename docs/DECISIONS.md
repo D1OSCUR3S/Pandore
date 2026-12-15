@@ -128,23 +128,66 @@ Decided by the owner on 2026-11-30.
 - Its values were taken from the macOS shell of 2026-11-30, which stays the
   reference implementation. A change to a value is made in IDENTITY.md and in
   the macOS shell in the same change.
-- The notch surface is identical on every OS. The settings and confirmation
-  windows use each OS's native controls and fonts, with the structure
-  IDENTITY.md gives.
+- The open notch surface is identical on every OS. The closed state is not:
+  on Microsoft Windows it is a shadow ("Windows shell" below). The settings
+  and confirmation windows use each OS's native controls and fonts, with the
+  structure IDENTITY.md gives.
 - Colors come from the D1OSCUR3S palette everywhere (owner, 2026-12-01).
   Backgrounds are pure black `#000000`, on the notch and in the windows. No
-  shell uses the OS accent color or the OS system colors. Pandore's accent is Aegean blue `#1E4A5F`.
-  The settings and confirmation windows are always dark, whatever the OS
-  appearance.
+  shell uses the OS accent color or the OS system colors, except the notch on
+  Microsoft Windows ("Windows shell" below). Pandore's accent is Aegean blue
+  `#1E4A5F`. The settings and confirmation windows are always dark, whatever
+  the OS appearance.
 
 ### Technology
 
 - Core logic is written in Rust: addon host, manifest, event bus, storage,
   permissions, lifecycle and crash guard.
-- Rendering is native per OS. The macOS shell is written in Swift. The Linux and
-  Windows shells are not chosen yet.
+- Rendering is native per OS. The macOS shell is written in Swift. The Windows
+  shell is Win32 with Direct2D and DirectWrite, written in Rust ("Windows
+  shell" below). The Linux shell is not chosen yet.
 - Cargo is required. The earlier constraint "Xcode Command Line Tools only, no
   external dependencies" no longer holds.
+
+### Windows shell
+
+Decided by the owner on 2026-12-15, after a spike on Windows 11 (x86_64,
+2880 x 1800 at 200 %). The spike code is not in the repository.
+
+- Toolkit: Win32 with Direct2D and DirectWrite, in Rust. The panel is one
+  layered window (`WS_EX_LAYERED`, `WS_EX_TOPMOST`, `WS_EX_NOACTIVATE`,
+  `WS_EX_TOOLWINDOW`) drawn into a bitmap with per-pixel alpha and shown with
+  `UpdateLayeredWindow`. No private API.
+- Closed state: a shadow, not the black shape
+  ([design/IDENTITY.md](design/IDENTITY.md) section 9). On a PC the camera
+  sits in the bezel, so a black block has nothing to merge with.
+- A floating island that reserves a band at the top of the screen (an app bar)
+  was tried and rejected by the owner: the band shrinks every maximized
+  window over the full screen width, 80 px at 192 DPI as measured. The shadow
+  reserves nothing.
+- The shadow takes no clicks, except on the icons of shown wings. A click on
+  a wing opens the page of its addon and does not reach the app below.
+- The panel opens only when the pointer rests in a thin strip at the top
+  edge, and a click in that strip goes to the app below, so tabs and title
+  bars stay usable.
+- The notch passes for a part of Windows (owner, 2026-12-15, after trying
+  inverse colors that follow the background). It takes the app theme, the
+  accent color, the UI font and the "Transparency effects" setting from the
+  OS. The shadow is in the accent color. The open panel is the grey of a
+  Windows flyout (dark `#2D2E30`, light `#ECECEE`) with a 1 px stroke, its
+  text in the system message font and the Windows 11 text colors. This
+  replaces the rule that shells use no OS color, for the Windows notch only.
+  Values and measures: [design/IDENTITY.md](design/IDENTITY.md) section 9.
+- Transparency effects on: the tint is at 88 % over a blurred copy of the
+  desktop under the panel, taken once as it opens, without Pandore's own
+  window. Off: solid, nothing copied. Documented APIs only, so this is not the
+  system Acrylic.
+- No halo, soft rim or shadow around the open panel (owner, 2026-12-15, after
+  trying a feathered rim): the 1 px stroke is its only edge.
+- What the spike showed (PORTING.md section 3.6): the window shows on every
+  virtual desktop and over a full-screen browser or video without any
+  workaround, takes no focus, and takes the keyboard after a click in the
+  panel; `WH_MOUSE_LL` reports a click elsewhere.
 
 ### Addons
 
@@ -756,25 +799,63 @@ are decided under "WASM tier from Step 4". Still open:
   character grid in the vocabulary.
 - Label parameters, so that a number with a unit can be localized (W9).
 
-### Linux and Windows shells
+### Linux shell
 
 What a shell must build, and the per-OS options for each part, are in
 [PORTING.md](PORTING.md).
 
-- Linux options: GTK, Qt, another toolkit. Windows options: Win32, WinUI, another
-  toolkit. A cross-platform Rust UI toolkit goes against "native per OS" and is
-  listed only to record that it was considered.
+- Toolkit options: GTK, Qt, another toolkit. A cross-platform Rust UI toolkit
+  goes against "native per OS" and is listed only to record that it was
+  considered.
 - Wayland, top-of-screen overlay. Options: the layer-shell protocol where the
   compositor supports it; a normal window, which may not stay on top or be placed
   at the screen edge; X11 through a compatibility layer; a compositor-specific
   extension. Whether it works is unknown. A spike is needed, per compositor.
+
+### Windows shell, left open
+
+Left open after the spike ("Windows shell" above).
+
+- Wings beyond one slot. The wing model has 3 slots per side and wings of 1 to
+  3 slots. The spike tried one icon per side. Options: the shadow widens by
+  the slots shown, as the closed shape does on macOS; one slot per side on
+  Windows; stacked icons.
+- How a wing takes its click. The spike intercepts it with a low-level mouse
+  hook (`WH_MOUSE_LL`), while the shadow stays transparent to the mouse. A
+  screen reader cannot see such a wing, and a slow hook slows the mouse of the
+  whole system. The option is one small window per wing, which gives the right
+  pointer and accessibility, for more code. The pointer stays an arrow over a
+  wing until then.
+- Reading the desktop. With transparency effects on, the shell copies the
+  zone under the open panel once per opening, with Pandore's own window
+  excluded from the capture (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 version 2004
+  and later). Security software may flag a screen capture. Options: keep it;
+  drop the blur and use the flat tint. The documented backdrop types of
+  `DwmSetWindowAttribute` were not tried; they cover a whole rectangular
+  window.
+- Reading the OS look. The spike reads the app theme (`AppsUseLightTheme`),
+  the transparency setting (`EnableTransparency`) and the accent color
+  (`DWM\AccentColor`) from the registry. These values are not a documented
+  contract. The documented route is the WinRT `UISettings`, which needs more
+  code and may need another binding. The light tint and the text colors are
+  not measured on a real Windows light flyout, and the cell surfaces and the
+  Aegean blue of section 4 were not tried on the Windows panel.
+- Binding crate for the Win32 and Direct2D calls: `windows` (MIT OR
+  Apache-2.0) or `windows-sys`. The spike used `windows` 0.101.0. The owner
+  validates the crate before it goes into the workspace and
+  [DEPENDENCIES.md](DEPENDENCIES.md).
+- Not verified: Direct3D exclusive full screen, sleep and resume, a display or
+  DPI change while running, a second monitor with another DPI, a taskbar at
+  the top of the screen, a high-contrast theme, Windows 10, ARM64.
+- Keyboard access to the panel is the existing open question below. Windows
+  has no tray icon in this design.
 
 ### Build entry point for the shells
 
 The core's workspace, the macOS shell's build and continuous integration are
 decided above, with the build script contract of the Linux and Windows
 shells. Still open: universal binaries, distribution signing (Developer ID,
-notarization, Authenticode), the toolkits of the Linux and Windows shells, and
+notarization, Authenticode), the toolkit of the Linux shell, and
 their packaging formats (AppImage, distribution packages, Flatpak; zip, MSI,
 MSIX).
 
