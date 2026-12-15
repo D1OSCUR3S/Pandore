@@ -2,9 +2,9 @@
 
 Step 7, Windows. The overlay spike is done and the toolkit is decided
 (DECISIONS.md, "Windows shell"). The shell crate has its logic outside Win32,
-and the window with its drawing. The core is linked and runs; the widget tree and the
-`Addons` page are still to do. The core runs behind the window with the WASM runtime only; the native tier waits for the job object (below). Start with
-[../README.md](../README.md), then [docs/PORTING.md](../../docs/PORTING.md).
+and the window with its drawing. The core is linked and runs, with the WASM
+runtime only; the widget tree and the `Addons` page are still to do. Start
+with [../README.md](../README.md), then [docs/PORTING.md](../../docs/PORTING.md).
 
 ## Decided
 
@@ -81,7 +81,8 @@ The resource rule is in DECISIONS.md: nothing runs while nothing changes.
 
 - `build.ps1` with `build`, `test` and `package` (contract in
   [../README.md](../README.md)). CI turns on when it exists.
-- The widget tree and the `Addons` page; the tests and the translations of the host keys
+- The widget tree and the `Addons` page; the tests and the translations of the
+  host keys
   (English and French), with a localization check.
 - `.gitignore` entries for `shells/windows/build` and the toolkit's build
   folders, in the root `.gitignore`.
