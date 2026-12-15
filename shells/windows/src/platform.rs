@@ -71,6 +71,22 @@ impl Platform for ShellPlatform {
     }
 }
 
+/// `%APPDATA%\pandore`, where the core keeps its files (docs/PORTING.md
+/// section 3). `env` reads an environment variable.
+pub fn data_dir(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
+    let roaming = env("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| env("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Roaming")))
+        .unwrap_or_else(std::env::temp_dir);
+    roaming.join("pandore")
+}
+
+/// The addons shipped with the app: an `addons` folder beside the executable.
+pub fn bundled_dir(exe: &std::path::Path) -> Option<PathBuf> {
+    let dir = exe.parent()?.join("addons");
+    dir.is_dir().then_some(dir)
+}
+
 /// The OS and CPU this build runs on.
 pub fn host_target() -> (Os, Arch) {
     let os = if cfg!(windows) {
@@ -134,6 +150,36 @@ mod tests {
         drop(core);
         let list = listed.expect("the core sent its addons");
         assert!(list.is_empty(), "nothing is installed: {list:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_data_dir_is_under_appdata() {
+        let env = |k: &str| match k {
+            "APPDATA" => Some("C:\\Users\\a\\AppData\\Roaming".into()),
+            _ => None,
+        };
+        assert_eq!(
+            data_dir(env),
+            PathBuf::from("C:\\Users\\a\\AppData\\Roaming").join("pandore")
+        );
+        let only_profile = |k: &str| (k == "USERPROFILE").then(|| "/home/a".into());
+        assert_eq!(
+            data_dir(only_profile),
+            PathBuf::from("/home/a/AppData/Roaming/pandore")
+        );
+        assert!(data_dir(|_| None).ends_with("pandore"));
+    }
+
+    #[test]
+    fn bundled_addons_are_found_beside_the_executable() {
+        let dir = std::env::temp_dir().join(format!("pandore-bundled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("pandore.exe");
+        assert_eq!(bundled_dir(&exe), None);
+        std::fs::create_dir(dir.join("addons")).unwrap();
+        assert_eq!(bundled_dir(&exe), Some(dir.join("addons")));
         let _ = std::fs::remove_dir_all(dir);
     }
 
