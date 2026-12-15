@@ -33,10 +33,12 @@ jobs:
           cargo test --workspace --exclude pandore-native-tests --no-fail-fast
           -- --skip streams_shells_to_terminal_tabs
 
-  # The core builds and its tests pass on Windows, but the Windows core changes
-  # of docs/PORTING.md section 4 are not done: passing here does not mean the
-  # native tier works on Windows. The terminal addon is POSIX only for now
-  # (shells/windows/README.md).
+  # The core builds and its tests pass on Windows: the PE binary check, the
+  # storage rename and the log sink are done (docs/PORTING.md section 4). The
+  # native process (job object, environment) is not, and the terminal addon is
+  # POSIX only (shells/windows/README.md): passing here does not mean the native
+  # tier works on Windows. The release run is for the fuel limit, which must
+  # hold in the shipping profile.
   core-windows:
     runs-on: windows-latest
     steps:
@@ -44,9 +46,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: >-
+          cargo clippy --workspace --exclude pandore-terminal --all-targets
+          -- -D warnings
       - run: >-
           cargo test --workspace --exclude pandore-native-tests
+          --exclude pandore-terminal --no-fail-fast
+      - run: >-
+          cargo test --release --workspace --exclude pandore-native-tests
           --exclude pandore-terminal --no-fail-fast
 
   # Shell tests run once the shell's build script exists (shells/README.md).
