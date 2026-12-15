@@ -6,4 +6,5 @@
 
 pub mod geometry;
 pub mod hover;
+pub mod palette;
 pub mod spring;
